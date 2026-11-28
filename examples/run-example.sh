@@ -29,6 +29,7 @@ Wrapper options (before or after the example):
   --headless, --no-open  Generate only; never open or raise SolidCraft. Writes
                         to /tmp/<example>.step (or the -o path) and prints it.
                         Agents must always use this instead of --view.
+  -l, --list             List all available showcase examples and exit.
   -h, --help             Show this help and exit.
 
 Every option that takes a path accepts it either as the next argument
@@ -67,9 +68,37 @@ if [[ $# -lt 1 ]]; then
   exit 2
 fi
 
+list_examples() {
+  local src="${BASH_SOURCE[0]}"
+  while [ -L "$src" ]; do
+    local dir
+    dir="$(cd -P "$(dirname "$src")" && pwd)"
+    src="$(readlink "$src")"
+    [[ $src != /* ]] && src="$dir/$src"
+  done
+  local root
+  root="$(cd -P "$(dirname "$src")/.." && pwd)"
+  echo "Available examples:"
+  local d name desc
+  for d in "$root"/examples/*/; do
+    name="$(basename "$d")"
+    [[ "$name" == "common" ]] && continue
+    [[ -f "$d/moon.pkg" || -f "$d/main.mbt" ]] || continue
+    desc=""
+    if [[ -f "$d/README.md" ]]; then
+      desc="$(grep -m1 '^# ' "$d/README.md" | sed 's/^# *//' || true)"
+    fi
+    printf "  %-28s %s\n" "$name" "$desc"
+  done
+}
+
 case "$1" in
   -h | --help | help)
     usage
+    exit 0
+    ;;
+  -l | --list | list)
+    list_examples
     exit 0
     ;;
 esac
