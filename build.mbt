@@ -1400,9 +1400,9 @@ pub fn Component::start_here_text(
     "Use the material and infill below, and put the largest flat face on the build plate.\n\n"
   let viewer_names_by_part = self.part_viewer_name_map()
   out = out +
-    "| File to print | 3D Viewer Name | What it is | Qty | Material | Process | Profile | Infill | Orientation | Size (mm) | Fits bed | Est. mass | Est. time |\n"
+    "| File to print | 3D Viewer Name | What it is | Qty | Material | Profile | Infill | Orientation | Size (mm) | Fits bed | Est. mass | Est. time |\n"
   out = out +
-    "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |\n"
+    "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |\n"
   let part_map = printable_part_map(printable)
   let mut printed_count = 0
   for line in bom.lines {
@@ -1413,7 +1413,11 @@ pub fn Component::start_here_text(
       printable_files.contains(sanitize_part_number(line.part_number)) {
       printed_count = printed_count + line.quantity
       let infill = print_infill(line)
-      let profile = print_profile(line)
+      let profile = if line.process.contains("print") {
+        print_profile(line)
+      } else {
+        md_cell(line.process)
+      }
       let viewer_cell = format_viewer_names_cell(
         viewer_names_by_part.get(line.part_number).unwrap_or([]),
       )
@@ -1451,8 +1455,6 @@ pub fn Component::start_here_text(
         " | " +
         md_cell(line.material) +
         " | " +
-        md_cell(line.process) +
-        " | " +
         profile +
         " | " +
         (if infill == "" { "—" } else { infill + "%" }) +
@@ -1486,7 +1488,7 @@ pub fn Component::start_here_text(
       cartridge +
       ".step` | " +
       format_viewer_names_cell(cart_viewer_names) +
-      " | Print-in-place herringbone gear set (sun + planets + ring) | 1 | PETG / carbon fiber nylon | 3D print | Strong | 40% | flat on the build plate, gears already in place | — | — | — | — |\n"
+      " | Print-in-place herringbone gear set (sun + planets + ring) | 1 | PETG / carbon fiber nylon | Strong | 40% | flat on the build plate, gears already in place | — | — | — | — |\n"
   }
   out = out +
     "\nThat is **" +
