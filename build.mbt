@@ -477,6 +477,56 @@ fn print_infill(line : BomLine) -> String {
 }
 
 ///|
+/// Recommends the OrcaSlicer process profile (`Fast`, `Normal`, or `Strong`)
+/// for a printable BOM line based on its structural/torque role.
+fn print_profile(line : BomLine) -> String {
+  if !line.process.contains("print") {
+    return "—"
+  }
+  let pn = line.part_number
+  let desc = line.description
+  if pn.contains("SHROUD") ||
+    pn.contains("FAIRING") ||
+    pn.contains("COSMETIC") ||
+    pn.contains("CLIP") ||
+    pn.contains("SPACER") ||
+    pn.contains("SHIM") ||
+    pn.contains("CAP") ||
+    pn.contains("JIG") ||
+    pn.contains("MOCKUP") ||
+    desc.contains("cosmetic") ||
+    desc.contains("cable clip") ||
+    desc.contains("dust cover") {
+    "Fast"
+  } else if line.material.contains("TPU") ||
+    line.material.contains("carbon fiber") ||
+    pn.contains("GEAR") ||
+    pn.contains("PGB") ||
+    pn.contains("CARTRIDGE") ||
+    pn.contains("CARRIER") ||
+    pn.contains("FLANGE") ||
+    pn.contains("ADAPTER") ||
+    pn.contains("HUB") ||
+    pn.contains("HOUSING") ||
+    pn.contains("CASING") ||
+    pn.contains("MOTOR-PLATE") ||
+    pn.contains("OUTPUT-COVER") ||
+    pn.contains("LEG") ||
+    pn.contains("LINK") ||
+    pn.contains("ARM") ||
+    pn.contains("CHASSIS") ||
+    pn.contains("FRAME") ||
+    pn.contains("WHEEL") ||
+    pn.contains("TIRE") ||
+    pn.contains("CLEVIS") ||
+    pn.contains("YOKE") {
+    "Strong"
+  } else {
+    "Normal"
+  }
+}
+
+///|
 fn print_support(line : BomLine) -> String {
   if line.process.contains("print") {
     "tree if overhang > 45 deg"
@@ -1350,9 +1400,9 @@ pub fn Component::start_here_text(
     "Use the material and infill below, and put the largest flat face on the build plate.\n\n"
   let viewer_names_by_part = self.part_viewer_name_map()
   out = out +
-    "| File to print | 3D Viewer Name | What it is | Qty | Material | Process | Infill | Orientation | Size (mm) | Fits bed | Est. mass | Est. time |\n"
+    "| File to print | 3D Viewer Name | What it is | Qty | Material | Process | Profile | Infill | Orientation | Size (mm) | Fits bed | Est. mass | Est. time |\n"
   out = out +
-    "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |\n"
+    "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |\n"
   let part_map = printable_part_map(printable)
   let mut printed_count = 0
   for line in bom.lines {
@@ -1363,6 +1413,7 @@ pub fn Component::start_here_text(
       printable_files.contains(sanitize_part_number(line.part_number)) {
       printed_count = printed_count + line.quantity
       let infill = print_infill(line)
+      let profile = print_profile(line)
       let viewer_cell = format_viewer_names_cell(
         viewer_names_by_part.get(line.part_number).unwrap_or([]),
       )
@@ -1402,6 +1453,8 @@ pub fn Component::start_here_text(
         " | " +
         md_cell(line.process) +
         " | " +
+        profile +
+        " | " +
         (if infill == "" { "—" } else { infill + "%" }) +
         " | " +
         md_cell(print_orientation(line)) +
@@ -1433,7 +1486,7 @@ pub fn Component::start_here_text(
       cartridge +
       ".step` | " +
       format_viewer_names_cell(cart_viewer_names) +
-      " | Print-in-place herringbone gear set (sun + planets + ring) | 1 | PETG / carbon fiber nylon | 3D print | 40% | flat on the build plate, gears already in place | — | — | — | — |\n"
+      " | Print-in-place herringbone gear set (sun + planets + ring) | 1 | PETG / carbon fiber nylon | 3D print | Strong | 40% | flat on the build plate, gears already in place | — | — | — | — |\n"
   }
   out = out +
     "\nThat is **" +
