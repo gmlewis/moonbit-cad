@@ -262,14 +262,18 @@ img {
 .model-hint {
   position: absolute;
   left: 0.75rem;
-  bottom: 0.65rem;
-  padding: 0.25rem 0.6rem;
+  top: 0.75rem;
+  padding: 0.28rem 0.68rem;
   border: 1px solid var(--border);
   border-radius: 999px;
-  background: color-mix(in srgb, var(--bg) 82%, transparent);
-  color: var(--muted);
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: var(--fg);
   font-size: 0.8rem;
+  font-weight: 500;
   pointer-events: none;
+  z-index: 5;
 }
 
 .viewer-toolbar {
@@ -430,7 +434,7 @@ img {
 .viewer-focus-badge {
   position: absolute;
   left: 0.75rem;
-  top: 0.75rem;
+  top: 2.95rem;
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;

@@ -261,23 +261,43 @@ def extract_example_meta(ex_dir: Path) -> tuple[str, str]:
             if ln.startswith("# "):
                 pretty = ln[2:].strip()
                 break
+        para: list[str] = []
         for ln in lines:
-            if not ln or ln.startswith("#") or ln.startswith("```") or ln.startswith("|") or ln.startswith("!["):
+            if not ln:
+                if para:
+                    break
                 continue
-            desc = ln
-            break
+            if ln.startswith(("#", "```", "|", "![", "---")):
+                if para:
+                    break
+                continue
+            para.append(ln)
+        if para:
+            desc = " ".join(para)
     if not desc:
         for mbt in sorted(ex_dir.glob("*.mbt")):
             if mbt.name.endswith("_test.mbt"):
                 continue
-            for ln in mbt.read_text(encoding="utf-8").splitlines()[:30]:
+            para = []
+            for ln in mbt.read_text(encoding="utf-8").splitlines()[:40]:
                 s = ln.strip()
-                if s.startswith("///") and not s.startswith("///|"):
-                    body = s[3:].strip()
-                    if body and not body.startswith(slug) and not body.startswith("#"):
-                        desc = body
+                if s.startswith("///|"):
+                    if para:
                         break
-            if desc:
+                    continue
+                if s.startswith("///"):
+                    body = s[3:].strip()
+                    if not body:
+                        if para:
+                            break
+                        continue
+                    if not para and (body == slug or body.startswith(slug + " ") or body.startswith("#")):
+                        continue
+                    para.append(body)
+                elif para:
+                    break
+            if para:
+                desc = " ".join(para)
                 break
     return pretty, desc or f"Interactive CAD build package for {slug}."
 
@@ -334,15 +354,16 @@ def render_example_page(
     )
 
     # Copy interactive 3D viewer assets & views gallery alongside index.html.
-    for fname in ("assembly.glb", "assembly.gltf", "explode.json", "viewer.js"):
+    for fname in ("assembly.glb", "assembly.gltf", "explode.json"):
         src = build_dir / fname
         if src.exists():
             shutil.copy2(src, site_ex_dir / fname)
-    # Also ensure viewer.js comes from scripts/viewer.js if missing in build_dir.
-    if not (site_ex_dir / "viewer.js").exists():
-        vjs = repo_root / "scripts" / "viewer.js"
-        if vjs.exists():
-            shutil.copy2(vjs, site_ex_dir / "viewer.js")
+    # Always copy the latest viewer.js from scripts/viewer.js so JS edits take effect.
+    vjs = repo_root / "scripts" / "viewer.js"
+    if vjs.exists():
+        shutil.copy2(vjs, site_ex_dir / "viewer.js")
+    elif (build_dir / "viewer.js").exists():
+        shutil.copy2(build_dir / "viewer.js", site_ex_dir / "viewer.js")
 
     views_src = build_dir / "views"
     views_dst = site_ex_dir / "views"
@@ -469,6 +490,7 @@ def main() -> int:
     parser.add_argument("--out", default="_site", help="Output directory (default: _site)")
     parser.add_argument("--only", default="", help="Comma-separated prefixes or slugs to build (e.g. 02,05)")
     parser.add_argument("--reuse-build", action="store_true", help="Reuse existing build/<NN>/ packages when present")
+    parser.add_argument("--style-only", action="store_true", help="Refresh HTML/CSS/JS only without rebuilding any models")
     parser.add_argument("--repo-url", default="https://github.com/gmlewis/moonbit-cad", help="GitHub repository URL")
     args = parser.parse_args()
 
@@ -490,19 +512,48 @@ def main() -> int:
             print(f"error: no examples matched --only {args.only}", file=sys.stderr)
             return 2
 
-    if site_dir.exists() and not only_tokens:
+    if args.style_only:
+        if not site_dir.exists():
+            print(f"error: --style-only requires an existing {site_dir} directory", file=sys.stderr)
+            return 2
+    elif site_dir.exists() and not only_tokens:
         shutil.rmtree(site_dir)
     site_dir.mkdir(parents=True, exist_ok=True)
 
     module_name, version = read_module_info(repo_root)
     cards: list[dict[str, str]] = []
     for ex_dir in examples:
+        site_ex_dir = site_dir / "examples" / ex_dir.name
+        if args.style_only:
+            prefix = re.split(r"[-_]", ex_dir.name, maxsplit=1)[0]
+            build_dir = repo_root / "build" / prefix
+            if (build_dir / "START-HERE.md").exists() and site_ex_dir.is_dir():
+                print(f"==> Refreshing HTML/CSS/JS for examples/{ex_dir.name}/ ...")
+                card = render_example_page(repo_root, ex_dir, build_dir, site_ex_dir, args.repo_url)
+                cards.append(card)
+            elif (site_ex_dir / "index.html").is_file():
+                print(f"==> Updating viewer.js for examples/{ex_dir.name}/ ...")
+                vjs = repo_root / "scripts" / "viewer.js"
+                if vjs.exists():
+                    shutil.copy2(vjs, site_ex_dir / "viewer.js")
+                title, desc = extract_example_meta(ex_dir)
+                thumb_rel = ""
+                if (site_ex_dir / "views" / "iso.png").is_file():
+                    thumb_rel = f"examples/{ex_dir.name}/views/iso.png"
+                cards.append({
+                    "slug": ex_dir.name,
+                    "title": title,
+                    "desc": desc,
+                    "href": f"examples/{ex_dir.name}/",
+                    "thumb": thumb_rel,
+                })
+            continue
         build_dir = build_example_package(repo_root, ex_dir, args.reuse_build)
         card = render_example_page(
             repo_root,
             ex_dir,
             build_dir,
-            site_dir / "examples" / ex_dir.name,
+            site_ex_dir,
             args.repo_url,
         )
         cards.append(card)
