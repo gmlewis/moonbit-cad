@@ -736,10 +736,10 @@ async fn main {
     for h in drive_bolt_holes {
       flange_3a_holes.push(h)
     }
-    // Zone 3-bridge (z = 12.15..12.55 mm): 0.30 mm (2-layer) zero-support sacrificial
-    // bridge diaphragm across the 4x M4 counterbore steps (no Ø4.3 holes here) so
-    // upside-down FDM printing bridges straight across the Ø7.8 mm counterbores
-    // with zero supports; poke an M4 bolt through the 0.3 mm skin after printing.
+    // Zone 3-bridge (z = 12.30..12.50 mm): 0.20 mm (1-layer at 0.15 mm LH) zero-support
+    // sacrificial bridge diaphragm across the 4x M4 counterbore steps (no Ø4.3 holes here)
+    // so upside-down FDM printing bridges straight across the Ø7.8 mm counterbores
+    // with zero supports; pops right out by hand with an M4 bolt after printing.
     let flange_bridge_holes : Array[Array[@step_cad.ProfileSegment]] = [
       @step_gears.arc_circle_segments(16.0),
     ]
@@ -770,7 +770,7 @@ async fn main {
     let flange_outer_66 = @step_gears.arc_circle_segments(66.0)
     let flange_3a_node = @step_cad.ExtrudedArcProfile::new(
         flange_outer_66,
-        1.7,
+        1.82,
         holes=flange_3a_holes,
       )
       .as_shape()
@@ -778,20 +778,20 @@ async fn main {
       .translate(z=10.5)
     let flange_bridge_node = @step_cad.ExtrudedArcProfile::new(
         flange_outer_66,
-        0.4,
+        0.20,
         holes=flange_bridge_holes,
       )
       .as_shape()
       .with_name("bldc_actuator_output_flange_disk_bridge")
-      .translate(z=12.15)
+      .translate(z=12.30)
     let flange_3b_node = @step_cad.ExtrudedArcProfile::new(
         flange_outer_66,
-        1.7,
+        1.72,
         holes=flange_3b_holes,
       )
       .as_shape()
       .with_name("bldc_actuator_output_flange_disk_mid")
-      .translate(z=12.5)
+      .translate(z=12.48)
     let flange_3c_node = @step_cad.ExtrudedArcProfile::new(
         flange_outer_66,
         4.4,
