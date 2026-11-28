@@ -650,7 +650,7 @@ async fn main {
     let _ = use_fdm_teardrops
     let flange_part = @cad.PartMeta::new(
       "ACT-OUTPUT-FLANGE",
-      description="High-torque QDD bolted output hub (58 mm OD, 6xM4 load mount on 46 mm BCD with underside captive M4 hex nut pockets so bolts never hit the 6808 bearing, 39.9 mm 6808 bearing journal, 4xM4x20 counterbored drive bolts on 28 mm BCD, 16 mm hollow bore)",
+      description="High-torque QDD bolted output hub (66 mm OD, 6xM4 load mount on 52 mm BCD with underside captive M4 hex nut pockets clearing the 6808 bearing journal, 39.9 mm 6808 bearing journal, 4xM4x20 counterbored drive bolts on 28 mm BCD with 0.3 mm zero-support sacrificial bridge diaphragms, 16 mm hollow bore)",
       material="carbon fiber nylon",
       process="3D print",
       unit_cost_usd=6.0,
@@ -681,11 +681,12 @@ async fn main {
       apothem : Double,
       hx : Double,
       hy : Double,
+      rot_rad : Double,
     ) -> Array[@step_cad.ProfileSegment] {
       let r = apothem / @math.cos(@math.PI / 6.0)
       let pts : Array[(Double, Double)] = []
       for i in 0..<6 {
-        let a = 2.0 * @math.PI * i.to_double() / 6.0
+        let a = rot_rad + 2.0 * @math.PI * i.to_double() / 6.0
         pts.push((hx + r * @math.cos(a), hy + r * @math.sin(a)))
       }
       let segs : Array[@step_cad.ProfileSegment] = []
@@ -730,11 +731,18 @@ async fn main {
       .as_shape()
       .with_name("bldc_actuator_output_flange_journal")
       .translate(z=2.0)
-    // Zone 3a (z = 10.5..12.6 mm): 4x Ø4.3 drive bolt floor + 6x underside M4 hex nut pockets (7.2 mm AF).
+    // Zone 3a (z = 10.5..12.2 mm): 4x Ø4.3 drive bolt holes + 6x underside M4 hex nut pockets (7.2 mm AF on 52 mm BCD).
     let flange_3a_holes : Array[Array[@step_cad.ProfileSegment]] = []
     for h in drive_bolt_holes {
       flange_3a_holes.push(h)
     }
+    // Zone 3-bridge (z = 12.15..12.55 mm): 0.30 mm (2-layer) zero-support sacrificial
+    // bridge diaphragm across the 4x M4 counterbore steps (no Ø4.3 holes here) so
+    // upside-down FDM printing bridges straight across the Ø7.8 mm counterbores
+    // with zero supports; poke an M4 bolt through the 0.3 mm skin after printing.
+    let flange_bridge_holes : Array[Array[@step_cad.ProfileSegment]] = [
+      @step_gears.arc_circle_segments(16.0),
+    ]
     // Zone 3b (z = 12.5..14.2 mm): 4x Ø7.8 drive counterbores + 6x underside M4 hex nut pockets (3.6 mm deep total).
     let flange_3b_holes : Array[Array[@step_cad.ProfileSegment]] = []
     for h in drive_cbore_holes {
@@ -745,26 +753,39 @@ async fn main {
     for h in drive_cbore_holes {
       flange_3c_holes.push(h)
     }
+    // Place 6x M4 load holes on a 52 mm BCD (r = 26.0 mm) inside a 66 mm OD
+    // flange, orienting each hex pocket with a flat facing inward (rot = a + 30 deg):
+    // inner wall to the 19.95 mm bearing journal = 26.0 - 3.6 - 19.95 = 2.45 mm;
+    // outer wall to the 33.0 mm rim = 33.0 - (26.0 + 3.6) = 3.40 mm.
     for i in 0..<6 {
       let a = 2.0 * @math.PI * i.to_double() / 6.0
-      let lx = 23.0 * @math.cos(a)
-      let ly = 23.0 * @math.sin(a)
-      let nut_hex = hex_hole(3.6, lx, ly)
+      let lx = 26.0 * @math.cos(a)
+      let ly = 26.0 * @math.sin(a)
+      let nut_hex = hex_hole(3.6, lx, ly, a + @math.PI / 6.0)
       flange_3a_holes.push(nut_hex)
+      flange_bridge_holes.push(nut_hex)
       flange_3b_holes.push(nut_hex)
       flange_3c_holes.push(translate_circle(4.3, lx, ly))
     }
-    let flange_outer_58 = @step_gears.arc_circle_segments(58.0)
+    let flange_outer_66 = @step_gears.arc_circle_segments(66.0)
     let flange_3a_node = @step_cad.ExtrudedArcProfile::new(
-        flange_outer_58,
-        2.1,
+        flange_outer_66,
+        1.7,
         holes=flange_3a_holes,
       )
       .as_shape()
       .with_name("bldc_actuator_output_flange_disk_lower")
       .translate(z=10.5)
+    let flange_bridge_node = @step_cad.ExtrudedArcProfile::new(
+        flange_outer_66,
+        0.4,
+        holes=flange_bridge_holes,
+      )
+      .as_shape()
+      .with_name("bldc_actuator_output_flange_disk_bridge")
+      .translate(z=12.15)
     let flange_3b_node = @step_cad.ExtrudedArcProfile::new(
-        flange_outer_58,
+        flange_outer_66,
         1.7,
         holes=flange_3b_holes,
       )
@@ -772,7 +793,7 @@ async fn main {
       .with_name("bldc_actuator_output_flange_disk_mid")
       .translate(z=12.5)
     let flange_3c_node = @step_cad.ExtrudedArcProfile::new(
-        flange_outer_58,
+        flange_outer_66,
         4.4,
         holes=flange_3c_holes,
       )
@@ -780,12 +801,15 @@ async fn main {
       .with_name("bldc_actuator_output_flange_disk_top")
       .translate(z=14.1)
     let flange_solid_node = @step_cad.union_all(
-      [seat_node, journal_node, flange_3a_node, flange_3b_node, flange_3c_node],
+      [
+        seat_node, journal_node, flange_3a_node, flange_bridge_node, flange_3b_node,
+        flange_3c_node,
+      ],
       name="bldc_actuator_output_flange",
     ).with_color(@step_cad.Rgb::new(0.10, 0.72, 0.85))
     let flange_ref_body = @cad.BodyPart::tube_mm(
       "bldc_actuator_output_flange",
-      58.0,
+      66.0,
       16.0,
       18.5,
       z_mm=9.25,

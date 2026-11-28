@@ -62,6 +62,9 @@ solidcraft-cli is on PATH, and START-HERE.html embeds them.
 
 Everything is written to build/<example>/ under the repository root. Open
 START-HERE.html first.
+
+Tip — re-export a single part's .3mf (skipping large gear cartridges):
+  ./scripts/export_printable_meshes.py build/02/printable/ACT-OUTPUT-FLANGE.step --formats 3mf
 EOF
 }
 
