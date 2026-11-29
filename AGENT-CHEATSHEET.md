@@ -143,6 +143,21 @@ python3 scripts/train_rl.py --example 09 --eval-only
 - Outputs: `build/<n>/rl/policy.json`, `policy_weights.h` (C99
   `rl_policy_step(const float *obs, float *act)`), `training_log.csv`.
 
+## SceneNode transform order pitfall
+
+- `@step_cad.SceneNode` stores a single `(tx, ty, tz, rx, ry, rz)` transform
+  and ALWAYS applies **rotations (`Rz * Ry * Rx`) BEFORE translation
+  (`Translate(tx, ty, tz)`)** — regardless of the order `.translate(...)` and
+  `.rotate_x/y/z(...)` are chained!
+- **Trap:** Calling `.translate(z=-w/2).rotate_x(90).rotate_z(ang)` does NOT
+  center an extruded prism before rotating; it rotates first and then shifts the
+  result down by `-w/2` along world Z!
+- **Rule:** Always define profiles in local origin-relative coordinates, write
+  `.rotate_x/y/z(...)` before `.translate(...)` to match execution order, compute
+  the post-rotation world translation explicitly (e.g.
+  `tx = -(w/2)*sin(ang), ty = +(w/2)*cos(ang), tz = z_base`), and visually
+  verify rotated sub-features with `solidcraft-cli snapshot` before exporting.
+
 ## Safety and hygiene
 
 - Never run `./update.sh` (maintainer-only) or `find` on home/toolchain roots.

@@ -2134,32 +2134,48 @@ pub fn planetary_bldc_actuator(
       let mono_nodes : Array[@step_cad.SceneNode] = [
         vesa_lower_node, vesa_upper_node, barrel_above_node,
       ]
-      // 45-degree external base collar/fillet where the vertical motor barrel
-      // rises out of the 8 mm VESA-100 mounting flange (eliminates the 90-deg
-      // exterior stress riser while clearing the 4x M5 holes at r = 70.7 mm).
+      // Four 45-degree triangular buttress gussets (10 mm wide x 6 mm tall)
+      // centered on each VESA-100 foot (45/135/225/315 deg). Unlike a full 360-deg
+      // collar (which overhangs in mid-air at 0/90/180/270 deg where the VESA
+      // flange is flush with barrel_outer), each gusset sits 100% on top of its
+      // 8 mm VESA foot with zero overhang and 8.5 mm clearance to the M5 hole.
       let vesa_top_z = motor_mount_z + rear_pocket_h + 2.0
-      let collar_h = if barrel_above_h > 5.0 {
-        4.0
+      let gusset_h = if barrel_above_h > 7.0 {
+        6.0
       } else {
-        barrel_above_h * 0.5
+        barrel_above_h * 0.6
       }
-      if collar_h > 0.5 {
-        let collar_profile = @step_cad.RevolvedProfile::polyline(
-          [
-            (barrel_outer - 1.0, vesa_top_z - 0.5),
-            (barrel_outer + collar_h, vesa_top_z - 0.5),
-            (barrel_outer + collar_h, vesa_top_z),
-            (barrel_outer, vesa_top_z + collar_h),
-            (barrel_outer - 1.0, vesa_top_z + collar_h),
-          ],
-          closed=true,
-        )
-        mono_nodes.push(
-          collar_profile
-          .as_shape()
-          .with_name(name + "_vesa_base_collar")
-          .with_color(@step_cad.Rgb::black()),
-        )
+      if gusset_h > 0.5 {
+        let gusset_w = 10.0
+        for ei in 0..<4 {
+          let ang_deg = 45.0 + 90.0 * ei.to_double()
+          let ang_rad = ang_deg * deg
+          // SceneNode applies Rz(ang_deg)*Rx(90) then Translate(tx,ty,tz):
+          // local (r, v, w) with w in [0, gusset_w] maps after Rx(90) to
+          // (r, -w, v), so the centerline w = gusset_w/2 is at local y = -gusset_w/2.
+          // Compensate with tx = -(gusset_w/2)*sin(ang), ty = +(gusset_w/2)*cos(ang),
+          // and tz = vesa_top_z so every gusset sits centered right on top of its foot!
+          let gusset_node = @step_cad.ExtrudedProfile::new(
+              [
+                (barrel_outer - 2.0, -0.5),
+                (barrel_outer + gusset_h, -0.5),
+                (barrel_outer + gusset_h, 0.0),
+                (barrel_outer, gusset_h),
+                (barrel_outer - 2.0, gusset_h),
+              ],
+              gusset_w,
+            )
+            .with_name(name + "_vesa_gusset_" + ei.to_string())
+            .with_color(@step_cad.Rgb::black())
+            .rotate_x(90.0)
+            .rotate_z(ang_deg)
+            .translate(
+              x=-(gusset_w / 2.0) * @math.sin(ang_rad),
+              y=gusset_w / 2.0 * @math.cos(ang_rad),
+              z=vesa_top_z,
+            )
+          mono_nodes.push(gusset_node)
+        }
       }
       let ramp_h = barrel_inner_r - housing_inner
       if ramp_h > 0.2 {
