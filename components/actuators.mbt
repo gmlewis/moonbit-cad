@@ -2134,48 +2134,62 @@ pub fn planetary_bldc_actuator(
       let mono_nodes : Array[@step_cad.SceneNode] = [
         vesa_lower_node, vesa_upper_node, barrel_above_node,
       ]
-      // Four 45-degree triangular buttress gussets (10 mm wide x 6 mm tall)
-      // centered on each VESA-100 foot (45/135/225/315 deg). Unlike a full 360-deg
-      // collar (which overhangs in mid-air at 0/90/180/270 deg where the VESA
-      // flange is flush with barrel_outer), each gusset sits 100% on top of its
-      // 8 mm VESA foot with zero overhang and 8.5 mm clearance to the M5 hole.
+      // Full-width concave cove fillet collar (R = 7.0 mm) trimmed to the exact
+      // G1-tangent VESA-100 outer contour (`vesa_outer`). Across each foot it
+      // sweeps tangentially from the horizontal VESA top face up into the
+      // vertical Ø107 mm barrel, then smoothly tapers left and right along the
+      // R12 filleted foot walls until vanishing flush into the barrel at
+      // 0/90/180/270 deg — zero mid-air overhang, zero sharp stress risers, and
+      // 7.5 mm clearance to the M5 hole edge (5.2 mm to a Ø10 mm washer).
       let vesa_top_z = motor_mount_z + rear_pocket_h + 2.0
-      let gusset_h = if barrel_above_h > 7.0 {
-        6.0
+      let fillet_r = if barrel_above_h > 8.0 {
+        7.0
       } else {
         barrel_above_h * 0.6
       }
-      if gusset_h > 0.5 {
-        let gusset_w = 10.0
-        for ei in 0..<4 {
-          let ang_deg = 45.0 + 90.0 * ei.to_double()
-          let ang_rad = ang_deg * deg
-          // SceneNode applies Rz(ang_deg)*Rx(90) then Translate(tx,ty,tz):
-          // local (r, v, w) with w in [0, gusset_w] maps after Rx(90) to
-          // (r, -w, v), so the centerline w = gusset_w/2 is at local y = -gusset_w/2.
-          // Compensate with tx = -(gusset_w/2)*sin(ang), ty = +(gusset_w/2)*cos(ang),
-          // and tz = vesa_top_z so every gusset sits centered right on top of its foot!
-          let gusset_node = @step_cad.ExtrudedProfile::new(
-              [
-                (barrel_outer - 2.0, -0.5),
-                (barrel_outer + gusset_h, -0.5),
-                (barrel_outer + gusset_h, 0.0),
-                (barrel_outer, gusset_h),
-                (barrel_outer - 2.0, gusset_h),
-              ],
-              gusset_w,
-            )
-            .with_name(name + "_vesa_gusset_" + ei.to_string())
-            .with_color(@step_cad.Rgb::black())
-            .rotate_x(90.0)
-            .rotate_z(ang_deg)
-            .translate(
-              x=-(gusset_w / 2.0) * @math.sin(ang_rad),
-              y=gusset_w / 2.0 * @math.cos(ang_rad),
-              z=vesa_top_z,
-            )
-          mono_nodes.push(gusset_node)
-        }
+      if fillet_r > 0.5 {
+        let collar_raw = @step_cad.RevolvedProfile::new([
+            @step_cad.RevLine(
+              (barrel_outer - 2.0, -0.5),
+              (barrel_outer + fillet_r, -0.5),
+            ),
+            @step_cad.RevLine(
+              (barrel_outer + fillet_r, -0.5),
+              (barrel_outer + fillet_r, 0.0),
+            ),
+            @step_cad.RevArc(
+              (barrel_outer + fillet_r, 0.0),
+              (barrel_outer, fillet_r),
+              (barrel_outer + fillet_r, fillet_r),
+            ),
+            @step_cad.RevLine(
+              (barrel_outer, fillet_r),
+              (barrel_outer - 2.0, fillet_r),
+            ),
+            @step_cad.RevLine(
+              (barrel_outer - 2.0, fillet_r),
+              (barrel_outer - 2.0, -0.5),
+            ),
+          ])
+          .as_shape()
+          .with_name(name + "_vesa_fillet_collar_raw")
+          .with_color(@step_cad.Rgb::black())
+          .translate(z=vesa_top_z)
+        let trim_outer_d = (barrel_outer + fillet_r + 10.0) * 2.0
+        let vesa_trim_mask = @step_cad.ExtrudedArcProfile::new(
+            @step_gears.arc_circle_segments(trim_outer_d),
+            fillet_r + 2.0,
+            holes=[vesa_outer],
+          )
+          .as_shape()
+          .with_name(name + "_vesa_fillet_trim_mask")
+          .translate(z=vesa_top_z - 1.0)
+        let vesa_collar = @step_cad.difference(
+          collar_raw,
+          [vesa_trim_mask],
+          name=name + "_vesa_fillet_collar",
+        ).with_color(@step_cad.Rgb::black())
+        mono_nodes.push(vesa_collar)
       }
       let ramp_h = barrel_inner_r - housing_inner
       if ramp_h > 0.2 {

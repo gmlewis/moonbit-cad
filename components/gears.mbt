@@ -284,7 +284,15 @@ fn pgb_carrier_component(
   } else {
     3.0
   }
-  let pin_length = layout.gear_length_mm + carrier_clearance + thickness
+  let use_bolted_output = bolted_output_bcd_mm > 0.0
+  // In bolted high-torque mode, cap the top of the 4 planet pin holes with a
+  // 2.5 mm solid blind roof (prints flat on the bed when flipped 180 deg, 100%
+  // support-free). This positively prevents any pin from walking upward into
+  // the stationary ACT-OUTPUT-COVER and shortens the pin to a standard 8x16 mm
+  // ISO 2338 dowel pin (5.5 mm socket depth + 0.5 mm washer + 10 mm planet).
+  let pin_cap_mm = if use_bolted_output && thickness >= 6.0 { 2.5 } else { 0.0 }
+  let pin_embed = thickness - pin_cap_mm
+  let pin_length = layout.gear_length_mm + carrier_clearance + pin_embed
   let shaft_diam = if params.output_shaft_diam_mm > 0.0 {
     params.output_shaft_diam_mm
   } else {
@@ -295,7 +303,6 @@ fn pgb_carrier_component(
   } else {
     pgb_output_boss_mm
   }
-  let use_bolted_output = bolted_output_bcd_mm > 0.0
   let part = {
     ..fabricated_part(
       "PGB-CARRIER",
@@ -393,21 +400,26 @@ fn pgb_carrier_component(
     let lower_holes : Array[Array[@step_cad.ProfileSegment]] = [
       @step_gears.arc_circle_segments(central_diameter),
     ]
-    let upper_holes : Array[Array[@step_cad.ProfileSegment]] = [
+    let mid_holes : Array[Array[@step_cad.ProfileSegment]] = [
+      @step_gears.arc_circle_segments(central_diameter),
+    ]
+    let cap_holes : Array[Array[@step_cad.ProfileSegment]] = [
       @step_gears.arc_circle_segments(central_diameter),
     ]
     for i in 0..<layout.planets.length() {
       let planet = layout.planets[i]
       let ph = translate_arc_circle(pin_diam + 0.1, planet.x, -planet.z)
       lower_holes.push(ph)
-      upper_holes.push(ph)
+      mid_holes.push(ph)
     }
     for i in 0..<4 {
       let ang = (45.0 + 90.0 * i.to_double()) * @math.PI / 180.0
       let nx = bcd_r * @math.cos(ang)
       let ny = bcd_r * @math.sin(ang)
       lower_holes.push(hex_hole_segments(3.6, nx, ny))
-      upper_holes.push(translate_arc_circle(4.3, nx, ny))
+      let bolt_h = translate_arc_circle(4.3, nx, ny)
+      mid_holes.push(bolt_h)
+      cap_holes.push(bolt_h)
     }
     let lower_node = @step_cad.ExtrudedArcProfile::new(
         carrier_outer,
@@ -416,14 +428,37 @@ fn pgb_carrier_component(
       )
       .as_shape()
       .with_name(name + "_plate_lower")
-    let upper_node = @step_cad.ExtrudedArcProfile::new(
-        carrier_outer,
-        thickness - 3.6,
-        holes=upper_holes,
-      )
-      .as_shape()
-      .with_name(name + "_plate_upper")
-      .translate(z=3.6)
+    let carrier_layers : Array[@step_cad.SceneNode] = [lower_node]
+    if pin_cap_mm > 0.0 && pin_embed > 3.6 {
+      let mid_node = @step_cad.ExtrudedArcProfile::new(
+          carrier_outer,
+          pin_embed - 3.6 + 0.1,
+          holes=mid_holes,
+        )
+        .as_shape()
+        .with_name(name + "_plate_mid")
+        .translate(z=3.6)
+      let cap_node = @step_cad.ExtrudedArcProfile::new(
+          carrier_outer,
+          pin_cap_mm,
+          holes=cap_holes,
+        )
+        .as_shape()
+        .with_name(name + "_plate_cap")
+        .translate(z=pin_embed)
+      carrier_layers.push(mid_node)
+      carrier_layers.push(cap_node)
+    } else {
+      let upper_node = @step_cad.ExtrudedArcProfile::new(
+          carrier_outer,
+          thickness - 3.6,
+          holes=mid_holes,
+        )
+        .as_shape()
+        .with_name(name + "_plate_upper")
+        .translate(z=3.6)
+      carrier_layers.push(upper_node)
+    }
     // Print-only internal micro-fissure channels (`print_cutters`, Ø0.5 mm
     // blind vertical voids) along the 8 torque-transfer webs connecting the
     // 4 planet pin holes to the 4 captive M4 drive-bolt nut pockets.
@@ -444,7 +479,7 @@ fn pgb_carrier_component(
     }
     {
       ..carrier_plate_body,
-      node: @step_cad.union_all([lower_node, upper_node], name=name + "_plate").with_color(
+      node: @step_cad.union_all(carrier_layers, name=name + "_plate").with_color(
         @step_cad.Rgb::purple(),
       ),
       print_cutters: carrier_cutters,
@@ -578,7 +613,7 @@ fn pgb_carrier_component(
           pin_length,
           x_mm=planet.x,
           y_mm=-planet.z,
-          z_mm=(thickness - layout.gear_length_mm - carrier_clearance) / 2.0,
+          z_mm=(pin_embed - layout.gear_length_mm - carrier_clearance) / 2.0,
           density=@urdf.Density::steel_mild(),
           color=@step_cad.Rgb::grey(),
         ).with_part(pin_part),
