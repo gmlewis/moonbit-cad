@@ -1,0 +1,19 @@
+# Purchasing links for example 13 (home blinds tilter).
+#
+# Format (one part per line, pipe-separated):
+#   part_number | supplier | supplier_url | notes | unit_cost_usd
+
+BLDC-MICRO3PH-3014 | Amazon | https://www.amazon.com/s?k=CrocSee+Micro+3+Phase+AC+Hand+Brushless+Motor+Generator | CrocSee Micro 3-Phase AC brushless generator (Ø30 mm, 3-24V, 0.1-1A, high-R low-KV) | 9.99
+BLDC-A2212-1000KV | Amazon | https://www.amazon.com/s?k=QWinOut+A2212+1000KV+Brushless+Outrunner+Motor+6+Pcs | QWinOut A2212 1000KV brushless outrunner (6-pack $43.88 = $7.31/ea) | 7.31
+BLDC-5010-360KV | Amazon | https://www.amazon.com/GoolRC-Brushless-MultiCopter-Quadcopter-Multi-axis/dp/B0C2YRNX1Z | 5010-360KV pancake brushless outrunner (Ø50x18 mm, 4 mm shaft) | 19.99
+MCU-ESP32-C3-MINI | Amazon | https://www.amazon.com/s?k=ESP32-C3+SuperMini+Development+Board | ESP32-C3 SuperMini Wi-Fi/BLE/ESP-NOW board (22.5x18 mm, ~45 uA deep sleep) | 2.80
+DRV-SIMPLEFOC-MINI | Amazon | https://www.amazon.com/s?k=SimpleFOC+Mini+DRV8313+BLDC+Driver | SimpleFOC Mini (DRV8313) 3-phase BLDC driver with Hi-Z sleep pin | 4.50
+ENC-AS5600 | Amazon | https://www.amazon.com/s?k=AS5600+Magnetic+Encoder+Module | AS5600 12-bit contactless I2C magnetic rotary encoder module (16x16 mm) | 1.80
+MAG-6x2.5-DIA | mjbots | https://mjbots.com/products/diametric-disc-magnet | Ø6 x 2.5 mm diametric magnetized disc magnet for AS5600 | 0.45
+BAT-2S-14500 | Amazon | https://www.amazon.com/s?k=14500+3.7V+900mAh+Li-ion+rechargeable+battery | 2x 14500 Li-Ion cells (7.4V 2S pack, 900 mAh) | 6.50
+BMS-2S-USBC | Amazon | https://www.amazon.com/s?k=2S+8.4V+USB-C+Li-ion+boost+charger+module | 2S 8.4V USB-C Li-Ion boost charger and protection module | 1.50
+BEARING-688-2RS | Amazon | https://www.amazon.com/s?k=688-2RS+ball+bearing+8x16x5mm | 688-2RS thin-section shielded ball bearing (8x16x5 mm) | 0.85
+BEARING-623-2RS | Amazon | https://www.amazon.com/s?k=623-2RS+miniature+ball+bearing+3x10x4mm | 623-2RS miniature ball bearing (3x10x4 mm) for compliant idler | 0.65
+ORING-SIL-20x2.5 | Amazon | https://www.amazon.com/s?k=silicone+O-ring+20mm+ID+2.5mm+CS | Silicone O-ring grip sleeve (Ø20 ID x 2.5 mm CS, Shore 50A) | 0.25
+INSERT-M3x4 | Amazon | https://www.amazon.com/Vibit-Threaded-Soldering-Printing-Component/dp/B0FWWW8VP1 | M3 x 4 mm brass heat-set threaded inserts (4 per pod) | 0.06
+ISO4762-M3x8 | Amazon | https://www.amazon.com/NIULUNBAO-Socket-Machine-Threaded-Assortment/dp/B0BJQ6M8XW | M3 x 8 mm socket-head cap screws (4 per pod for front cover) | 0.05

@@ -1,0 +1,5 @@
+import {
+  "gmlewis/cad/examples/13-home-blinds" @home_blinds,
+}
+
+pkgtype(kind: "executable")
