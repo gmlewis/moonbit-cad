@@ -307,11 +307,28 @@ fn make_printable_part(
   } else {
     matching
   }
+  // Print-only cutters (for example enclosed micro-channels) are folded into
+  // the standalone part node here, where `write_print_part` evaluates the
+  // boolean with OCCT. They stay out of the shared nominal design.
+  let print_bodies = selected.map(fn(body) {
+    if body.print_cutters.is_empty() {
+      body
+    } else {
+      {
+        ..body,
+        node: @step_cad.difference(
+          body.node,
+          body.print_cutters,
+          name=body.node.name,
+        ),
+      }
+    }
+  })
   let design = design_from_bodies(
     meta.part_number,
     meta.description,
     documentation,
-    selected,
+    print_bodies,
     meta.part_number,
   )
   let mut volume_mm3 = 0.0

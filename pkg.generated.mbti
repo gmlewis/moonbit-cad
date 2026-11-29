@@ -138,6 +138,7 @@ pub(all) struct BodyPart {
   inertial : @urdf.Inertial
   collisions : Array[@urdf.Collision]
   part : PartMeta?
+  print_cutters : Array[@gmlewis/step/cad.SceneNode]
 }
 pub fn BodyPart::box_mm(String, Double, Double, Double, density? : @urdf.Density, color? : @gmlewis/step/cad.Rgb, x_mm? : Double, y_mm? : Double, z_mm? : Double, rx_deg? : Double, ry_deg? : Double, rz_deg? : Double) -> Self
 pub fn BodyPart::custom(String, @gmlewis/step/cad.SceneNode, @urdf.Inertial, collisions? : Array[@urdf.Collision], density? : @urdf.Density, part? : PartMeta?) -> Self

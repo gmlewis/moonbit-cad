@@ -2674,16 +2674,16 @@ pub fn planetary_bldc_actuator(
     // at z = flange_h.
     let spacer_overlap = 0.5
     let buttress_h = if spacer_h >= 1.8 { 1.5 } else { spacer_h * 0.7 }
-    let buttress_node = @step_cad.RevolvedProfile::polyline(
-        [
-          (0.0, flange_h - spacer_overlap),
-          (7.5, flange_h - spacer_overlap),
-          (7.5, flange_h),
-          (6.0, flange_h + buttress_h),
-          (0.0, flange_h + buttress_h),
-        ],
-        closed=true,
-      )
+    // The profile starts and ends on the revolved axis, so it must stay open:
+    // `closed=true` would add a segment along the axis and emit a degenerate
+    // zero-radius face that OCCT reports as an invalid solid.
+    let buttress_node = @step_cad.RevolvedProfile::polyline([
+        (0.0, flange_h - spacer_overlap),
+        (7.5, flange_h - spacer_overlap),
+        (7.5, flange_h),
+        (6.0, flange_h + buttress_h),
+        (0.0, flange_h + buttress_h),
+      ])
       .as_shape()
       .with_name(name + "_rotor_adapter_buttress")
     let spacer_boss_node = @step_cad.Cylinder::new(
@@ -2714,7 +2714,10 @@ pub fn planetary_bldc_actuator(
     // vertical voids): forces OrcaSlicer to wrap continuous concentric solid
     // wall loops across the z = flange_h fracture plane from deep inside the
     // flange up into the spacer & hex post, replacing sparse gyroid infill
-    // with a 100% solid bonded core.
+    // with a 100% solid bonded core. These voids are enclosed, so they are
+    // kept out of the shared nominal design (`print_cutters`) and applied only
+    // to the standalone printable part, where OCCT evaluates them into a valid
+    // `BREP_WITH_VOIDS` solid.
     let fissure_nodes : Array[@step_cad.SceneNode] = []
     let center_fissure_h = adapter_len + hex_post_len - 2.5
     if center_fissure_h > 4.0 {
@@ -2735,19 +2738,12 @@ pub fn planetary_bldc_actuator(
         )
       }
     }
-    let adapter_node = if fissure_nodes.length() > 0 {
-      @step_cad.difference(
-        adapter_solid,
-        fissure_nodes,
-        name=name + "_rotor_adapter_flange",
-      ).with_color(@step_cad.Rgb::orange())
-    } else {
-      adapter_solid.with_color(@step_cad.Rgb::orange())
-    }
+    let adapter_node = adapter_solid.with_color(@step_cad.Rgb::orange())
     let adapter_monolith : @cad.BodyPart = {
       ..flange_lower,
       name: name + "_rotor_adapter_flange",
       node: adapter_node,
+      print_cutters: fissure_nodes,
     }.with_part(adapter_part)
     let mut adapter = @cad.Component::new(
         name + "_rotor_adapter",

@@ -13,6 +13,11 @@ pub(all) struct BodyPart {
   collisions : Array[@urdf.Collision]
   /// Purchasing/manufacturing metadata for this solid.
   part : PartMeta?
+  /// Cutters applied only when this body is exported as a standalone printable
+  /// part. They are evaluated by the OCCT kernel, so an enclosed void becomes a
+  /// valid `BREP_WITH_VOIDS` solid; they never enter the nominal flat design,
+  /// whose boolean representation cannot carry an enclosed region.
+  print_cutters : Array[@step_cad.SceneNode]
 }
 
 ///|
@@ -56,7 +61,15 @@ pub fn BodyPart::box_mm(
     name=Some(name),
     origin~,
   )
-  { name, node, density, inertial, collisions: [collision], part: None, }
+  {
+    name,
+    node,
+    density,
+    inertial,
+    collisions: [collision],
+    part: None,
+    print_cutters: [],
+  }
 }
 
 ///|
@@ -97,7 +110,15 @@ pub fn BodyPart::cylinder_mm(
     name=Some(name),
     origin~,
   )
-  { name, node, density, inertial, collisions: [collision], part: None, }
+  {
+    name,
+    node,
+    density,
+    inertial,
+    collisions: [collision],
+    part: None,
+    print_cutters: [],
+  }
 }
 
 ///|
@@ -140,7 +161,15 @@ pub fn BodyPart::tube_mm(
     name=Some(name),
     origin~,
   )
-  { name, node, density, inertial, collisions: [collision], part: None, }
+  {
+    name,
+    node,
+    density,
+    inertial,
+    collisions: [collision],
+    part: None,
+    print_cutters: [],
+  }
 }
 
 ///|
@@ -210,7 +239,15 @@ pub fn BodyPart::extruded_profile_mm(
     name=Some(name),
     origin=center_origin,
   )
-  { name, node, density, inertial, collisions: [collision], part: None, }
+  {
+    name,
+    node,
+    density,
+    inertial,
+    collisions: [collision],
+    part: None,
+    print_cutters: [],
+  }
 }
 
 ///|
@@ -278,7 +315,15 @@ pub fn BodyPart::extruded_sketch_mm(
     name=Some(name),
     origin=center_origin,
   )
-  { name, node, density, inertial, collisions: [collision], part: None, }
+  {
+    name,
+    node,
+    density,
+    inertial,
+    collisions: [collision],
+    part: None,
+    print_cutters: [],
+  }
 }
 
 ///|
@@ -301,7 +346,7 @@ pub fn BodyPart::custom(
   density~ : @urdf.Density = @urdf.Density::aluminum_6061(),
   part~ : PartMeta? = None,
 ) -> BodyPart {
-  { name, node, density, inertial, collisions, part, }
+  { name, node, density, inertial, collisions, part, print_cutters: [], }
 }
 
 ///|
@@ -318,7 +363,10 @@ pub fn BodyPart::transform_by(
       .to_origin()
     { ..c, origin: new_origin, }
   })
-  { ..self, node, inertial, collisions, }
+  let print_cutters = self.print_cutters.map(fn(cutter) {
+    transform_scene_node_urdf(cutter, urdf_xform)
+  })
+  { ..self, node, inertial, collisions, print_cutters, }
 }
 
 ///|
