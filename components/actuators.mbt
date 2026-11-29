@@ -2134,6 +2134,33 @@ pub fn planetary_bldc_actuator(
       let mono_nodes : Array[@step_cad.SceneNode] = [
         vesa_lower_node, vesa_upper_node, barrel_above_node,
       ]
+      // 45-degree external base collar/fillet where the vertical motor barrel
+      // rises out of the 8 mm VESA-100 mounting flange (eliminates the 90-deg
+      // exterior stress riser while clearing the 4x M5 holes at r = 70.7 mm).
+      let vesa_top_z = motor_mount_z + rear_pocket_h + 2.0
+      let collar_h = if barrel_above_h > 5.0 {
+        4.0
+      } else {
+        barrel_above_h * 0.5
+      }
+      if collar_h > 0.5 {
+        let collar_profile = @step_cad.RevolvedProfile::polyline(
+          [
+            (barrel_outer - 1.0, vesa_top_z - 0.5),
+            (barrel_outer + collar_h, vesa_top_z - 0.5),
+            (barrel_outer + collar_h, vesa_top_z),
+            (barrel_outer, vesa_top_z + collar_h),
+            (barrel_outer - 1.0, vesa_top_z + collar_h),
+          ],
+          closed=true,
+        )
+        mono_nodes.push(
+          collar_profile
+          .as_shape()
+          .with_name(name + "_vesa_base_collar")
+          .with_color(@step_cad.Rgb::black()),
+        )
+      }
       let ramp_h = barrel_inner_r - housing_inner
       if ramp_h > 0.2 {
         let ramp_outer_r = barrel_inner_r + 0.5
@@ -2170,6 +2197,44 @@ pub fn planetary_bldc_actuator(
         )
       }
       mono_nodes.push(keyed_ring_body.node)
+      // Print-only internal micro-fissure channels (`print_cutters`, Ø0.5 mm
+      // blind vertical voids) reinforcing the 4 VESA foot roots and the
+      // barrel-to-flange Z-layer seam with 100% solid bonded perimeter walls.
+      let housing_cutters : Array[@step_cad.SceneNode] = []
+      let foot_fissure_h = rear_pocket_h + 2.0 - 2.0 // 6.0 mm inside the 8 mm VESA foot
+      let seam_fissure_h = 15.0
+      let wall_mid_r = (barrel_inner_r + barrel_outer) / 2.0
+      for ei in 0..<4 {
+        let ang_rad = (45.0 + 90.0 * ei.to_double()) * deg
+        let ca = @math.cos(ang_rad)
+        let sa = @math.sin(ang_rad)
+        // Barrel-to-foot vertical seam pin spanning z = motor_mount_z+1 .. vesa_top_z+8
+        housing_cutters.push(
+          @step_cad.Cylinder::new(0.5, seam_fissure_h)
+          .with_name(name + "_housing_fissure_seam_" + ei.to_string())
+          .translate(
+            x=wall_mid_r * ca,
+            y=wall_mid_r * sa,
+            z=motor_mount_z + 1.0,
+          ),
+        )
+        // Two foot-root pins per ear between barrel_outer (53.5) and M5 hole (68.0)
+        if foot_fissure_h > 2.0 {
+          for ri, rr in [barrel_outer + 4.5, barrel_outer + 9.5] {
+            housing_cutters.push(
+              @step_cad.Cylinder::new(0.5, foot_fissure_h)
+              .with_name(
+                name +
+                "_housing_fissure_foot_" +
+                ei.to_string() +
+                "_" +
+                ri.to_string(),
+              )
+              .translate(x=rr * ca, y=rr * sa, z=motor_mount_z + 1.0),
+            )
+          }
+        }
+      }
       // Replace split housing bodies with one monolithic unioned solid.
       extra_housing_bodies.clear()
       extra_housing_bodies.push(
@@ -2179,6 +2244,7 @@ pub fn planetary_bldc_actuator(
           node: @step_cad.union_all(mono_nodes, name=name + "_housing").with_color(
             @step_cad.Rgb::black(),
           ),
+          print_cutters: housing_cutters,
         }.with_part(housing_part),
       )
     } else {

@@ -424,11 +424,30 @@ fn pgb_carrier_component(
       .as_shape()
       .with_name(name + "_plate_upper")
       .translate(z=3.6)
+    // Print-only internal micro-fissure channels (`print_cutters`, Ø0.5 mm
+    // blind vertical voids) along the 8 torque-transfer webs connecting the
+    // 4 planet pin holes to the 4 captive M4 drive-bolt nut pockets.
+    let carrier_cutters : Array[@step_cad.SceneNode] = []
+    let web_fissure_h = thickness - 2.0
+    if web_fissure_h > 2.0 && layout.planets.length() > 0 {
+      let planet_r = (layout.planets[0].x * layout.planets[0].x +
+      layout.planets[0].z * layout.planets[0].z).sqrt()
+      let web_r = (planet_r + bcd_r) / 2.0
+      for wi in 0..<8 {
+        let ang = (22.5 + 45.0 * wi.to_double()) * @math.PI / 180.0
+        carrier_cutters.push(
+          @step_cad.Cylinder::new(0.5, web_fissure_h)
+          .with_name(name + "_carrier_fissure_web_" + wi.to_string())
+          .translate(x=web_r * @math.cos(ang), y=web_r * @math.sin(ang), z=1.0),
+        )
+      }
+    }
     {
       ..carrier_plate_body,
       node: @step_cad.union_all([lower_node, upper_node], name=name + "_plate").with_color(
         @step_cad.Rgb::purple(),
       ),
+      print_cutters: carrier_cutters,
     }.with_part(part)
   } else {
     let carrier_hub_body = @cad.BodyPart::tube_mm(
