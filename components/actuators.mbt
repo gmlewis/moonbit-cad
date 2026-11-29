@@ -2669,7 +2669,23 @@ pub fn planetary_bldc_actuator(
     // Central 12.0 mm OD cylindrical spacer boss contacts only the co-rotating
     // sun gear hub (r = 6.0 mm < sun root 7.125 mm < planet sweep 7.5 mm),
     // leaving 2.0 mm axial air gap over the outer flange and counterbored bolts.
+    // A 45-deg conical base buttress (Ø15.0 mm -> Ø12.0 mm, clearing the 4x
+    // Ø7.8 mm counterbores at r = 7.6 mm) eliminates the 90-deg stress riser
+    // at z = flange_h.
     let spacer_overlap = 0.5
+    let buttress_h = if spacer_h >= 1.8 { 1.5 } else { spacer_h * 0.7 }
+    let buttress_node = @step_cad.RevolvedProfile::polyline(
+        [
+          (0.0, flange_h - spacer_overlap),
+          (7.5, flange_h - spacer_overlap),
+          (7.5, flange_h),
+          (6.0, flange_h + buttress_h),
+          (0.0, flange_h + buttress_h),
+        ],
+        closed=true,
+      )
+      .as_shape()
+      .with_name(name + "_rotor_adapter_buttress")
     let spacer_boss_node = @step_cad.Cylinder::new(
         12.0,
         spacer_h + spacer_overlap,
@@ -2684,18 +2700,54 @@ pub fn planetary_bldc_actuator(
       @urdf.Density::carbon_fiber(),
       @step_cad.Rgb::orange(),
     )
+    let adapter_solid = @step_cad.union_all(
+      [
+        flange_lower.node,
+        flange_upper.node,
+        buttress_node,
+        spacer_boss_node,
+        hex_post_body.node,
+      ],
+      name=name + "_rotor_adapter_solid",
+    )
+    // Option A stress-guided internal micro-fissure channels (Ø0.5 mm blind
+    // vertical voids): forces OrcaSlicer to wrap continuous concentric solid
+    // wall loops across the z = flange_h fracture plane from deep inside the
+    // flange up into the spacer & hex post, replacing sparse gyroid infill
+    // with a 100% solid bonded core.
+    let fissure_nodes : Array[@step_cad.SceneNode] = []
+    let center_fissure_h = adapter_len + hex_post_len - 2.5
+    if center_fissure_h > 4.0 {
+      fissure_nodes.push(
+        @step_cad.Cylinder::new(0.5, center_fissure_h)
+        .with_name(name + "_rotor_adapter_fissure_center")
+        .translate(z=1.0),
+      )
+    }
+    let ring_fissure_h = flange_h + spacer_h - 1.6
+    if ring_fissure_h > 3.0 {
+      for fi in 0..<4 {
+        let fa = (45.0 + 90.0 * fi.to_double()) * deg
+        fissure_nodes.push(
+          @step_cad.Cylinder::new(0.5, ring_fissure_h)
+          .with_name(name + "_rotor_adapter_fissure_ring_" + fi.to_string())
+          .translate(x=3.8 * @math.cos(fa), y=3.8 * @math.sin(fa), z=1.0),
+        )
+      }
+    }
+    let adapter_node = if fissure_nodes.length() > 0 {
+      @step_cad.difference(
+        adapter_solid,
+        fissure_nodes,
+        name=name + "_rotor_adapter_flange",
+      ).with_color(@step_cad.Rgb::orange())
+    } else {
+      adapter_solid.with_color(@step_cad.Rgb::orange())
+    }
     let adapter_monolith : @cad.BodyPart = {
       ..flange_lower,
       name: name + "_rotor_adapter_flange",
-      node: @step_cad.union_all(
-        [
-          flange_lower.node,
-          flange_upper.node,
-          spacer_boss_node,
-          hex_post_body.node,
-        ],
-        name=name + "_rotor_adapter_flange",
-      ).with_color(@step_cad.Rgb::orange()),
+      node: adapter_node,
     }.with_part(adapter_part)
     let mut adapter = @cad.Component::new(
         name + "_rotor_adapter",
