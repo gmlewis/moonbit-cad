@@ -495,8 +495,10 @@ pub(all) struct PartMeta {
   notes : String
   print_bed_orient : PrintBedOrient
   single_body_print : Bool
+  bom_quantity : Int32
 }
-pub fn PartMeta::new(String, description? : String, supplier? : String, supplier_url? : String, material? : String, process? : String, finish? : String, unit_cost_usd? : Double, notes? : String, print_bed_orient? : PrintBedOrient, single_body_print? : Bool) -> Self
+pub fn PartMeta::new(String, description? : String, supplier? : String, supplier_url? : String, material? : String, process? : String, finish? : String, unit_cost_usd? : Double, notes? : String, print_bed_orient? : PrintBedOrient, single_body_print? : Bool, bom_quantity? : Int32) -> Self
+pub fn PartMeta::with_bom_quantity(Self, Int32) -> Self
 pub fn PartMeta::with_notes(Self, String) -> Self
 pub fn PartMeta::with_print_bed_orient(Self, PrintBedOrient) -> Self
 pub fn PartMeta::with_single_body_print(Self, Bool) -> Self

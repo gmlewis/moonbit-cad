@@ -34,8 +34,10 @@ from typing import Any
 
 from OCP.Bnd import Bnd_Box
 from OCP.BRepBndLib import BRepBndLib
+from OCP.BRepGProp import BRepGProp
 from OCP.BRepMesh import BRepMesh_IncrementalMesh
 from OCP.BRepTools import BRepTools
+from OCP.GProp import GProp_GProps
 from OCP.IFSelect import IFSelect_RetDone
 from OCP.Message import Message_ProgressRange
 from OCP.Quantity import Quantity_Color, Quantity_TOC_RGB
@@ -68,8 +70,20 @@ def _label_color(color_tool, label: TDF_Label, shape) -> list[float] | None:
 
 
 def _shape_center_mm(shape) -> tuple[float, float, float] | None:
+    """Return a rigid-motion-invariant centre for a leaf shape.
+
+    The volume centroid is used when the shape encloses volume. A bounding-box
+    centre is not reliable here: Bnd_Box includes B-spline poles, so its value
+    can change after tessellation even though the geometry only translated.
+    Centroid differences therefore recover the exact explode displacement.
+    """
     if shape is None or shape.IsNull():
         return None
+    props = GProp_GProps()
+    BRepGProp.VolumeProperties_s(shape, props)
+    if props.Mass() > 1.0e-9:
+        centre = props.CentreOfMass()
+        return (centre.X(), centre.Y(), centre.Z())
     box = Bnd_Box()
     BRepBndLib.Add_s(shape, box)
     if box.IsVoid():
@@ -98,12 +112,17 @@ def _read_step_doc(step_path: Path) -> TDocStd_Document:
 
 def _collect_leaf_instances(doc: TDocStd_Document) -> list[dict[str, Any]]:
     """Walk the XCAF assembly tree and collect each leaf part's name, world
-    bounding-box center (mm), and color in deterministic traversal order."""
+    bounding-box center (mm), and color in deterministic traversal order.
+
+    A reference label names the *instance* and its referred shape names the
+    shared definition. The instance name is kept for the leaf: identical parts
+    that share one B-Rep (screws, pins, bearing balls) then keep distinct
+    identities, matching both the design-node names and the glTF node names."""
     shape_tool = XCAFDoc_DocumentTool.ShapeTool_s(doc.Main())
     color_tool = XCAFDoc_DocumentTool.ColorTool_s(doc.Main())
     leaves: list[dict[str, Any]] = []
 
-    def visit(label: TDF_Label, loc: TopLoc_Location, inherited_name: str, inherited_color):
+    def visit(label: TDF_Label, loc: TopLoc_Location, inherited_name: str, inherited_color, referred: bool = False):
         own_name = _label_name(label)
         cur_name = own_name or inherited_name
 
@@ -113,7 +132,7 @@ def _collect_leaf_instances(doc: TDocStd_Document) -> list[dict[str, Any]]:
                 inst_loc = loc.Multiplied(shape_tool.GetLocation_s(label))
                 ref_shape = shape_tool.GetShape_s(ref_label)
                 col = _label_color(color_tool, label, None) or _label_color(color_tool, ref_label, ref_shape) or inherited_color
-                visit(ref_label, inst_loc, cur_name, col)
+                visit(ref_label, inst_loc, cur_name, col, referred=True)
             return
 
         if shape_tool.IsAssembly_s(label):
@@ -129,8 +148,9 @@ def _collect_leaf_instances(doc: TDocStd_Document) -> list[dict[str, Any]]:
         located = shape.Located(loc)
         center = _shape_center_mm(located)
         col = _label_color(color_tool, label, shape) or inherited_color
+        name = inherited_name if referred and inherited_name else cur_name
         leaves.append({
-            "name": cur_name,
+            "name": name,
             "center_mm": center,
             "color": col,
         })
@@ -280,25 +300,27 @@ def _build_explode_metadata(
             "explode_color": exp_color,
         })
 
-    # Rigid-bearing invariant: all sub-parts of a bearing (outer-ring,
-    # inner-ring, ball-*) sharing the same bearing prefix and occurrence must
-    # translate identically so a purchased bearing never breaks apart.
-    bearing_groups: dict[tuple[str, int], list[tuple[str, list[float]]]] = {}
+    # Rigid-part invariant: the sub-parts of one bearing (outer-ring,
+    # inner-ring, ball-*) must translate identically so a purchased bearing
+    # never breaks apart. Leaf names are the design instance names, so each
+    # bearing's prefix ("<component>/<part>") identifies exactly one bearing;
+    # identical bearings with distinct instance names may move independently.
+    bearing_groups: dict[str, list[tuple[str, list[float]]]] = {}
     for entry in entries:
         nm = entry["name"]
         if "bearing-" in nm and "/" in nm:
             prefix = nm.rsplit("/", 1)[0]
-            bearing_groups.setdefault((prefix, entry["occurrence"]), []).append(
+            bearing_groups.setdefault(prefix, []).append(
                 (nm, entry["offset_gltf"])
             )
-    for (prefix, occ), members in bearing_groups.items():
+    for prefix, members in bearing_groups.items():
         ref_nm, ref_off = members[0]
         for mem_nm, mem_off in members[1:]:
             delta = max(abs(a - b) for a, b in zip(ref_off, mem_off))
             if delta > 1e-4:
                 raise ValueError(
-                    f"Rigid bearing {prefix!r} (occ {occ}) broke apart during "
-                    f"explode: {ref_nm} offset={ref_off} vs {mem_nm} offset={mem_off}"
+                    f"Rigid bearing {prefix!r} broke apart during explode:"
+                    f" {ref_nm} offset={ref_off} vs {mem_nm} offset={mem_off}"
                 )
 
     # Compute staged animation windows [start, end] in [0, 1]:

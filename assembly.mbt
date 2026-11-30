@@ -191,6 +191,12 @@ pub(all) struct PartMeta {
   /// quantity for the rest. Use for parts repeated around a link (for example
   /// twin ears) so the print bed holds one copy, not a fused pair.
   single_body_print : Bool
+  /// How many purchased pieces this one body represents when it is a compound
+  /// of identical items (for example three screws exported as one shape, or a
+  /// four-bearing stack). The BOM adds this quantity. Set it to 0 when a
+  /// matching fastener-schedule entry already counts the items, so the body does
+  /// not double the line.
+  bom_quantity : Int32
 }
 
 ///|
@@ -206,6 +212,7 @@ pub fn PartMeta::new(
   notes~ : String = "",
   print_bed_orient~ : PrintBedOrient = AutoFlatLargestFace,
   single_body_print~ : Bool = false,
+  bom_quantity~ : Int32 = 1,
 ) -> PartMeta {
   {
     part_number,
@@ -219,7 +226,17 @@ pub fn PartMeta::new(
     notes,
     print_bed_orient,
     single_body_print,
+    bom_quantity,
   }
+}
+
+///|
+/// Sets how many purchased pieces this body represents in the BOM.
+pub fn PartMeta::with_bom_quantity(
+  self : PartMeta,
+  quantity : Int32,
+) -> PartMeta {
+  { ..self, bom_quantity: quantity, }
 }
 
 ///|
@@ -621,13 +638,13 @@ fn Component::collect_bom(
   if !skip_bodies {
     if is_part {
       match self.part {
-        Some(part) => bom.add(part, 1)
+        Some(part) => bom.add(part, part.bom_quantity)
         None => ()
       }
     } else {
       for body in self.bodies {
         match body.part {
-          Some(part) => bom.add(part, 1)
+          Some(part) => bom.add(part, part.bom_quantity)
           None => bom.add_unassigned(1)
         }
       }

@@ -1,0 +1,36 @@
+# Purchasing links for example 14 (KRC Actuator).
+#
+# Format (one part per line, pipe-separated):
+#   part_number | supplier | supplier_url | notes | unit_cost_usd
+#
+# Empty fields keep the part's existing value. These links are applied by the
+# example before the build package is written, so START-HERE.md/.html,
+# sourcing.csv, and bom.csv all use them. Costs are per piece; kits include
+# spares, so the cart total can differ from the estimate.
+#
+# Custom CNC/lathe parts (KRC-HOUSING, KRC-ROTOR, KRC-DISK1/2,
+# KRC-HOUSING-IN, KRC-HOUSING-FRONT, KRC-COVER, KRC-FAN-COVER,
+# KRC-ECCENTRIC-SHAFT) are in-house and are not listed here. The
+# KRC-OUTPUT-BOTTOM/TOP parts are in-house FDM prints.
+
+BEARING-6703 | Amazon | https://www.amazon.com/s?k=6703-2RS+bearing+17x23x4 | 6703-2RS thin-section bearing, 17 x 23 x 4 mm, 2-pack | 1.50
+BEARING-6810 | Amazon | https://www.amazon.com/s?k=6810-2RS+bearing+50x65x7 | 6810-2RS thin-section bearing, 50 x 65 x 7 mm | 6.00
+ISO4762-M3x30 | McMaster-Carr | https://www.mcmaster.com/screws/socket-head-cap-screws/metric/ | ISO 4762 M3 x 30 mm socket head cap screw | 0.55
+SHOULDER-M3-17-21 | McMaster-Carr | https://www.mcmaster.com/shoulder-screws/ | M3 metric shoulder screw, 17 mm shoulder / 21 mm overall | 2.00
+ISO4762-M3x45 | McMaster-Carr | https://www.mcmaster.com/screws/socket-head-cap-screws/metric/ | ISO 4762 M3 x 45 mm socket head cap screw | 0.80
+ISO4762-M3x5 | McMaster-Carr | https://www.mcmaster.com/screws/socket-head-cap-screws/metric/ | ISO 4762 M3 x 5 mm socket head cap screw | 0.25
+KRC-RING-PIN | McMaster-Carr | https://www.mcmaster.com/dowel-pins/ | 3 mm x 22 mm hardened steel dowel pin, 10-pack | 1.00
+BUSH-5-3-5 | Amazon | https://www.amazon.com/s?k=5mm+OD+3mm+ID+bronze+bushing | Bronze bushing, 5 mm OD x 3 mm ID x 5 mm long | 0.40
+INSERT-M3 | Amazon | https://www.amazon.com/s?k=M3+heat+set+insert+kit | M3 heat-set insert kit with soldering tips | 0.05
+INSERT-M3-D5-L8 | Amazon | https://www.amazon.com/s?k=M3+heat+set+insert+5mm+OD | M3 heat-set insert, 5 mm OD x 8 mm | 0.08
+INSERT-M3-D4-L5 | Amazon | https://www.amazon.com/s?k=M3+heat+set+insert+4mm+OD | M3 heat-set insert, 4 mm OD x 5 mm | 0.06
+FAN-40x40 | Amazon | https://www.amazon.com/s?k=40mm+axial+fan+12v | 40 x 40 mm axial cooling fan | 4.00
+THERMAL-PAD | Amazon | https://www.amazon.com/s?k=silicone+thermal+pad+1mm | 1 mm silicone gap-filler thermal pad | 1.00
+XT30PW-M | Amazon | https://www.amazon.com/s?k=AMASS+XT30PW-M | AMASS XT30PW-M power connector, 2-pack | 1.20
+S3B-PH-K-S | Digi-Key | https://www.digikey.com/en/products/result?keywords=S3B-PH-K-S | JST PH 3-pin side-entry connector | 0.40
+1X02 | Digi-Key | https://www.digikey.com/en/products/result?keywords=2.54mm+2-pin+header | 2-pin 2.54 mm header | 0.20
+EEE-FTH101XAP | Digi-Key | https://www.digikey.com/en/products/result?keywords=EEE-FTH101XAP | Panasonic 100 uF 25 V SMD electrolytic capacitor | 1.00
+YNR4030-220M | Digi-Key | https://www.digikey.com/en/products/result?keywords=YNR4030-220M | 22 uH shielded power inductor | 0.60
+KRC-ICS | Digi-Key | https://www.digikey.com/en/products/result?keywords=STM32G431CBT6 | STM32G431, DRV8323, TCAN3414, MT6816 and support packages | 12.00
+KRC-FOC-V2.6 | KRC Robot | https://github.com/KoshiroRobot/KRC-Actuator | Assembled KRC_FOC_v2_6 controller board | 35.00
+KRC-MAGNETS | KRC Robot | https://github.com/KoshiroRobot/KRC-Actuator | 42-pole NdFeB rotor magnet ring | 18.00
