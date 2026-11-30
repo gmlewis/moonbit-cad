@@ -776,3 +776,194 @@ pub fn Component::to_exploded_design(
   }
   design
 }
+
+///|
+/// Non-raising diagnostics for a first-class `ExplodeSpec` explosion. Mirrors
+/// `ExplodeDiagnostics` so the joint-tree mechanism gets the same loud-failure
+/// checks as a declared `@cad.ExplodeStack`.
+pub(all) struct ExplodeTreeDiagnostics {
+  /// Specs that declare separation but leave the child at its parent's offset.
+  ineffective_specs : Array[String]
+  /// Offsets containing NaN or infinity.
+  non_finite : Array[String]
+  /// Link names that collide in the offsets map.
+  duplicate_links : Array[String]
+  /// `(child, child_order, parent_order)` where order decreases down a chain.
+  order_regressions : Array[(String, Int32, Int32)]
+}
+
+///|
+pub fn ExplodeTreeDiagnostics::is_ok(self : ExplodeTreeDiagnostics) -> Bool {
+  self.ineffective_specs.length() == 0 &&
+  self.non_finite.length() == 0 &&
+  self.duplicate_links.length() == 0 &&
+  self.order_regressions.length() == 0
+}
+
+///|
+pub fn ExplodeTreeDiagnostics::message(self : ExplodeTreeDiagnostics) -> String {
+  let mut msg = "explode tree diagnostics:"
+  for name in self.ineffective_specs {
+    msg = msg + "\n  spec has no effect: " + name
+  }
+  for name in self.non_finite {
+    msg = msg + "\n  non-finite offset: " + name
+  }
+  for name in self.duplicate_links {
+    msg = msg + "\n  duplicate link: " + name
+  }
+  for (name, child, parent) in self.order_regressions {
+    msg = msg +
+      "\n  order regression at " +
+      name +
+      ": " +
+      child.to_string() +
+      " < " +
+      parent.to_string()
+  }
+  msg
+}
+
+///|
+fn explode_spec_order(spec : ExplodeSpec) -> Int32 {
+  match spec {
+    AlongMate(_, order) => order
+    AlongMateLocal(_, order) => order
+    OffsetMm(_, _, _, order) => order
+  }
+}
+
+///|
+fn explode_finite(v : Double) -> Bool {
+  // NaN is the only value that is not equal to itself.
+  v == v && v.abs() < 1.0e30
+}
+
+///|
+fn explode_vec_near(
+  a : (Double, Double, Double),
+  b : (Double, Double, Double),
+) -> Bool {
+  (a.0 - b.0).abs() < 1.0e-9 &&
+  (a.1 - b.1).abs() < 1.0e-9 &&
+  (a.2 - b.2).abs() < 1.0e-9
+}
+
+///|
+priv struct ExplodeTreeCtx {
+  offsets : Map[String, (Double, Double, Double)]
+  ineffective : Array[String]
+  regressions : Array[(String, Int32, Int32)]
+  non_finite : Array[String]
+  duplicates : Array[String]
+  seen : Array[String]
+}
+
+///|
+fn walk_explode_tree(
+  comp : Component,
+  parent_order : Int32?,
+  ctx : ExplodeTreeCtx,
+) -> Unit {
+  let offset = ctx.offsets.get(comp.name).unwrap_or((0.0, 0.0, 0.0))
+  if !explode_finite(offset.0) ||
+    !explode_finite(offset.1) ||
+    !explode_finite(offset.2) {
+    ctx.non_finite.push(comp.name)
+  }
+  if ctx.seen.contains(comp.name) {
+    ctx.duplicates.push(comp.name)
+  } else {
+    ctx.seen.push(comp.name)
+  }
+  for att in comp.attachments {
+    let child_offset = ctx.offsets
+      .get(att.child.name)
+      .unwrap_or((0.0, 0.0, 0.0))
+    match att.explode {
+      Some(spec) => {
+        let order = explode_spec_order(spec)
+        match parent_order {
+          Some(po) =>
+            if order < po {
+              ctx.regressions.push((att.child.name, order, po))
+            }
+          None => ()
+        }
+        if explode_vec_near(child_offset, offset) {
+          ctx.ineffective.push(att.child.name)
+        }
+        walk_explode_tree(att.child, Some(order), ctx)
+      }
+      None => walk_explode_tree(att.child, parent_order, ctx)
+    }
+  }
+}
+
+///|
+/// Computes the per-link explode offset map. Shared by `explode_offsets()` and
+/// `explode_diagnostics()` so both see exactly the tree `to_exploded_design()`
+/// uses.
+fn Component::explode_offset_map(
+  self : Component,
+  joint_positions~ : Map[String, Double] = Map([]),
+  scale~ : Double = 1.0,
+) -> Map[String, (Double, Double, Double)] {
+  let robot = self.to_robot()
+  let fk = robot.forward_kinematics(joint_positions~)
+  let root_world = match fk.get(self.name) {
+    Some(t) => urdf_to_step_transform(t)
+    None => @step_cad.Transform::identity()
+  }
+  let offsets : Map[String, (Double, Double, Double)] = Map([])
+  let traces : Array[((Double, Double, Double), (Double, Double, Double))] = []
+  let ctx : ExplodeCtx = { fk, offsets, traces, scale, }
+  collect_explode_offsets(self, (0.0, 0.0, 0.0), root_world, ctx)
+  offsets
+}
+
+///|
+/// Explicit per-node explode offsets — the canonical output contract shared by
+/// all three mechanisms. One entry per exploded design node, in node order.
+pub fn Component::explode_offsets(
+  self : Component,
+  joint_positions~ : Map[String, Double] = Map([]),
+  scale~ : Double = 1.0,
+) -> Array[(String, (Double, Double, Double))] {
+  let offsets = self.explode_offset_map(joint_positions~, scale~)
+  let (links, _, _) = self.compile_links()
+  let out : Array[(String, (Double, Double, Double))] = []
+  for link in links {
+    let offset = offsets.get(link.name).unwrap_or((0.0, 0.0, 0.0))
+    for body in link.bodies {
+      out.push(("\{link.name}_\{body.name}", offset))
+    }
+  }
+  out
+}
+
+///|
+/// Non-raising validation of the `ExplodeSpec` tree. Use `is_ok()` to gate a
+/// build and `message()` for the failure text.
+pub fn Component::explode_diagnostics(
+  self : Component,
+  joint_positions~ : Map[String, Double] = Map([]),
+  scale~ : Double = 1.0,
+) -> ExplodeTreeDiagnostics {
+  let offsets = self.explode_offset_map(joint_positions~, scale~)
+  let ctx : ExplodeTreeCtx = {
+    offsets,
+    ineffective: [],
+    regressions: [],
+    non_finite: [],
+    duplicates: [],
+    seen: [],
+  }
+  walk_explode_tree(self, None, ctx)
+  {
+    ineffective_specs: ctx.ineffective,
+    non_finite: ctx.non_finite,
+    duplicate_links: ctx.duplicates,
+    order_regressions: ctx.regressions,
+  }
+}

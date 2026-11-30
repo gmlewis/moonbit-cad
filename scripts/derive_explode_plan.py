@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Derive `explode-plan.json` / `explode-plan.md` for examples exploded from
-joint `ExplodeSpec`s, which have no MoonBit-side `@cad.ExplodeStack` plan.
+"""Derive `explode-plan.json` / `explode-plan.md` for packages without a
+MoonBit-side `@cad.ExplodeStack` plan.
 
-Reads the per-part displacement vectors already written to `explode.json` by
-`step_to_glb.py`; no STEP re-read or tessellation required.
+Prefers an authored `explode-offsets.json` (the canonical contract) and falls
+back to adapting the per-part displacements reconstructed into `explode.json`
+by `step_to_glb.py`. No STEP re-read or tessellation required.
 
 Usage:
     python3 scripts/derive_explode_plan.py build/05 [build/06 ...]

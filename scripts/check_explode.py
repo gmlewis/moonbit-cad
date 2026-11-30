@@ -54,18 +54,20 @@ def check_plan(plan, plan_path):
         problems.append(f"slide without a group label: {label}")
 
     layers = [l for l in plan["layers"] if l.get("matched_names")]
-    # A derived plan is reconstructed from an exploded STEP (examples exploded
-    # from joint ExplodeSpecs, not from a declared ExplodeStack). Its parts may
-    # legitimately overlap in Z because they separate along other axes; only
-    # classification and ordering invariants apply, not the inter-layer gap.
-    derived = bool(plan.get("derived", False))
-    if derived:
-        for current in layers:
-            lo = float(current["final_span_mm"][0])
-            hi = float(current["final_span_mm"][1])
-            if hi + TOLERANCE_MM < lo:
-                problems.append(f"inverted final span in {current.get('label', '?')}")
-        return problems
+
+    # One validation path for every plan. `layout` is semantic: a coaxial
+    # stack must clear its declared inter-layer gap, while a freeform layout
+    # (radial tiers, mate-axis explosions) may legitimately overlap in Z and
+    # is checked only for classification, inverted spans and ordering.
+    # `derived` is a deprecated provenance flag, used only as a fallback for
+    # plans written before `layout` existed.
+    layout = plan.get("layout")
+    if layout is None:
+        layout = "freeform" if plan.get("derived") else "coaxial"
+    if layout not in ("coaxial", "freeform"):
+        problems.append(f"unexpected layout {layout!r}")
+        layout = "freeform"
+    coaxial = layout == "coaxial"
 
     previous = None
     for current in layers:
@@ -77,7 +79,7 @@ def check_plan(plan, plan_path):
             prev_hi = float(previous["final_span_mm"][1])
             declared = float(current.get("declared_gap_mm", plan.get("gap_mm", 0.0)))
             gap = lo - prev_hi
-            if gap < -TOLERANCE_MM:
+            if coaxial and gap < -TOLERANCE_MM:
                 problems.append(
                     f"overlap: {previous.get('label', '?')} ends at {prev_hi:.2f} "
                     f"but {current.get('label', '?')} starts at {lo:.2f} mm"
@@ -87,7 +89,7 @@ def check_plan(plan, plan_path):
                     f"out of order: {current.get('label', '?')} starts below "
                     f"{previous.get('label', '?')}"
                 )
-            elif gap + TOLERANCE_MM < declared:
+            elif coaxial and gap + TOLERANCE_MM < declared:
                 problems.append(
                     f"gap too small: {gap:.2f} mm between "
                     f"{previous.get('label', '?')} and {current.get('label', '?')} "

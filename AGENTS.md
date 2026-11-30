@@ -243,6 +243,15 @@ generated artifacts are disposable.
   trace sticks) that a coaxial stack cannot represent. Its classification is
   pinned by `examples/common/gearbox-explode_wbtest.mbt`, so any future cleanup
   is caught by golden tests rather than a silent zero offset or default grey.
+- All explode mechanisms share one canonical output, defined by
+  `scripts/explode_offsets.py` (`explode-offsets.json`, schema
+  `gmlewis/cad/explode-offsets@1`): explicit per-node offsets with optional
+  colour and assembled centre. The joint-tree mechanism declares it; the other
+  two are adapted from `explode.json`. One plan builder and one checker path
+  consume it, with `layout` (`coaxial` | `freeform`) selecting geometric rules
+  instead of the deprecated `derived` provenance flag. Duplicate node names are
+  valid — instanced STEP solids share a product name. `Component::explode_diagnostics()`
+  validates joint-tree specs and is gated by `--check-explode`.
 - Every example that emits `exploded.step` also emits `explode-plan.json` and
   `explode-plan.md` into `build/<n>/`. Stack-authored plans carry labels,
   hosts and reasons; `scripts/derive_explode_plan.py` derives a plan from

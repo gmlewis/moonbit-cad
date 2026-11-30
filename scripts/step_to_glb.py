@@ -43,6 +43,9 @@ from OCP.Message import Message_ProgressRange
 from OCP.Quantity import Quantity_Color, Quantity_TOC_RGB
 from OCP.RWGltf import RWGltf_CafWriter
 from OCP.STEPCAFControl import STEPCAFControl_Reader
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from explode_offsets import build_plan  # noqa: E402
 from OCP.TColStd import TColStd_IndexedDataMapOfStringString
 from OCP.TCollection import TCollection_AsciiString, TCollection_ExtendedString
 from OCP.TDataStd import TDataStd_Name
@@ -497,87 +500,17 @@ def main(argv: list[str]) -> int:
 
 
 def derive_explode_plan(package: Path | str) -> bool:
-    """Write `explode-plan.json` and `explode-plan.md` from `explode.json`.
+    """Write the canonical `explode-plan.json` and `explode-plan.md`.
 
-    Examples exploded from joint `ExplodeSpec`s (or any mechanism other than a
-    declared `@cad.ExplodeStack`) have no MoonBit-side plan. The per-part
-    displacement vectors in `explode.json` recover the physical layer order:
-    group parts by their Z displacement, sort bottom-to-top, and emit the same
-    schema `check_explode.py` validates, marked `derived: true` so geometric
-    gap checks (which do not apply to non-coaxial explosions) are relaxed.
+    Delegates to `explode_offsets.build_plan`, which prefers an authored
+    `explode-offsets.json` and otherwise adapts the reconstructed, derived
+    `explode.json` emitted by this script. All three explode mechanisms therefore
+    feed one plan builder; `layout` (not the deprecated `derived` provenance
+    flag) tells `check_explode.py` which geometric rules apply.
 
     Returns True when a plan was written.
     """
-    package = Path(package)
-    src = package / "explode.json"
-    if not src.is_file():
-        return False
-    meta = json.loads(src.read_text(encoding="utf-8"))
-
-    # Group parts by displacement (millimetres, rounded to 0.1 mm). Each group
-    # is one physical layer. Parts with zero displacement stay assembled.
-    buckets: dict[tuple[float, float, float], dict[str, Any]] = {}
-    for name, entries in meta.get("parts", {}).items():
-        for entry in entries:
-            off = entry.get("offset") or [0.0, 0.0, 0.0]
-            dx, dy, dz = (round(float(off[0]) * 1000.0, 1), round(float(off[1]) * 1000.0, 1), round(float(off[2]) * 1000.0, 1))
-            key = (dx, dy, dz)
-            buckets.setdefault(key, {"names": [], "centers": []})
-            buckets[key]["names"].append(name)
-            center = entry.get("center") or [0.0, 0.0, 0.0]
-            buckets[key]["centers"].append(float(center[2]) * 1000.0)
-
-    layers: list[dict[str, Any]] = []
-    for (dx, dy, dz), info in buckets.items():
-        centers = info["centers"]
-        final_z = [c + dz for c in centers]
-        layers.append({
-            "index": len(layers),
-            "side": 1 if dz >= 0 else -1,
-            "label": f"layer Δz={dz:+.1f} mm",
-            "reason": f"parts displaced by ({dx:+.1f}, {dy:+.1f}, {dz:+.1f}) mm from the assembled pose.",
-            "matched_names": info["names"],
-            "assembled_span_mm": [round(min(centers), 2), round(max(centers), 2)],
-            "final_span_mm": [round(min(final_z), 2), round(max(final_z), 2)],
-            "offset_mm": [dx, dy, dz],
-            "declared_gap_mm": 0.0,
-            "host": None,
-            "slide_mm": [dx, dy, 0.0],
-            "color": None,
-        })
-    layers.sort(key=lambda l: l["final_span_mm"][0])
-
-    plan = {
-        "schema": "gmlewis/cad/explode-plan@1",
-        "example": package.name,
-        "axis": "z",
-        "derived": True,
-        "gap_mm": 0.0,
-        "anchor_names": [],
-        "anchor_assembled_span_mm": [0.0, 0.0],
-        "layers": layers,
-        "unmatched": [],
-        "empty_layers": [],
-        "host_violations": [],
-        "overlapped_layers": [],
-        "out_of_order": [],
-        "slide_undeclared": [],
-    }
-    (package / "explode-plan.json").write_text(
-        json.dumps(plan, indent=2), encoding="utf-8"
-    )
-    lines = [
-        "| # | Layer | Parts | Assembled Z (mm) | Final Z (mm) | Gap (mm) |",
-        "| --- | --- | --- | --- | --- | --- |",
-    ]
-    for k, l in enumerate(layers):
-        lines.append(
-            f"| {k} | {l['label']} | {len(l['matched_names'])} | "
-            f"{l['assembled_span_mm'][0]:.1f} .. {l['assembled_span_mm'][1]:.1f} | "
-            f"{l['final_span_mm'][0]:.1f} .. {l['final_span_mm'][1]:.1f} | 0.0 |"
-        )
-    (package / "explode-plan.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
-    return True
+    return build_plan(package)
 
 
 def embed_explode_plan(package: Path | str) -> bool:

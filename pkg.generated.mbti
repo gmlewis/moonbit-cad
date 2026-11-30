@@ -276,6 +276,8 @@ pub fn Component::control_checks(Self) -> Array[String]
 pub fn Component::control_constants(Self, joint_positions? : Map[String, Double]) -> ControlConstants
 pub fn Component::control_params_header(Self, joint_positions? : Map[String, Double]) -> String
 pub fn Component::display_name(Self) -> String
+pub fn Component::explode_diagnostics(Self, joint_positions? : Map[String, Double], scale? : Double) -> ExplodeTreeDiagnostics
+pub fn Component::explode_offsets(Self, joint_positions? : Map[String, Double], scale? : Double) -> Array[(String, (Double, Double, Double))]
 pub fn Component::fastener_table_csv(Self) -> String
 pub fn Component::fea_load_cases(Self) -> Array[FeaLoadCase]
 pub fn Component::firmware_header(Self) -> String
@@ -460,6 +462,15 @@ pub fn ExplodeStack::placements(Self, @gmlewis/step/cad.Design) -> Array[LayerPl
 pub fn ExplodeStack::plan_json(Self, @gmlewis/step/cad.Design, example? : String) -> String
 pub fn ExplodeStack::with_anchor(Self, String) -> Self
 pub fn ExplodeStack::z_axis(anchor~ : String, gap_mm? : Double) -> Self
+
+pub(all) struct ExplodeTreeDiagnostics {
+  ineffective_specs : Array[String]
+  non_finite : Array[String]
+  duplicate_links : Array[String]
+  order_regressions : Array[(String, Int32, Int32)]
+}
+pub fn ExplodeTreeDiagnostics::is_ok(Self) -> Bool
+pub fn ExplodeTreeDiagnostics::message(Self) -> String
 
 pub(all) struct Fastener {
   name : String

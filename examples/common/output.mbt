@@ -639,6 +639,31 @@ pub async fn load_supplier_links(
 }
 
 ///|
+/// Serializes explicit explode offsets into the canonical JSON contract
+/// (`scripts/explode_offsets.py`). Written by the joint-tree mechanism so its
+/// plan comes from declared offsets rather than STEP reconstruction.
+fn explode_offsets_json(
+  offsets : Array[(String, (Double, Double, Double))],
+) -> String {
+  let mut out = "{\n" +
+    "  \"schema\": \"gmlewis/cad/explode-offsets@1\",\n" +
+    "  \"layout\": \"freeform\",\n" +
+    "  \"source\": \"declared\",\n" +
+    "  \"nodes\": ["
+  for i in 0..<offsets.length() {
+    let (name, v) = offsets[i]
+    let comma = if i + 1 < offsets.length() { "," } else { "" }
+    out = out +
+      "\n    {\"name\": " +
+      json_quote(name) +
+      ", \"offset_mm\": [\{v.0}, \{v.1}, \{v.2}]}" +
+      comma
+  }
+  out = out + "\n  ]\n}\n"
+  out
+}
+
+///|
 /// Validates the component's robot, then writes every requested output.
 ///
 /// When `example_dir` is given, the shared supplier catalog and that example's
@@ -974,7 +999,18 @@ pub async fn write_output(
       }
       // First-class exploded view: whenever the tree declares any
       // `ExplodeSpec`, write the exploded, role-colored STEP automatically.
+      // Emit explicit offsets so the plan comes from declarations, not from
+      // reconstructing displacements out of the exploded STEP.
       if comp.has_explode_spec() {
+        let diag = comp.explode_diagnostics(joint_positions~)
+        if output.check_explode && !diag.is_ok() {
+          @cli.eprintln(diag.message())
+          abort("")
+        }
+        @step_cad.write_text_file(
+          explode_offsets_json(comp.explode_offsets(joint_positions~)),
+          Some(dir + "/explode-offsets.json"),
+        )
         let raw_exp = comp.to_exploded_design(
           joint_positions~,
           trace_lines=true,
@@ -1081,12 +1117,17 @@ pub async fn write_output(
       abort("")
     }
   }
-  // Derive a validated explode plan for every package from explode.json, then
-  // honour `--check-explode` here. `derive_explode_plan.py` keeps any
-  // stack-authored plan (labels, hosts, reasons) written by the example.
+  // Derive a validated explode plan for every package from the canonical
+  // offsets (declared or reconstructed from explode.json), then honour
+  // `--check-explode` here. `derive_explode_plan.py` keeps any stack-authored
+  // plan (labels, hosts, reasons) written by the example.
   match output.build_package {
     Some(dir) =>
-      if @fs.exists(dir + "/exploded.step") && @fs.exists(dir + "/explode.json") {
+      if @fs.exists(dir + "/exploded.step") &&
+        (
+          @fs.exists(dir + "/explode.json") ||
+          @fs.exists(dir + "/explode-offsets.json")
+        ) {
         let _ = @process.run("python3", ["scripts/derive_explode_plan.py", dir])
         if output.check_explode {
           let code = @process.run("python3", ["scripts/check_explode.py", dir])
