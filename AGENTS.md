@@ -119,10 +119,6 @@ The `cad` package follows an **intent-based architecture**. Do not revert to eag
 
 - `moon fmt` is used to format your code properly.
 - `./test-all.sh`: Blazing fast unit tests and format checks. Run this frequently.
-- **Never raise the user's SolidCraft window.** For every example run and every
-  validation, pass `--headless` to `run-example.sh` (or call `solidcraft-cli`
-  directly). Do not use `--view`, `open -a SolidCraft`, or
-  `osascript ... activate`.
 - `scripts/validate_step.py <file.step>`: STEP syntax/reference checks, per-shell
   edge topology and orientation, PLANE planarity, OCCT checkshape, and
   watertight tessellation (`--no-mesh` skips tessellation; `--gmsh` adds a
@@ -160,6 +156,34 @@ The `cad` package follows an **intent-based architecture**. Do not revert to eag
 - Note that an agent should _NEVER_ have to call `./update.sh` as that is used
   by the package maintainer when it is known that external dependencies have been updated.
 
+### Agent execution rules
+
+`README.md` and every `examples/*/README.md` are written for human users: they
+show `--view`, `-o`, `--package`, `--check` and `--analyze` invocations and
+deliberately contain no agent instructions. When running a command copied from
+a README, add `--headless` first.
+
+- **Always pass `--headless`** to `./run-example.sh` for every example run and
+  every validation. `run-example.sh` documents it as the agent replacement for
+  `--view`: it generates only, writes to `/tmp/<example>.step` (or the `-o`
+  path), and never opens or raises SolidCraft.
+- Never use `--view`, `open -a SolidCraft`, `osascript ... activate`, or any
+  other GUI-raising path. Use the headless `mcp__solidcraft__*` tools or
+  `solidcraft-cli snapshot` / `solidcraft-cli eval` directly.
+- `--headless` cannot be combined with `--gltf`, `--urdf`, `--blend`, or
+  `--bpy`. Use `-o <path>`, `--package <dir>` or `--bundle <dir>` for those
+  outputs, and still pass `--headless`.
+- `AGENT-CHEATSHEET.md` is the agent quick reference for the builder API,
+  `Component` compilers, mates and joints, shared CLI flags, and inspection
+  commands. Humans typically do not read it.
+- `./test-all.sh` (moon fmt, moon info, full unit suite) is the fast check;
+  run it frequently. After a geometry change run
+  `python3 scripts/validate_step.py --no-mesh <file.step>`; full tessellation
+  and the evaluated export path are the slowest steps and are only for tasks
+  that need them.
+- Keep `README.md` free of agent rules. Put agent-only guidance in this file,
+  not in user-facing docs.
+
 ### Disk usage
 
 Keep the working tree light. `moon` rebuilds quickly, so build caches and
@@ -180,9 +204,26 @@ generated artifacts are disposable.
 
 ## Documentation
 
-- Committed Markdown is for end users and agents using the repository, not a
-  project journal. Keep it concise, task-focused, and free of progress logs,
-  dated change notes, and first-person narratives.
+- `README.md` and `examples/*/README.md` are user-facing documentation, not an
+  agent handbook. Keep them concise, task-focused, and free of progress logs,
+  dated change notes, first-person narratives, and any instructions addressed
+  to agents (including `--headless` and SolidCraft window rules). Keep them
+  useful to new users: retain run/build commands, validation commands, and
+  pointers to `--help`. Put agent-only guidance in this file under
+  "Agent execution rules".
+- All examples are theoretical designs: no part has been fabricated, assembled,
+  or physically validated. State this once in the top-level `README.md` and
+  point to it from the example READMEs. Do not describe models as measured,
+  exact, precise, or validated against hardware; avoid grandiose claims about
+  precision and exactness.
+- Never restate quantities, dimensions, ratios, masses, volumes, part counts,
+  layer orders, or vendor status in committed Markdown. Those come from the
+  generated `build/<n>/` output and from the code.
+- Always preserve the `## Status` / `$ moon version --all` compiler-version
+  block in the top-level `README.md`. The script
+  `~/tools/bin/update-moonbit-version-readme.go` rewrites that block across
+  every `../moonbit*` repository; removing or reformatting it breaks the
+  update. Do not treat it as a dated status note.
 - User documentation lives in `README.md`, `ROADMAP.md`, and `docs/`.
 - Development-only reference material lives in the ignored scratch files and is
   not published.
