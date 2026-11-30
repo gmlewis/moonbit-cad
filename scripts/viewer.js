@@ -255,10 +255,18 @@ async function init() {
     }
     return null;
   };
-  // Strict form used for display naming: no _N stripping, so generated
-  // multi-primitive child names (e.g. "part_0") are not mistaken for parts.
+  // A name resolves to a part only when explode.json contains it. GLTFLoader
+  // appends _N to duplicate node names; duplicates of one multi-body
+  // component are layers of the same part and resolve to their shared base
+  // name.
   const isExactPartName = (name) =>
     !!name && lookupKeys(name).some((key) => sanitizedPartMap.has(key));
+  const resolvePartName = (name) => {
+    if (!name) return "";
+    if (isExactPartName(name)) return name;
+    const stripped = name.replace(/_\d+$/, "");
+    return stripped !== name && isExactPartName(stripped) ? stripped : "";
+  };
 
   const usedSpecs = new Map();
   const animatedParts = [];
@@ -324,9 +332,7 @@ async function init() {
     const parentName = (obj.parent && obj.parent !== model && obj.parent.name)
       ? obj.parent.name
       : "";
-    const rawName = (ownName && isExactPartName(ownName))
-      ? ownName
-      : (parentName || ownName);
+    const rawName = resolvePartName(ownName) || parentName || ownName;
     obj.userData.rawName = rawName;
     const partLabel = lookupPartLabel(rawName);
     const humanized = humanizePartName(rawName);
@@ -592,17 +598,12 @@ async function init() {
 
   function meshesForSamePart(mesh) {
     if (!mesh) return [];
-    const parent = mesh.parent;
-    // A multi-primitive part Group may own sibling meshes. The assembly-scene
-    // root is a container and must not be treated as a single part.
-    if (parent && parent !== model && parent.name && isExactPartName(parent.name)) {
-      const groupMeshes = [];
-      parent.traverse((c) => {
-        if (c.isMesh) groupMeshes.push(c);
-      });
-      if (groupMeshes.length > 0) return groupMeshes;
-    }
-    return [mesh];
+    const partName = mesh.userData.rawName;
+    if (!partName) return [mesh];
+    const groupMeshes = pickableMeshes.filter(
+      (candidate) => candidate.userData.rawName === partName,
+    );
+    return groupMeshes.length > 0 ? groupMeshes : [mesh];
   }
 
   function focusOnMeshes(meshes, label, scrollToViewer = false) {
