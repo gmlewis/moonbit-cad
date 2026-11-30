@@ -902,7 +902,16 @@ pub async fn write_output(
       write_provenance_json(dir, comp)
       let written : Array[String] = []
       for file in comp.build_package_files(bed~, joint_positions~) {
-        @step_cad.write_text_file(file.content, Some(dir + "/" + file.path))
+        let full_path = dir + "/" + file.path
+        match file.path.rev_find("/") {
+          Some(slash) =>
+            if slash > 0 {
+              let parent = file.path[0:slash].to_owned()
+              @fs.mkdir(dir + "/" + parent, recursive=true, allow_exist=true)
+            }
+          None => ()
+        }
+        @step_cad.write_text_file(file.content, Some(full_path))
         written.push(file.path)
       }
       for part in comp.printable_parts() {
