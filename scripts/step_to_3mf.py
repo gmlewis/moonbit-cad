@@ -374,7 +374,7 @@ def _splice_3dmodel_xml(
     entries = _build_metadata_entries(prov, assembly_name)
     managed_names = {k for k, _ in entries}
 
-    # Strip any pre-existing tags we are replacing (e.g. Application=SolidCraft).
+    # Strip managed tags before rewriting them.
     def _strip_managed(match: re.Match[bytes]) -> bytes:
         name = match.group(1).decode("utf-8", errors="replace")
         return b"" if name in managed_names else match.group(0)

@@ -1,13 +1,9 @@
 #!/usr/bin/env python3
-"""Unit and regression tests for scripts/step_to_glb.py.
+"""Tests for scripts/step_to_glb.py explode-metadata generation.
 
-Guards against:
-  1. Silent index-fallback matching when assembly.step and exploded.step were
-     generated with different --detail levels or part counts.
-  2. Purchased ball bearings breaking apart (outer-ring, inner-ring, and
-     ball-* sub-parts receiving different explode vectors).
-  3. Retaining washers disappearing or crossing through planets/carrier in the
-     build/02 planetary actuator explode metadata.
+Covers leaf matching by name and occurrence, rigid multi-body components,
+explode-vector derivation, animation windows, and the spatial ordering of
+exploded layers in a generated build package.
 
 Usage:
     python3 scripts/step_to_glb_test.py
@@ -139,9 +135,8 @@ class StepToGlbTest(unittest.TestCase):
             self.assertGreater(wz, max(bearing_688_z), "washer must sit above 688 bearings")
             self.assertLess(wz, min(carrier_z), "washer must sit below carrier plate")
 
-        # 4. Heat-set inserts: 4 top inserts seated near housing top (+20..24 mm)
-        #    and explode upward (+14 mm); 4 housing bottom inserts (-38..-34 mm)
-        #    and 4 rear motor-plate moteus C1 inserts (-44..-40 mm) explode downward.
+        # Heat-set insert groups: upper inserts explode upward, lower and
+        # rear-plate inserts explode downward.
         inserts = [
             spec
             for name, specs in parts.items()

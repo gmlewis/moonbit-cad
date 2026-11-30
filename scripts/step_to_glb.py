@@ -227,9 +227,9 @@ def _build_explode_metadata(
     per-node explode vectors (in glTF metres, STEP Z-up frame) plus staged
     animation windows [t0, t1] so outer parts separate first.
 
-    Raises ValueError if assembly.step and exploded.step have mismatched part
-    counts or unmatched names (e.g. built with different --detail levels) or
-    if sub-parts of a rigid bearing diverge in their explode displacement."""
+    Raises ValueError on mismatched part counts, unmatched names (for example
+    assembly.step and exploded.step built at different --detail levels), or a
+    multi-body component whose bodies received different displacements."""
     # Filter out synthetic dashed explode trace-line solids that are only
     # emitted in exploded.step (when trace_lines=true).
     exp_leaves = [
@@ -300,33 +300,31 @@ def _build_explode_metadata(
             "explode_color": exp_color,
         })
 
-    # Rigid-part invariant: the sub-parts of one bearing (outer-ring,
-    # inner-ring, ball-*) must translate identically so a purchased bearing
-    # never breaks apart. Leaf names are the design instance names, so each
-    # bearing's prefix ("<component>/<part>") identifies exactly one bearing;
-    # identical bearings with distinct instance names may move independently.
-    bearing_groups: dict[str, list[tuple[str, list[float]]]] = {}
+    # A component built from several solid layers is one part. Its leaf names
+    # share a "<component>/<layer>" prefix; every body in that group must carry
+    # the same displacement. Distinct component instances have distinct design
+    # names and therefore remain independent.
+    component_groups: dict[str, list[tuple[str, list[float]]]] = {}
     for entry in entries:
         nm = entry["name"]
-        if "bearing-" in nm and "/" in nm:
+        if "/" in nm:
             prefix = nm.rsplit("/", 1)[0]
-            bearing_groups.setdefault(prefix, []).append(
+            component_groups.setdefault(prefix, []).append(
                 (nm, entry["offset_gltf"])
             )
-    for prefix, members in bearing_groups.items():
+    for prefix, members in component_groups.items():
         ref_nm, ref_off = members[0]
         for mem_nm, mem_off in members[1:]:
             delta = max(abs(a - b) for a, b in zip(ref_off, mem_off))
             if delta > 1e-4:
                 raise ValueError(
-                    f"Rigid bearing {prefix!r} broke apart during explode:"
+                    f"Component {prefix!r} received non-rigid explode offsets:"
                     f" {ref_nm} offset={ref_off} vs {mem_nm} offset={mem_off}"
                 )
 
     # Compute staged animation windows [start, end] in [0, 1]:
-    # Farther parts start moving immediately (t0 ≈ 0.0) and finish around 0.85–1.0;
-    # inner parts start slightly later (up to t0 ≈ 0.25) so covers/screws clear
-    # before inner gears slide out, and reverse cleanly on Assemble.
+    # Staged windows in [0, 1]: parts with larger displacements start at 0 and
+    # finish near 1.0; inner parts start later (up to t0 = 0.28).
     for entry in entries:
         if max_dist > 1e-6 and entry["dist_m"] > 1e-6:
             frac = entry["dist_m"] / max_dist  # 0 = inner, 1 = outermost

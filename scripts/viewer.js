@@ -173,7 +173,7 @@ async function init() {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(35, 1, 0.001, 100);
 
-  // Crisp 3-point + rim studio lighting so dark CF-nylon housings read clearly.
+  // Three-point studio lighting with a rim light for low-luminance materials.
   scene.add(new THREE.HemisphereLight(0xf6f9ff, 0x334155, 1.55));
   const key = new THREE.DirectionalLight(0xfffaf0, 2.2);
   key.position.set(1.4, 2.4, 1.8);
@@ -220,13 +220,13 @@ async function init() {
   root.add(model);
   scene.add(root);
 
-  // Enhance materials and bind each part node to its explode vector & window.
-  // OCCT GLB meshes with multiple primitives load as a THREE.Group (carrying
-  // the real part name) whose children are THREE.Mesh leaves, while single-
-  // primitive meshes load directly as a THREE.Mesh. Three.js also sanitizes
-  // node names (rewriting '/' etc. to '_'), so we match exact, punctuation-
-  // stripped and fully canonical keys. The canonical form ignores every
-  // non-alphanumeric character, which makes both spellings of a name resolve.
+  // Bind each part node to its explode vector and window. Multi-primitive
+  // glTF nodes load as a named THREE.Group of THREE.Mesh children;
+  // single-primitive nodes load directly as a THREE.Mesh. GLTFLoader sanitizes
+  // node names (rewriting '/', '.', ':' and similar characters), while explode
+  // metadata carries the STEP spelling, so lookups accept exact, punctuation-
+  // stripped and fully canonical keys. The canonical form drops every
+  // non-alphanumeric character and therefore matches either spelling.
   const rawPartMap = (explodeData && explodeData.parts) || {};
   const sanitizeKey = (s) => (s || "").replace(/[\/\[\].:\s]/g, "");
   const canonicalKey = (s) => (s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -247,8 +247,7 @@ async function init() {
         return { key, list: sanitizedPartMap.get(key) };
       }
     }
-    // Three.js GLTFLoader appends _1, _2, _3 to duplicate node names (e.g.
-    // identical M3-10 screws or brass inserts). Strip the numeric suffix.
+    // GLTFLoader appends _N to duplicate node names; strip the suffix.
     const sk = sanitizeKey(name);
     const stripped = sk.replace(/_\d+$/, "");
     if (stripped !== sk && sanitizedPartMap.has(stripped)) {
@@ -301,7 +300,7 @@ async function init() {
     const baseColors = [];
     for (const m of mats) {
       if (!m || !m.color) continue;
-      // Lift pitch-black plastic/CF-nylon slightly so contours and keyways stand out.
+      // Clamp near-black base colors so surface contours remain visible.
       const hsl = { h: 0, s: 0, l: 0 };
       m.color.getHSL(hsl);
       if (hsl.l < 0.08) {
@@ -316,12 +315,11 @@ async function init() {
       baseColors.push(m.color.clone());
     }
     obj.userData.baseColors = baseColors;
-    // A single-primitive part loads as a Mesh carrying the STEP part name, but
-    // the assembly root Group (e.g. "krc_housing") is the parent of *every*
-    // mesh and must never become the displayed name.  Prefer the mesh's own
-    // name when it is a known part; keep the parent fallback for
-    // multi-primitive parts, which load as a named Group with generated-name
-    // Mesh children.
+    // Resolve the displayed part name. A single-primitive node carries the
+    // STEP part name directly; a multi-primitive node is a named Group whose
+    // Mesh children use generated names. The assembly-scene root is a
+    // container rather than a part, so only names present in explode.json
+    // qualify as part names; otherwise fall back to the named ancestor.
     const ownName = (obj.name || "").trim();
     const parentName = (obj.parent && obj.parent !== model && obj.parent.name)
       ? obj.parent.name
@@ -355,9 +353,8 @@ async function init() {
       used = new Set();
       usedSpecs.set(key, used);
     }
-    // Compute this object's local (STEP Z-up metres) bounding-box center so
-    // duplicate-named instances (like top vs bottom HEATSET inserts) match
-    // their exact 3D counterpart in explode.json regardless of traversal order.
+    // Match duplicate-named instances to their explode.json entry by local
+    // (STEP Z-up metres) bounding-box center, independent of traversal order.
     let specIdx = -1;
     if (list.length > 1 && list[0].center) {
       model.updateMatrixWorld(true);
@@ -596,9 +593,8 @@ async function init() {
   function meshesForSamePart(mesh) {
     if (!mesh) return [];
     const parent = mesh.parent;
-    // Only a real part Group may own sibling meshes.  The assembly root Group
-    // owns all 135 parts, so grouping on it would highlight the whole model
-    // whenever one bolt is picked.
+    // A multi-primitive part Group may own sibling meshes. The assembly-scene
+    // root is a container and must not be treated as a single part.
     if (parent && parent !== model && parent.name && isExactPartName(parent.name)) {
       const groupMeshes = [];
       parent.traverse((c) => {
