@@ -49,6 +49,8 @@ Options:
   --meshes                     Export printable/*.3mf and printable/*.stl
   --3mf                        Export only printable/*.3mf (implied by --meshes)
   --fast                       With --meshes/--3mf, skip large gear cartridges
+  --fea                        Run the opt-in Gmsh + CalculiX structural check
+                               when the package defines fea/load-cases.json
   --process PROCESS            Manufacturing process: fdm (default), sls, cnc, nominal
   --fdm | --sls | --cnc | --nominal
                                Shortcuts for --process <value>
@@ -79,6 +81,7 @@ EXCLUDE_PATTERN=""
 EXPORT_MESHES=0
 MESH_FORMATS="3mf,stl"
 FAST_MESHES=0
+RUN_FEA=0
 MFG_PROCESS="fdm"
 EXAMPLE=""
 ARGS=("$@")
@@ -131,6 +134,9 @@ while (( i < ${#ARGS[@]} )); do
       ;;
     --fast)
       FAST_MESHES=1
+      ;;
+    --fea)
+      RUN_FEA=1
       ;;
     --process)
       if (( ! inline )); then
@@ -271,6 +277,20 @@ if (( EXPORT_MESHES )); then
   fi
   if ! python3 scripts/export_printable_meshes.py "${MESH_ARGS[@]}"; then
     echo "warning: some mesh exports failed." >&2
+  fi
+fi
+
+# Optional structural FEA. Opt-in because Gmsh + CalculiX are not required for
+# STEP/URDF/3MF builds and are often absent. Runs only when the package actually
+# defines load cases.
+if (( RUN_FEA )); then
+  if [[ -f "${OUT}/fea/load-cases.json" ]]; then
+    if ! ./scripts/fea_check.py "${OUT}"; then
+      echo "warning: FEA check did not pass; see the table above." >&2
+    fi
+  else
+    echo "note: --fea requested, but ${OUT}/fea/load-cases.json does not exist." >&2
+    echo "      Attach FeaLoadCases to the example's components to enable it." >&2
   fi
 fi
 

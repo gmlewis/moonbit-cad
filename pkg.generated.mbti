@@ -25,6 +25,8 @@ pub fn detail_level_name(@common.DetailLevel) -> String
 
 pub fn detail_level_with_threads(@common.DetailLevel, @common.ThreadRepresentation?) -> @common.DetailLevel
 
+pub fn fea_load_cases_to_json(Array[FeaLoadCase]) -> String
+
 pub fn gltf_safe_design(@gmlewis/step/cad.Design) -> @gmlewis/step/cad.Design
 
 pub fn gltf_safe_node(@gmlewis/step/cad.SceneNode) -> @gmlewis/step/cad.SceneNode
@@ -177,6 +179,13 @@ pub(all) struct BomLine {
   notes : String
 }
 
+pub(all) enum BoundaryRegion {
+  CylinderBore(center_mm~ : (Double, Double, Double), axis~ : (Double, Double, Double), radius_mm~ : Double, z_min_mm~ : Double, z_max_mm~ : Double, tol_mm~ : Double)
+  PlaneFace(axis~ : (Double, Double, Double), offset_mm~ : Double, tol_mm~ : Double)
+  BoxRegion(min_mm~ : (Double, Double, Double), max_mm~ : (Double, Double, Double))
+  BoltCircle(center_mm~ : (Double, Double, Double), bcd_mm~ : Double, hole_diam_mm~ : Double, count~ : Int32, start_angle_deg~ : Double, z_min_mm~ : Double, z_max_mm~ : Double, tol_mm~ : Double)
+}
+
 pub(all) struct BuildFile {
   path : String
   content : String
@@ -223,12 +232,14 @@ pub(all) struct Component {
   cables : Array[CableRoute]
   loops : Array[@urdf.LoopConstraint]
   rl_task : RlTaskSpec?
+  fea_load_cases : Array[FeaLoadCase]
 }
 pub fn Component::add_bodies(Self, Array[BodyPart]) -> Self
 pub fn Component::add_body(Self, BodyPart) -> Self
 pub fn Component::add_cable_route(Self, CableRoute) -> Self
 pub fn Component::add_control_binding(Self, ControlBinding) -> Self
 pub fn Component::add_fastener(Self, Fastener) -> Self
+pub fn Component::add_fea_load_case(Self, FeaLoadCase) -> Self
 pub fn Component::add_fit(Self, Fit) -> Self
 pub fn Component::add_loop_constraint(Self, name~ : String, body1~ : String, anchor1~ : (Double, Double, Double), body2~ : String, anchor2~ : (Double, Double, Double)) -> Self
 pub fn Component::add_mate(Self, @common.MateConnector) -> Self
@@ -258,6 +269,7 @@ pub fn Component::control_constants(Self, joint_positions? : Map[String, Double]
 pub fn Component::control_params_header(Self, joint_positions? : Map[String, Double]) -> String
 pub fn Component::display_name(Self) -> String
 pub fn Component::fastener_table_csv(Self) -> String
+pub fn Component::fea_load_cases(Self) -> Array[FeaLoadCase]
 pub fn Component::firmware_header(Self) -> String
 pub fn Component::format_documentation(Self) -> String
 pub fn Component::from_step_component(String, @common.Component, density? : @urdf.Density, part? : PartMeta?, connector_prefix? : String, include_connectors? : Bool, x_mm? : Double, y_mm? : Double, z_mm? : Double, rx_deg? : Double, ry_deg? : Double, rz_deg? : Double) -> Self
@@ -440,6 +452,33 @@ pub(all) enum FastenerKind {
   Insert
 }
 
+pub(all) enum FeaLoad {
+  Force(region~ : BoundaryRegion, force_n~ : (Double, Double, Double))
+  Torque(region~ : BoundaryRegion, origin_mm~ : (Double, Double, Double), axis~ : (Double, Double, Double), torque_nm~ : Double)
+  Pressure(region~ : BoundaryRegion, pressure_mpa~ : Double)
+}
+
+pub(all) struct FeaLoadCase {
+  name : String
+  part_number : String
+  material : MaterialProperties
+  constraints : Array[BoundaryRegion]
+  loads : Array[FeaLoad]
+  mesh_size_mm : Double
+  print_z_axis : (Double, Double, Double)
+  safety_factor_target : Double
+}
+pub fn FeaLoadCase::new(String, part_number~ : String) -> Self
+pub fn FeaLoadCase::to_json(Self) -> String
+pub fn FeaLoadCase::with_fixed(Self, BoundaryRegion) -> Self
+pub fn FeaLoadCase::with_force(Self, BoundaryRegion, (Double, Double, Double)) -> Self
+pub fn FeaLoadCase::with_material(Self, MaterialProperties) -> Self
+pub fn FeaLoadCase::with_mesh_size_mm(Self, Double) -> Self
+pub fn FeaLoadCase::with_pressure(Self, BoundaryRegion, Double) -> Self
+pub fn FeaLoadCase::with_print_z_axis(Self, (Double, Double, Double)) -> Self
+pub fn FeaLoadCase::with_safety_factor_target(Self, Double) -> Self
+pub fn FeaLoadCase::with_torque(Self, BoundaryRegion, origin_mm~ : (Double, Double, Double), axis~ : (Double, Double, Double), torque_nm~ : Double) -> Self
+
 pub(all) struct Fit {
   name : String
   fit_class : FitClass
@@ -482,6 +521,21 @@ pub(all) struct JointTorque {
   passive : Bool
   ok : Bool
 }
+
+pub(all) struct MaterialProperties {
+  e_mpa : Double
+  nu : Double
+  yield_xy_mpa : Double
+  interlayer_z_mpa : Double
+  density_kg_m3 : Double
+}
+pub fn MaterialProperties::aluminum_6061() -> Self
+pub fn MaterialProperties::from_name(String) -> Self
+pub fn MaterialProperties::new(e_mpa~ : Double, nu~ : Double, yield_xy_mpa~ : Double, interlayer_z_mpa~ : Double, density_kg_m3~ : Double) -> Self
+pub fn MaterialProperties::pa_cf() -> Self
+pub fn MaterialProperties::petg() -> Self
+pub fn MaterialProperties::pla() -> Self
+pub fn MaterialProperties::steel_mild() -> Self
 
 pub(all) struct PartMeta {
   part_number : String

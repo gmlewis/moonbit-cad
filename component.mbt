@@ -596,6 +596,8 @@ pub(all) struct Component {
   loops : Array[@urdf.LoopConstraint]
   /// Optional RL observation/action/reward contract exported as `rl_task.json`.
   rl_task : RlTaskSpec?
+  /// Opt-in structural FEA load cases for this component's printed parts.
+  fea_load_cases : Array[FeaLoadCase]
 }
 
 ///|
@@ -623,6 +625,7 @@ pub fn Component::new(name : String, description~ : String = "") -> Component {
     cables: [],
     loops: [],
     rl_task: None,
+    fea_load_cases: [],
   }
 }
 
@@ -873,4 +876,31 @@ pub fn Component::total_mass_kg(self : Component) -> Double {
     mass = mass + att.child.total_mass_kg()
   }
   mass
+}
+
+///|
+/// Attaches an opt-in structural FEA load case to this component. Returns a new
+/// component; the caller's arrays are never mutated.
+pub fn Component::add_fea_load_case(
+  self : Component,
+  load_case : FeaLoadCase,
+) -> Component {
+  let cases = self.fea_load_cases.copy()
+  cases.push(load_case)
+  { ..self, fea_load_cases: cases, }
+}
+
+///|
+/// Collects this component's load cases and every descendant's, depth-first.
+pub fn Component::fea_load_cases(self : Component) -> Array[FeaLoadCase] {
+  let cases : Array[FeaLoadCase] = []
+  for load_case in self.fea_load_cases {
+    cases.push(load_case)
+  }
+  for att in self.attachments {
+    for load_case in att.child.fea_load_cases() {
+      cases.push(load_case)
+    }
+  }
+  cases
 }

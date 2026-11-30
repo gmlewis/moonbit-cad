@@ -358,6 +358,7 @@ test one example:
 | `lqr_model.py` | Python dataclasses with the same constants and an inverted-pendulum `A`/`B` helper. |
 | `inspect.json` | Machine-readable mass, CoM, inertia, bbox, links, joints, torque margins, printable parts, BOM, interference, and views. |
 | `rl_task.json` | RL task contract: MJCF path, home pose, actuators, observation/action sizes, rewards, and domain randomization (when the example declares one). |
+| `fea/load-cases.json` | Opt-in structural load cases: material, fixed regions, loads, mesh size, print axis, and safety-factor target (only when a component declares an `FeaLoadCase`). |
 | `assembly.step` | Posed assembly STEP. |
 | `assembly.gltf` | Posed glTF used by the interactive preview. |
 | `START-HERE.html` | Print/buy/assemble guide with an interactive 3D panel (falls back to `views/iso.png` offline). |
@@ -369,6 +370,64 @@ test one example:
 python3 scripts/validate_step.py --no-mesh build/05/assembly.step
 python3 scripts/validate_urdf.py --check-meshes build/05/bundle/urdf/*.urdf
 ```
+
+### Optional structural FEA (gmsh + CalculiX)
+
+Structural verification is strictly opt-in. Normal `moon test`, `./test-all.sh`,
+`./build-part.sh`, and CI stay green without `gmsh` or `ccx`; the build package
+only gains `fea/load-cases.json` when a component actually declares an
+`FeaLoadCase`.
+
+MoonBit authors the structural intent and serializes it. Meshing and solving
+live outside the CAD kernel-free boundary in `scripts/fea_check.py`:
+
+```bash
+# macOS
+brew install gmsh calculix-ccx
+# Ubuntu / Debian
+sudo apt-get install gmsh calculix-ccx
+
+./scripts/fea_check.py build/02                    # every case in the package
+./scripts/fea_check.py build/02 --part ACT-HOUSING --json-out /tmp/fea.json
+./build-part.sh 02 --fea                           # run after the build
+```
+
+Units are consistent inside CalculiX: **mm, N, MPa (`N/mm²`), and
+tonne/mm³**; torque in the JSON is N·m and is converted to N·mm. Each case
+reports peak von Mises stress, peak interlaminar (print-Z) tension, maximum
+deflection, in-plane and interlayer safety factors, and a `PASS`/`WARN`/`FAIL`
+verdict against the case's target.
+
+Attach a load case to any component. Example 02's high-torque A12 actuator
+already ships two: the housing reacted through its VESA-100 ears and the
+bolted carrier reacted through its planet-pin sockets.
+
+```moonbit
+let case = @cad.FeaLoadCase::new("vesa_stall_torque", part_number="ACT-HOUSING")
+  .with_material(@cad.MaterialProperties::pa_cf())
+  .with_fixed(
+    @cad.BoundaryRegion::BoltCircle(
+      center_mm=(0.0, 0.0, 0.0),
+      bcd_mm=141.421,
+      hole_diam_mm=5.4,
+      count=4,
+      start_angle_deg=45.0,
+      z_min_mm=0.0,
+      z_max_mm=8.0,
+      tol_mm=1.0,
+    ),
+  )
+  .with_torque(ring_bore, origin_mm=(0.0, 0.0, 0.0), axis=(0.0, 0.0, 1.0), torque_nm=20.0)
+  .with_mesh_size_mm(3.0)
+  .with_safety_factor_target(2.0)
+component = component.add_fea_load_case(case)
+```
+
+Coordinates are the print-bed frame of `printable/<PART>.step`, so verify the
+part's bounding box before hardcoding Z ranges. The runner keeps only
+three-dimensional solid elements (`C3D10`/`C3D4`); if Gmsh cannot produce a
+closed solid mesh from a nominal multi-body STEP, evaluate the part with OCCT
+(`Component::to_step_evaluated()`) or supply a watertight STEP.
 
 ### Customize a design
 

@@ -546,6 +546,18 @@ fn pgb_carrier_component(
       ),
     )
   }
+  let printed = if use_bolted_output {
+    printed.add_fea_load_case(
+      pgb_carrier_fea_case(
+        layout.center_distance_mm,
+        layout.planets.length(),
+        thickness,
+        thickness - pin_embed,
+      ),
+    )
+  } else {
+    printed
+  }
   let mut comp = @cad.Component::new(
       name,
       description=if use_bolted_output {
@@ -1124,4 +1136,49 @@ pub fn planetary_gearset_stage(
       planetary_reduction(sun_teeth, planet_teeth, 1),
     ),
   )
+}
+
+///|
+/// Opt-in structural check for the bolted 4-planet carrier: a 20 N·m output
+/// torque reacted across the planet-pin sockets and the 28 mm 4xM4 drive-bolt
+/// circle. Coordinates are the print-bed frame of
+/// `build/<n>/printable/PGB-CARRIER.step` (printed flipped, bolt face down).
+fn pgb_carrier_fea_case(
+  center_distance_mm : Double,
+  planet_count : Int32,
+  thickness_mm : Double,
+  socket_z_min_mm : Double,
+) -> @cad.FeaLoadCase {
+  @cad.FeaLoadCase::new("carrier_pin_torque", part_number="PGB-CARRIER")
+  .with_material(@cad.MaterialProperties::pa_cf())
+  .with_fixed(
+    @cad.BoundaryRegion::BoltCircle(
+      center_mm=(0.0, 0.0, 0.0),
+      bcd_mm=28.0,
+      hole_diam_mm=4.3,
+      count=4,
+      start_angle_deg=45.0,
+      z_min_mm=0.0,
+      z_max_mm=thickness_mm,
+      tol_mm=1.0,
+    ),
+  )
+  .with_torque(
+    @cad.BoundaryRegion::BoltCircle(
+      center_mm=(0.0, 0.0, 0.0),
+      bcd_mm=2.0 * center_distance_mm,
+      hole_diam_mm=8.1,
+      count=planet_count,
+      start_angle_deg=0.0,
+      z_min_mm=socket_z_min_mm,
+      z_max_mm=thickness_mm,
+      tol_mm=0.6,
+    ),
+    origin_mm=(0.0, 0.0, 0.0),
+    axis=(0.0, 0.0, 1.0),
+    torque_nm=20.0,
+  )
+  .with_mesh_size_mm(2.0)
+  .with_print_z_axis((0.0, 0.0, 1.0))
+  .with_safety_factor_target(2.0)
 }

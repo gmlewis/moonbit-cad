@@ -1769,6 +1769,12 @@ pub fn Component::build_package_files(
       BuildFile::new("rl_task.json", self.rl_task_json(joint_positions~)),
     )
   }
+  let fea_cases = self.fea_load_cases()
+  if fea_cases.length() > 0 {
+    files.push(
+      BuildFile::new("fea/load-cases.json", fea_load_cases_to_json(fea_cases)),
+    )
+  }
   let cartridges = parse_cartridges(
     self.parameters.get("print_in_place_gearset").unwrap_or(""),
   )

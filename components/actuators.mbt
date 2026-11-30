@@ -3119,7 +3119,51 @@ pub fn planetary_bldc_actuator(
       ),
     )
   }
+  if high_torque_output && is_a12 {
+    out = out.add_fea_load_case(act_housing_fea_case(housing_inner))
+  }
   out
+}
+
+///|
+/// Opt-in structural check for the high-torque A12 housing: a 20 N·m motor
+/// reaction couple on the keyed ring bore, reacted by the four VESA-100 M5
+/// mounting ears. Coordinates are the print-bed frame of
+/// `build/<n>/printable/ACT-HOUSING.step` (the VESA flange is the bed face).
+fn act_housing_fea_case(housing_inner_mm : Double) -> @cad.FeaLoadCase {
+  // VESA 100 mm square: the four M5 holes sit on a 141.421 mm bolt circle at
+  // 45/135/225/315 degrees.
+  let vesa_bcd_mm = 2.0 * (50.0 * 50.0 * 2.0).sqrt()
+  @cad.FeaLoadCase::new("vesa_stall_torque", part_number="ACT-HOUSING")
+  .with_material(@cad.MaterialProperties::pa_cf())
+  .with_fixed(
+    @cad.BoundaryRegion::BoltCircle(
+      center_mm=(0.0, 0.0, 0.0),
+      bcd_mm=vesa_bcd_mm,
+      hole_diam_mm=5.4,
+      count=4,
+      start_angle_deg=45.0,
+      z_min_mm=0.0,
+      z_max_mm=8.0,
+      tol_mm=1.0,
+    ),
+  )
+  .with_torque(
+    @cad.BoundaryRegion::CylinderBore(
+      center_mm=(0.0, 0.0, 0.0),
+      axis=(0.0, 0.0, 1.0),
+      radius_mm=housing_inner_mm,
+      z_min_mm=37.0,
+      z_max_mm=62.0,
+      tol_mm=0.8,
+    ),
+    origin_mm=(0.0, 0.0, 0.0),
+    axis=(0.0, 0.0, 1.0),
+    torque_nm=20.0,
+  )
+  .with_mesh_size_mm(3.0)
+  .with_print_z_axis((0.0, 0.0, 1.0))
+  .with_safety_factor_target(2.0)
 }
 
 ///|
