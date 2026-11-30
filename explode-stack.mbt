@@ -3,7 +3,7 @@
 ///
 /// Replaces hand-written `if name.contains(...)` chains with a readable stack
 /// of labelled `group()` layers that automatically computes non-overlapping
-/// offsets along `X`, `Y`, or `Z` from each layer's real assembled bounding box:
+/// Z offsets from each layer's real assembled bounding box:
 ///
 /// ```moonbit
 /// let exploded = ExplodeStack::z_axis(anchor="ACT-HOUSING", gap_mm=18.0)
@@ -24,19 +24,11 @@
 /// without raising.
 
 ///|
-/// Axis along which an `ExplodeStack` separates layers.
-pub(all) enum ExplodeAxis {
-  AxisX
-  AxisY
-  AxisZ
-}
-
-///|
 /// Which side of the anchor a layer explodes toward.
 pub(all) enum ExplodeSide {
-  /// Above the anchor, in the `+axis` direction.
+  /// Above the anchor, in the `+Z` direction.
   Above
-  /// Below the anchor, in the `-axis` direction.
+  /// Below the anchor, in the `-Z` direction.
   Below
 }
 
@@ -99,11 +91,9 @@ fn ExplodeLayer::make(
 }
 
 ///|
-/// Declarative coaxial explode layout anchored at one or more stationary parts,
-/// with ordered layers exploding in the `+axis` (`above`) and `-axis` (`below`)
-/// directions.
+/// Declarative Z-axis explode layout anchored at one or more stationary parts,
+/// with ordered layers exploding in `+Z` (above) and `-Z` (below) directions.
 pub struct ExplodeStack {
-  axis : ExplodeAxis
   anchor_patterns : Array[String]
   above_layers : Array[ExplodeLayer]
   below_layers : Array[ExplodeLayer]
@@ -120,39 +110,6 @@ pub fn ExplodeStack::z_axis(
   gap_mm~ : Double = 20.0,
 ) -> ExplodeStack {
   {
-    axis: AxisZ,
-    anchor_patterns: [anchor],
-    above_layers: [],
-    below_layers: [],
-    default_gap_mm: gap_mm,
-    allowed_unmatched: [],
-  }
-}
-
-///|
-/// Starts an X-axis coaxial `ExplodeStack`.
-pub fn ExplodeStack::x_axis(
-  anchor~ : String,
-  gap_mm~ : Double = 20.0,
-) -> ExplodeStack {
-  {
-    axis: AxisX,
-    anchor_patterns: [anchor],
-    above_layers: [],
-    below_layers: [],
-    default_gap_mm: gap_mm,
-    allowed_unmatched: [],
-  }
-}
-
-///|
-/// Starts a Y-axis coaxial `ExplodeStack`.
-pub fn ExplodeStack::y_axis(
-  anchor~ : String,
-  gap_mm~ : Double = 20.0,
-) -> ExplodeStack {
-  {
-    axis: AxisY,
     anchor_patterns: [anchor],
     above_layers: [],
     below_layers: [],
@@ -244,16 +201,10 @@ pub fn ExplodeStack::group(
 }
 
 ///|
-fn node_axis_span(
-  node : @step_cad.SceneNode,
-  axis : ExplodeAxis,
-) -> (Double, Double) {
-  let (x0, x1, y0, y1, z0, z1) = node.bounding_box()
-  match axis {
-    AxisX => (x0, x1)
-    AxisY => (y0, y1)
-    AxisZ => (z0, z1)
-  }
+/// A node's Z extent in the assembled design, in millimetres.
+fn z_span(node : @step_cad.SceneNode) -> (Double, Double) {
+  let (_, _, _, _, z0, z1) = node.bounding_box()
+  (z0, z1)
 }
 
 ///|
@@ -334,12 +285,8 @@ fn layer_matches(layer : ExplodeLayer, node : @step_cad.SceneNode) -> Bool {
 }
 
 ///|
-fn axis_vector(axis : ExplodeAxis, offset : Double) -> (Double, Double, Double) {
-  match axis {
-    AxisX => (offset, 0.0, 0.0)
-    AxisY => (0.0, offset, 0.0)
-    AxisZ => (0.0, 0.0, offset)
-  }
+fn z_vector(offset : Double) -> (Double, Double, Double) {
+  (0.0, 0.0, offset)
 }
 
 ///|
@@ -351,12 +298,8 @@ fn add_vec(
 }
 
 ///|
-fn slide_along(axis : ExplodeAxis, slide : (Double, Double, Double)) -> Double {
-  match axis {
-    AxisX => slide.0
-    AxisY => slide.1
-    AxisZ => slide.2
-  }
+fn slide_z(slide : (Double, Double, Double)) -> Double {
+  slide.2
 }
 
 ///|
@@ -417,7 +360,7 @@ fn ExplodeStack::compute(
   let mut anchor_max = 0.0
 
   for node in design.nodes() {
-    let (lo, hi) = node_axis_span(node, self.axis)
+    let (lo, hi) = z_span(node)
     let mut anchor = false
     for pat in self.anchor_patterns {
       if node.name.contains(pat) {
@@ -504,7 +447,7 @@ fn ExplodeStack::compute(
     let delta = target_lo - above_min[k]
     let off = if delta > 0.0 { delta } else { 0.0 }
     above_off[k] = off
-    let shift = off + slide_along(self.axis, self.above_layers[k].slide_mm)
+    let shift = off + slide_z(self.above_layers[k].slide_mm)
     above_final_min[k] = above_min[k] + shift
     above_final_max[k] = above_max[k] + shift
     cursor_up = above_final_max[k]
@@ -526,7 +469,7 @@ fn ExplodeStack::compute(
     let delta = target_hi - below_max[k]
     let off = if delta < 0.0 { delta } else { 0.0 }
     below_off[k] = off
-    let shift = off + slide_along(self.axis, self.below_layers[k].slide_mm)
+    let shift = off + slide_z(self.below_layers[k].slide_mm)
     below_final_min[k] = below_min[k] + shift
     below_final_max[k] = below_max[k] + shift
     cursor_dn = below_final_min[k]
@@ -567,11 +510,8 @@ fn ExplodeStack::compute(
 }
 
 ///|
-fn layer_offset(
-  axis : ExplodeAxis,
-  comp : LayerComputation,
-) -> (Double, Double, Double) {
-  add_vec(axis_vector(axis, comp.scalar_off), comp.layer.slide_mm)
+fn layer_offset(comp : LayerComputation) -> (Double, Double, Double) {
+  add_vec(z_vector(comp.scalar_off), comp.layer.slide_mm)
 }
 
 ///|
@@ -607,9 +547,9 @@ fn ExplodeStack::offsets_unchecked(
   for i in 0..<nodes.length() {
     let bucket = comp.buckets[i]
     let vector = if bucket > 0 {
-      layer_offset(self.axis, comp.above[bucket - 1])
+      layer_offset(comp.above[bucket - 1])
     } else if bucket < 0 {
-      layer_offset(self.axis, comp.below[-bucket - 1])
+      layer_offset(comp.below[-bucket - 1])
     } else {
       (0.0, 0.0, 0.0)
     }
@@ -637,7 +577,6 @@ pub(all) struct LayerPlacement {
 
 ///|
 fn to_placement(
-  axis : ExplodeAxis,
   default_gap : Double,
   comp : LayerComputation,
 ) -> LayerPlacement {
@@ -649,7 +588,7 @@ fn to_placement(
     matched_names: comp.names.copy(),
     assembled_span_mm: (comp.min_mm, comp.max_mm),
     final_span_mm: (comp.final_min_mm, comp.final_max_mm),
-    offset_mm: layer_offset(axis, comp),
+    offset_mm: layer_offset(comp),
     declared_gap_mm: comp.layer.gap_override_mm.unwrap_or(default_gap),
     host: comp.layer.host,
     slide_mm: comp.layer.slide_mm,
@@ -670,10 +609,10 @@ pub fn ExplodeStack::placements(
   let mut b = comp.below.length()
   while b > 0 {
     b -= 1
-    out.push(to_placement(self.axis, self.default_gap_mm, comp.below[b]))
+    out.push(to_placement(self.default_gap_mm, comp.below[b]))
   }
   for k in 0..<comp.above.length() {
-    out.push(to_placement(self.axis, self.default_gap_mm, comp.above[k]))
+    out.push(to_placement(self.default_gap_mm, comp.above[k]))
   }
   out
 }
@@ -1031,15 +970,10 @@ pub fn ExplodeStack::plan_json(
   let comp = self.compute(design)
   let diag = self.diagnostics(design)
   let ps = self.placements(design)
-  let axis = match self.axis {
-    AxisX => "x"
-    AxisY => "y"
-    AxisZ => "z"
-  }
   json_object([
     ("schema", @json.Json::string("gmlewis/cad/explode-plan@1")),
     ("example", @json.Json::string(example)),
-    ("axis", @json.Json::string(axis)),
+    ("axis", @json.Json::string("z")),
     ("gap_mm", @json.Json::number(self.default_gap_mm)),
     ("anchor_names", json_strings(comp.anchor_names)),
     ("anchor_assembled_span_mm", json_span((comp.anchor_min, comp.anchor_max))),
@@ -1115,9 +1049,9 @@ pub fn ExplodeStack::apply(
   for i in 0..<nodes.length() {
     let bucket = comp.buckets[i]
     let vector = if bucket > 0 {
-      layer_offset(self.axis, comp.above[bucket - 1])
+      layer_offset(comp.above[bucket - 1])
     } else if bucket < 0 {
-      layer_offset(self.axis, comp.below[-bucket - 1])
+      layer_offset(comp.below[-bucket - 1])
     } else {
       (0.0, 0.0, 0.0)
     }

@@ -392,12 +392,6 @@ pub(all) struct DomainRandSpec {
 }
 pub fn DomainRandSpec::new(mass_scale_range? : (Double, Double), friction_range? : (Double, Double), kp_scale_range? : (Double, Double), push_impulse_ns? : Double, obs_noise_std? : Double) -> Self
 
-pub(all) enum ExplodeAxis {
-  AxisX
-  AxisY
-  AxisZ
-}
-
 pub(all) struct ExplodeDiagnostics {
   unmatched : Array[String]
   empty_layers : Array[(Int32, String)]
@@ -436,7 +430,6 @@ pub fn ExplodeSpec::along_mate_local(distance_mm~ : Double, order? : Int32) -> S
 pub fn ExplodeSpec::offset_mm(dx~ : Double, dy~ : Double, dz~ : Double, order? : Int32) -> Self
 
 pub struct ExplodeStack {
-  axis : ExplodeAxis
   anchor_patterns : Array[String]
   above_layers : Array[ExplodeLayer]
   below_layers : Array[ExplodeLayer]
@@ -452,8 +445,6 @@ pub fn ExplodeStack::offsets(Self, @gmlewis/step/cad.Design) -> Array[(String, (
 pub fn ExplodeStack::placements(Self, @gmlewis/step/cad.Design) -> Array[LayerPlacement]
 pub fn ExplodeStack::plan_json(Self, @gmlewis/step/cad.Design, example? : String) -> String
 pub fn ExplodeStack::with_anchor(Self, String) -> Self
-pub fn ExplodeStack::x_axis(anchor~ : String, gap_mm? : Double) -> Self
-pub fn ExplodeStack::y_axis(anchor~ : String, gap_mm? : Double) -> Self
 pub fn ExplodeStack::z_axis(anchor~ : String, gap_mm? : Double) -> Self
 
 pub(all) struct Fastener {
@@ -467,9 +458,8 @@ pub(all) struct Fastener {
   references : Array[String]
   part : PartMeta?
   host : String
-  insertion : InsertAxis
 }
-pub fn Fastener::new(String, FastenerKind, thread? : String, length_mm? : Double, engagement_mm? : Double, quantity? : Int32, torque_nm? : Double, references? : Array[String], part? : PartMeta?, host? : String, insertion? : InsertAxis) -> Self
+pub fn Fastener::new(String, FastenerKind, thread? : String, length_mm? : Double, engagement_mm? : Double, quantity? : Int32, torque_nm? : Double, references? : Array[String], part? : PartMeta?, host? : String) -> Self
 pub fn Fastener::with_part(Self, PartMeta) -> Self
 
 pub(all) enum FastenerKind {
@@ -528,13 +518,6 @@ pub(all) struct HostViolation {
   label : String
   host : String
   message : String
-}
-
-#derive(Eq, @debug.Debug)
-pub(all) enum InsertAxis {
-  PlusZ
-  MinusZ
-  SlideY(Double)
 }
 
 #derive(@debug.Debug)

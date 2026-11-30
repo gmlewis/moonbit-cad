@@ -232,8 +232,14 @@ generated artifacts are disposable.
   they raise `ExplodeError` on unclassified nodes, empty layers, or a broken
   host assertion; use `allow_unmatched()` for intentionally stationary nodes,
   and `placements()`/`diagnostics()`/`plan_json()`/`describe()` for
-  introspection that must not raise. Never hand-write `if name.contains(...)`
-  offset or colour chains.
+  introspection that must not raise. Stack-based views never hand-write
+  `if name.contains(...)` offset or colour chains — declare a `group()` instead.
+  The one deliberate exception is the wheel/gearbox family (examples 01/03/04):
+  `gearbox_exploded_design()` in `examples/common/occt-eval.mbt` uses a
+  hand-tuned radial layout (fixed Z tiers, per-node radial fan-out and dashed
+  trace sticks) that a coaxial stack cannot represent. Its classification is
+  pinned by `examples/common/gearbox-explode_wbtest.mbt`, so any future cleanup
+  is caught by golden tests rather than a silent zero offset or default grey.
 - Every example that emits `exploded.step` also emits `explode-plan.json` and
   `explode-plan.md` into `build/<n>/`. Stack-authored plans carry labels,
   hosts and reasons; `scripts/derive_explode_plan.py` derives a plan from

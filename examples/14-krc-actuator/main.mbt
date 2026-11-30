@@ -2039,7 +2039,6 @@ pub(all) struct ScrewGroup {
   host : String
   /// Part the shank passes through before reaching the host.
   through : String
-  insertion : @cad.InsertAxis
   quantity : Int32
   length_mm : Double
   torque_nm : Double
@@ -2059,7 +2058,6 @@ fn krc_screw_groups() -> Array[ScrewGroup] {
       node_pattern: "krc_housing_m3x16",
       host: "krc_custom_motor_custom_motor",
       through: "krc_housing_bearing_top",
-      insertion: @cad.InsertAxis::PlusZ,
       quantity: 3,
       length_mm: 16.0,
       torque_nm: 0.6,
@@ -2074,7 +2072,6 @@ fn krc_screw_groups() -> Array[ScrewGroup] {
       node_pattern: "krc_housing_m3x8",
       host: "krc_custom_motor_custom_motor",
       through: "krc_cover_insert_d5",
-      insertion: @cad.InsertAxis::PlusZ,
       quantity: 3,
       length_mm: 8.0,
       torque_nm: 0.6,
@@ -2089,7 +2086,6 @@ fn krc_screw_groups() -> Array[ScrewGroup] {
       node_pattern: "krc_rotor_m3x30",
       host: "krc_custom_motor_custom_motor",
       through: "krc_rotor_eccentric_shaft",
-      insertion: @cad.InsertAxis::PlusZ,
       quantity: 2,
       length_mm: 30.0,
       torque_nm: 0.6,
@@ -2104,7 +2100,6 @@ fn krc_screw_groups() -> Array[ScrewGroup] {
       node_pattern: "krc_output_m3x17_21",
       host: "krc_output_output_body_top",
       through: "krc_output_output_body_bottom",
-      insertion: @cad.InsertAxis::MinusZ,
       quantity: 6,
       length_mm: 21.0,
       torque_nm: 0.6,
@@ -2119,7 +2114,6 @@ fn krc_screw_groups() -> Array[ScrewGroup] {
       node_pattern: "krc_ring_gear_m3x45",
       host: "krc_ring_gear_housing_in",
       through: "krc_housing_front_housing_front",
-      insertion: @cad.InsertAxis::PlusZ,
       quantity: 6,
       length_mm: 45.0,
       torque_nm: 0.6,
@@ -2134,7 +2128,6 @@ fn krc_screw_groups() -> Array[ScrewGroup] {
       node_pattern: "krc_cover_m3x5",
       host: "krc_cover_fan_cover",
       through: "krc_cover_fan",
-      insertion: @cad.InsertAxis::PlusZ,
       quantity: 2,
       length_mm: 5.0,
       torque_nm: 0.6,
@@ -2174,6 +2167,7 @@ fn krc_explode_stack() -> @cad.ExplodeStack {
     label="cover d4 inserts",
     patterns=["krc_cover_insert_d4_*"],
     match_mode=@cad.MatchMode::Glob,
+    color=Some(@step_cad.Rgb::new(0.95, 0.75, 0.10)),
     reason="pressed into the cover dish",
     host="krc_cover_cover_body",
   )
@@ -2181,6 +2175,7 @@ fn krc_explode_stack() -> @cad.ExplodeStack {
     label="cover d5 inserts",
     patterns=["krc_cover_insert_d5_*"],
     match_mode=@cad.MatchMode::Glob,
+    color=Some(@step_cad.Rgb::new(0.95, 0.75, 0.10)),
     reason="threaded seats for the motor flange screws",
     host="krc_cover_cover_body",
   )
@@ -2188,6 +2183,7 @@ fn krc_explode_stack() -> @cad.ExplodeStack {
     label="fan",
     patterns=["krc_cover_fan"],
     match_mode=@cad.MatchMode::Exact,
+    color=Some(@step_cad.Rgb::new(0.30, 0.30, 0.34)),
     reason="cooling fan lifted out of its pocket",
     host="krc_cover_cover_body",
   )
@@ -2195,6 +2191,7 @@ fn krc_explode_stack() -> @cad.ExplodeStack {
     label="fan cover",
     patterns=["krc_cover_fan_cover"],
     match_mode=@cad.MatchMode::Exact,
+    color=Some(@step_cad.Rgb::new(0.42, 0.42, 0.48)),
     reason="retaining plate over the fan",
     host="krc_cover_fan",
   )
@@ -2202,6 +2199,7 @@ fn krc_explode_stack() -> @cad.ExplodeStack {
     label="cover m3x5 screws",
     patterns=[m3x5.node_pattern + "_*"],
     match_mode=@cad.MatchMode::Glob,
+    color=Some(@step_cad.Rgb::new(0.20, 0.45, 0.90)),
     reason=m3x5.reason,
     host=m3x5.host,
   )
@@ -2209,6 +2207,7 @@ fn krc_explode_stack() -> @cad.ExplodeStack {
     label="controller",
     patterns=["krc_pcb_*", "krc_thermal_pad_*"],
     match_mode=@cad.MatchMode::Glob,
+    color=Some(@step_cad.Rgb::new(0.05, 0.38, 0.16)),
     slide_mm=(0.0, EXPLODE_SLIDE_Y, 0.0),
     reason="board and bonded thermal pads leave through the -Y side opening",
   )
@@ -2216,6 +2215,7 @@ fn krc_explode_stack() -> @cad.ExplodeStack {
     label="motor core",
     patterns=["krc_custom_motor_*", m3x16.node_pattern + "_*"],
     match_mode=@cad.MatchMode::Glob,
+    color=Some(@step_cad.Rgb::new(0.22, 0.24, 0.28)),
     reason=m3x16.reason,
     host=m3x16.host,
   )
@@ -2223,6 +2223,7 @@ fn krc_explode_stack() -> @cad.ExplodeStack {
     label="motor m3x8 flange screws",
     patterns=[m3x8.node_pattern + "_*"],
     match_mode=@cad.MatchMode::Glob,
+    color=Some(@step_cad.Rgb::new(0.20, 0.45, 0.90)),
     reason=m3x8.reason,
     host=m3x8.host,
   )
@@ -2230,12 +2231,14 @@ fn krc_explode_stack() -> @cad.ExplodeStack {
     label="top bearing",
     patterns=["krc_housing_bearing_top"],
     match_mode=@cad.MatchMode::Exact,
+    color=Some(@step_cad.Rgb::new(0.80, 0.80, 0.84)),
     reason="6703 bearing lifted off the motor hub",
   )
   .group(
     label="output shoulder bolts",
     patterns=[shoulder.node_pattern + "_*", "krc_output_output_bush_*"],
     match_mode=@cad.MatchMode::Glob,
+    color=Some(@step_cad.Rgb::new(0.20, 0.45, 0.90)),
     reason=shoulder.reason,
     host=shoulder.host,
   )
@@ -2243,12 +2246,14 @@ fn krc_explode_stack() -> @cad.ExplodeStack {
     label="output carrier",
     patterns=["krc_output_output_body_bottom"],
     match_mode=@cad.MatchMode::Exact,
+    color=Some(@step_cad.Rgb::new(0.10, 0.72, 0.85)),
     reason="carrier disc the shoulder bolts pass through",
   )
   .group(
     label="inner 6810 bearing",
     patterns=["bearing_50_65_in_*"],
     match_mode=@cad.MatchMode::Glob,
+    color=Some(@step_cad.Rgb::new(0.80, 0.80, 0.84)),
     reason="bearing lifted off the carrier it rides on",
     host="krc_output_output_body_bottom",
   )
@@ -2256,6 +2261,7 @@ fn krc_explode_stack() -> @cad.ExplodeStack {
     label="KRC-HOUSING-IN",
     patterns=["krc_ring_gear_housing_in"],
     match_mode=@cad.MatchMode::Exact,
+    color=Some(@step_cad.Rgb::new(0.22, 0.24, 0.28)),
     reason="inner cup that houses the bearing, lifted off above it",
     host="bearing_50_65_in",
   )
@@ -2263,12 +2269,14 @@ fn krc_explode_stack() -> @cad.ExplodeStack {
     label="eccentric shaft",
     patterns=["krc_rotor_eccentric_shaft", "krc_rotor_rotor_bearing_*"],
     match_mode=@cad.MatchMode::Glob,
+    color=Some(@step_cad.Rgb::new(0.72, 0.72, 0.78)),
     reason="shaft lifts out with its four 6703 rotor bearings still on it",
   )
   .group(
     label="shaft m3x30 screws",
     patterns=[m3x30.node_pattern + "_*"],
     match_mode=@cad.MatchMode::Glob,
+    color=Some(@step_cad.Rgb::new(0.20, 0.45, 0.90)),
     reason=m3x30.reason,
     host=m3x30.through,
   )
@@ -2276,36 +2284,42 @@ fn krc_explode_stack() -> @cad.ExplodeStack {
     label="disk 1",
     patterns=["krc_disk1_*"],
     match_mode=@cad.MatchMode::Glob,
+    color=Some(@step_cad.Rgb::new(0.95, 0.55, 0.15)),
     reason="lower nine-lobe cycloidal disk",
   )
   .group(
     label="disk 2",
     patterns=["krc_disk2_*"],
     match_mode=@cad.MatchMode::Glob,
+    color=Some(@step_cad.Rgb::new(0.15, 0.65, 0.95)),
     reason="upper nine-lobe cycloidal disk",
   )
   .group(
     label="ring pins",
     patterns=["krc_ring_gear_ring_pin_*", "krc_ring_gear_ring_bush_*"],
     match_mode=@cad.MatchMode::Glob,
+    color=Some(@step_cad.Rgb::new(0.72, 0.72, 0.78)),
     reason="ring pins stay in their bushings",
   )
   .group(
     label="KRC-HOUSING-FRONT",
     patterns=["krc_housing_front_*"],
     match_mode=@cad.MatchMode::Glob,
+    color=Some(@step_cad.Rgb::new(0.22, 0.24, 0.28)),
     reason="front dish lifted off the ring pins",
   )
   .group(
     label="front 6810 bearing",
     patterns=["bearing_50_65_front_*"],
     match_mode=@cad.MatchMode::Glob,
+    color=Some(@step_cad.Rgb::new(0.80, 0.80, 0.84)),
     reason="front output bearing lifted out of the front dish",
   )
   .group(
     label="output inserts",
     patterns=["krc_output_insert_m3_*"],
     match_mode=@cad.MatchMode::Glob,
+    color=Some(@step_cad.Rgb::new(0.95, 0.75, 0.10)),
     reason="heat-set inserts lifted out of the output hub",
     host="krc_output_output_body_top",
   )
@@ -2313,12 +2327,14 @@ fn krc_explode_stack() -> @cad.ExplodeStack {
     label="KRC-OUTPUT-TOP",
     patterns=["krc_output_output_body_top"],
     match_mode=@cad.MatchMode::Exact,
+    color=Some(@step_cad.Rgb::new(0.10, 0.72, 0.85)),
     reason="printed output hub",
   )
   .group(
     label="ring m3x45 screws",
     patterns=[m3x45.node_pattern + "_*"],
     match_mode=@cad.MatchMode::Glob,
+    color=Some(@step_cad.Rgb::new(0.20, 0.45, 0.90)),
     reason=m3x45.reason,
     host=m3x45.host,
   )
@@ -2326,84 +2342,23 @@ fn krc_explode_stack() -> @cad.ExplodeStack {
 
 ///|
 /// A display-only exploded view built from the assembled design. The stack
-/// declares every slide and host, so this is a single loop with no name-based
-/// branch; `offsets()` refuses a mis-specified stack at build time.
+/// declares every layer's offset, slide, host and role color, so `apply()` is
+/// the whole writer; strict diagnostics reject a mis-specified stack.
 fn exploded_design(
   design : @step_cad.Design,
   name~ : String,
 ) -> @step_cad.Design {
-  let offsets = krc_explode_stack().offsets(design) catch {
+  let applied = krc_explode_stack().apply(design) catch {
     @cad.ExplodeError(msg) => abort(msg)
   }
-  let nodes = design.nodes()
   let mut out = @step_cad.Design::new(
     name~,
     description="Exploded, color-coded view",
   )
-  for i in 0..<nodes.length() {
-    let (dx, dy, dz) = offsets[i].1
-    out = out.add(
-      nodes[i]
-      .with_color(explode_color(nodes[i].name))
-      .translate(x=dx, y=dy, z=dz),
-    )
+  for node in applied.nodes() {
+    out = out.add(node)
   }
   out
-}
-
-///|
-/// Role colors for the exploded view. Every kind of part gets its own color so
-/// the stack reads at a glance. The branches follow the fully qualified node
-/// names written by `to_design`.
-fn explode_color(name : String) -> @step_cad.Rgb {
-  if name.contains("pcb_board") {
-    @step_cad.Rgb::new(0.05, 0.38, 0.16)
-  } else if name.contains("pcb_power") {
-    @step_cad.Rgb::new(0.95, 0.62, 0.08)
-  } else if name.contains("pcb_signal") {
-    @step_cad.Rgb::new(0.92, 0.92, 0.86)
-  } else if name.contains("pcb_cap") {
-    @step_cad.Rgb::new(0.18, 0.20, 0.28)
-  } else if name.contains("pcb_inductor") {
-    @step_cad.Rgb::new(0.25, 0.25, 0.30)
-  } else if name.contains("pcb_") {
-    // MCU, gate driver, CAN transceiver, crystal, encoder, header and diode.
-    @step_cad.Rgb::new(0.08, 0.08, 0.10)
-  } else if name.contains("thermal_pad") {
-    @step_cad.Rgb::new(0.45, 0.70, 0.95)
-  } else if name.contains("ring_pin") {
-    @step_cad.Rgb::new(0.72, 0.72, 0.78)
-  } else if name.contains("output_bush") {
-    @step_cad.Rgb::new(0.72, 0.48, 0.26)
-  } else if name.contains("bush") {
-    @step_cad.Rgb::new(0.80, 0.55, 0.30)
-  } else if name.contains("eccentric_shaft") {
-    @step_cad.Rgb::new(0.72, 0.72, 0.78)
-  } else if name.contains("bearing") {
-    @step_cad.Rgb::new(0.80, 0.80, 0.84)
-  } else if name.contains("m3x") || name.contains("m4x") {
-    @step_cad.Rgb::new(0.20, 0.45, 0.90)
-  } else if name.contains("insert") {
-    @step_cad.Rgb::new(0.95, 0.75, 0.10)
-  } else if name.contains("disk1") {
-    @step_cad.Rgb::new(0.95, 0.55, 0.15)
-  } else if name.contains("disk2") {
-    @step_cad.Rgb::new(0.15, 0.65, 0.95)
-  } else if name.contains("fan_cover") {
-    @step_cad.Rgb::new(0.42, 0.42, 0.48)
-  } else if name.contains("fan") {
-    @step_cad.Rgb::new(0.30, 0.30, 0.34)
-  } else if name.contains("output_body") {
-    @step_cad.Rgb::new(0.10, 0.72, 0.85)
-  } else if name.contains("custom_motor") {
-    @step_cad.Rgb::new(0.22, 0.24, 0.28)
-  } else if name.contains("housing") ||
-    name.contains("ring_gear") ||
-    name.contains("cover_body") {
-    @step_cad.Rgb::new(0.22, 0.24, 0.28)
-  } else {
-    @step_cad.Rgb::new(0.50, 0.50, 0.55)
-  }
 }
 
 ///|
@@ -2431,7 +2386,6 @@ fn add_fasteners(comp : @cad.Component) -> @cad.Component {
         references=g.references,
         part=Some(part),
         host=g.host,
-        insertion=g.insertion,
       ),
     )
   }

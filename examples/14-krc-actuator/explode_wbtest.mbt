@@ -124,3 +124,37 @@ test "all six screw groups carry a host assertion" {
   }
   assert_true(hosted >= 6)
 }
+
+///|
+/// Looks up a node's applied color in an exploded design.
+fn node_color(
+  design : @step_cad.Design,
+  name : String,
+) -> (Double, Double, Double) {
+  for node in design.nodes() {
+    if node.name == name {
+      return node.color.channels()
+    }
+  }
+  (-1.0, -1.0, -1.0)
+}
+
+///|
+fn near(a : Double, b : Double) -> Bool {
+  (a - b).abs() < 1.0e-6
+}
+
+///|
+test "krc stack applies one role color per layer" {
+  let applied = krc_explode_stack().apply(krc_fixture_design())
+  let board = node_color(applied, "krc_pcb_pcb_board")
+  assert_true(near(board.0, 0.05) && near(board.1, 0.38) && near(board.2, 0.16))
+  let fan = node_color(applied, "krc_cover_fan")
+  assert_true(near(fan.0, 0.30) && near(fan.1, 0.30) && near(fan.2, 0.34))
+  let bearing = node_color(applied, "krc_housing_bearing_top")
+  assert_true(
+    near(bearing.0, 0.80) && near(bearing.1, 0.80) && near(bearing.2, 0.84),
+  )
+  let screw = node_color(applied, "krc_cover_m3x5_1")
+  assert_true(near(screw.0, 0.20) && near(screw.1, 0.45) && near(screw.2, 0.90))
+}

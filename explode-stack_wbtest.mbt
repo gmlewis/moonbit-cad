@@ -1,16 +1,9 @@
 ///|
-test "Fastener::new defaults host and insertion, and accepts explicit values" {
+test "Fastener::new defaults host and accepts an explicit value" {
   let f = Fastener::new("bolt", FastenerKind::Screw)
   assert_eq(f.host, "")
-  assert_eq(f.insertion, PlusZ)
-  let g = Fastener::new(
-    "bolt",
-    FastenerKind::Screw,
-    host="krc_custom_motor",
-    insertion=MinusZ,
-  )
+  let g = Fastener::new("bolt", FastenerKind::Screw, host="krc_custom_motor")
   assert_eq(g.host, "krc_custom_motor")
-  assert_eq(g.insertion, MinusZ)
 }
 
 ///|
@@ -266,4 +259,31 @@ test "describe emits layer labels and final spans as Markdown" {
   assert_true(md.contains("bearing layer"))
   assert_true(md.contains("lift off the seat"))
   assert_true(md.contains("Final Z"))
+}
+
+///|
+test "describe names the Z axis in the generated table" {
+  let md = ExplodeStack::z_axis(anchor="base", gap_mm=10.0)
+    .group(label="bearing", patterns=["bearing"])
+    .describe(es_design())
+  assert_true(md.contains("Assembled Z (mm)"))
+  assert_true(md.contains("Final Z (mm)"))
+}
+
+///|
+test "with_anchor keeps a second stationary part in place" {
+  let design = @step_cad.Design::new(name="es")
+    .add(@step_cad.Cylinder::new(10.0, 5.0).with_name("base").translate(z=0.0))
+    .add(
+      @step_cad.Cylinder::new(10.0, 5.0).with_name("bracket").translate(z=12.0),
+    )
+    .add(@step_cad.Cylinder::new(4.0, 2.0).with_name("screw").translate(z=20.0))
+  let offs = ExplodeStack::z_axis(anchor="base", gap_mm=10.0)
+    .with_anchor("bracket")
+    .group(label="screw", patterns=["screw"])
+    .offsets(design)
+  assert_eq(offs.length(), 3)
+  assert_true(offs[0].1.2.abs() < 1.0e-6)
+  assert_true(offs[1].1.2.abs() < 1.0e-6)
+  assert_true(offs[2].1.2 > 0.0)
 }
