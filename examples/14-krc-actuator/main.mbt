@@ -2164,179 +2164,200 @@ fn krc_explode_stack() -> @cad.ExplodeStack {
   let m3x5 = screw_group("cover_m3x5_screws")
   @cad.ExplodeStack::z_axis(anchor="krc_cover_cover_body", gap_mm=EXPLODE_GAP)
   .group(
-    label="cover d4 inserts",
-    patterns=["krc_cover_insert_d4_*"],
-    match_mode=@cad.MatchMode::Glob,
-    color=Some(@step_cad.Rgb::new(0.95, 0.75, 0.10)),
-    reason="pressed into the cover dish",
-    host="krc_cover_cover_body",
+    @cad.ExplodeLayer::new(label="cover d4 inserts", patterns=[
+      "krc_cover_insert_d4_*",
+    ])
+    .glob()
+    .with_color(@step_cad.Rgb::new(0.95, 0.75, 0.10))
+    .with_reason("pressed into the cover dish")
+    .with_host("krc_cover_cover_body"),
   )
   .group(
-    label="cover d5 inserts",
-    patterns=["krc_cover_insert_d5_*"],
-    match_mode=@cad.MatchMode::Glob,
-    color=Some(@step_cad.Rgb::new(0.95, 0.75, 0.10)),
-    reason="threaded seats for the motor flange screws",
-    host="krc_cover_cover_body",
+    @cad.ExplodeLayer::new(label="cover d5 inserts", patterns=[
+      "krc_cover_insert_d5_*",
+    ])
+    .glob()
+    .with_color(@step_cad.Rgb::new(0.95, 0.75, 0.10))
+    .with_reason("threaded seats for the motor flange screws")
+    .with_host("krc_cover_cover_body"),
   )
   .group(
-    label="fan",
-    patterns=["krc_cover_fan"],
-    match_mode=@cad.MatchMode::Exact,
-    color=Some(@step_cad.Rgb::new(0.30, 0.30, 0.34)),
-    reason="cooling fan lifted out of its pocket",
-    host="krc_cover_cover_body",
+    @cad.ExplodeLayer::new(label="fan", patterns=["krc_cover_fan"])
+    .exact()
+    .with_color(@step_cad.Rgb::new(0.30, 0.30, 0.34))
+    .with_reason("cooling fan lifted out of its pocket")
+    .with_host("krc_cover_cover_body"),
   )
   .group(
-    label="fan cover",
-    patterns=["krc_cover_fan_cover"],
-    match_mode=@cad.MatchMode::Exact,
-    color=Some(@step_cad.Rgb::new(0.42, 0.42, 0.48)),
-    reason="retaining plate over the fan",
-    host="krc_cover_fan",
+    @cad.ExplodeLayer::new(label="fan cover", patterns=["krc_cover_fan_cover"])
+    .exact()
+    .with_color(@step_cad.Rgb::new(0.42, 0.42, 0.48))
+    .with_reason("retaining plate over the fan")
+    .with_host("krc_cover_fan"),
   )
   .group(
-    label="cover m3x5 screws",
-    patterns=[m3x5.node_pattern + "_*"],
-    match_mode=@cad.MatchMode::Glob,
-    color=Some(@step_cad.Rgb::new(0.20, 0.45, 0.90)),
-    reason=m3x5.reason,
-    host=m3x5.host,
+    @cad.ExplodeLayer::new(label="cover m3x5 screws", patterns=[
+      m3x5.node_pattern + "_*",
+    ])
+    .glob()
+    .with_color(@step_cad.Rgb::new(0.20, 0.45, 0.90))
+    .with_reason(m3x5.reason)
+    .with_host(m3x5.host),
   )
   .group(
-    label="controller",
-    patterns=["krc_pcb_*", "krc_thermal_pad_*"],
-    match_mode=@cad.MatchMode::Glob,
-    color=Some(@step_cad.Rgb::new(0.05, 0.38, 0.16)),
-    slide_mm=(0.0, EXPLODE_SLIDE_Y, 0.0),
-    reason="board and bonded thermal pads leave through the -Y side opening",
+    @cad.ExplodeLayer::new(label="controller", patterns=[
+      "krc_pcb_*", "krc_thermal_pad_*",
+    ])
+    .glob()
+    .with_color(@step_cad.Rgb::new(0.05, 0.38, 0.16))
+    .with_slide((0.0, EXPLODE_SLIDE_Y, 0.0))
+    .with_reason(
+      "board and bonded thermal pads leave through the -Y side opening",
+    ),
   )
   .group(
-    label="motor core",
-    patterns=["krc_custom_motor_*", m3x16.node_pattern + "_*"],
-    match_mode=@cad.MatchMode::Glob,
-    color=Some(@step_cad.Rgb::new(0.22, 0.24, 0.28)),
-    reason=m3x16.reason,
-    host=m3x16.host,
+    @cad.ExplodeLayer::new(label="motor core", patterns=[
+      "krc_custom_motor_*",
+      m3x16.node_pattern + "_*",
+    ])
+    .glob()
+    .with_color(@step_cad.Rgb::new(0.22, 0.24, 0.28))
+    .with_reason(m3x16.reason)
+    .with_host(m3x16.host),
   )
   .group(
-    label="motor m3x8 flange screws",
-    patterns=[m3x8.node_pattern + "_*"],
-    match_mode=@cad.MatchMode::Glob,
-    color=Some(@step_cad.Rgb::new(0.20, 0.45, 0.90)),
-    reason=m3x8.reason,
-    host=m3x8.host,
+    @cad.ExplodeLayer::new(label="motor m3x8 flange screws", patterns=[
+      m3x8.node_pattern + "_*",
+    ])
+    .glob()
+    .with_color(@step_cad.Rgb::new(0.20, 0.45, 0.90))
+    .with_reason(m3x8.reason)
+    .with_host(m3x8.host),
   )
   .group(
-    label="top bearing",
-    patterns=["krc_housing_bearing_top"],
-    match_mode=@cad.MatchMode::Exact,
-    color=Some(@step_cad.Rgb::new(0.80, 0.80, 0.84)),
-    reason="6703 bearing lifted off the motor hub",
+    @cad.ExplodeLayer::new(label="top bearing", patterns=[
+      "krc_housing_bearing_top",
+    ])
+    .exact()
+    .with_color(@step_cad.Rgb::new(0.80, 0.80, 0.84))
+    .with_reason("6703 bearing lifted off the motor hub"),
   )
   .group(
-    label="output shoulder bolts",
-    patterns=[shoulder.node_pattern + "_*", "krc_output_output_bush_*"],
-    match_mode=@cad.MatchMode::Glob,
-    color=Some(@step_cad.Rgb::new(0.20, 0.45, 0.90)),
-    reason=shoulder.reason,
-    host=shoulder.host,
+    @cad.ExplodeLayer::new(label="output shoulder bolts", patterns=[
+      shoulder.node_pattern + "_*",
+      "krc_output_output_bush_*",
+    ])
+    .glob()
+    .with_color(@step_cad.Rgb::new(0.20, 0.45, 0.90))
+    .with_reason(shoulder.reason)
+    .with_host(shoulder.host),
   )
   .group(
-    label="output carrier",
-    patterns=["krc_output_output_body_bottom"],
-    match_mode=@cad.MatchMode::Exact,
-    color=Some(@step_cad.Rgb::new(0.10, 0.72, 0.85)),
-    reason="carrier disc the shoulder bolts pass through",
+    @cad.ExplodeLayer::new(label="output carrier", patterns=[
+      "krc_output_output_body_bottom",
+    ])
+    .exact()
+    .with_color(@step_cad.Rgb::new(0.10, 0.72, 0.85))
+    .with_reason("carrier disc the shoulder bolts pass through"),
   )
   .group(
-    label="inner 6810 bearing",
-    patterns=["bearing_50_65_in_*"],
-    match_mode=@cad.MatchMode::Glob,
-    color=Some(@step_cad.Rgb::new(0.80, 0.80, 0.84)),
-    reason="bearing lifted off the carrier it rides on",
-    host="krc_output_output_body_bottom",
+    @cad.ExplodeLayer::new(label="inner 6810 bearing", patterns=[
+      "bearing_50_65_in_*",
+    ])
+    .glob()
+    .with_color(@step_cad.Rgb::new(0.80, 0.80, 0.84))
+    .with_reason("bearing lifted off the carrier it rides on")
+    .with_host("krc_output_output_body_bottom"),
   )
   .group(
-    label="KRC-HOUSING-IN",
-    patterns=["krc_ring_gear_housing_in"],
-    match_mode=@cad.MatchMode::Exact,
-    color=Some(@step_cad.Rgb::new(0.22, 0.24, 0.28)),
-    reason="inner cup that houses the bearing, lifted off above it",
-    host="bearing_50_65_in",
+    @cad.ExplodeLayer::new(label="KRC-HOUSING-IN", patterns=[
+      "krc_ring_gear_housing_in",
+    ])
+    .exact()
+    .with_color(@step_cad.Rgb::new(0.22, 0.24, 0.28))
+    .with_reason("inner cup that houses the bearing, lifted off above it")
+    .with_host("bearing_50_65_in"),
   )
   .group(
-    label="eccentric shaft",
-    patterns=["krc_rotor_eccentric_shaft", "krc_rotor_rotor_bearing_*"],
-    match_mode=@cad.MatchMode::Glob,
-    color=Some(@step_cad.Rgb::new(0.72, 0.72, 0.78)),
-    reason="shaft lifts out with its four 6703 rotor bearings still on it",
+    @cad.ExplodeLayer::new(label="eccentric shaft", patterns=[
+      "krc_rotor_eccentric_shaft", "krc_rotor_rotor_bearing_*",
+    ])
+    .glob()
+    .with_color(@step_cad.Rgb::new(0.72, 0.72, 0.78))
+    .with_reason(
+      "shaft lifts out with its four 6703 rotor bearings still on it",
+    ),
   )
   .group(
-    label="shaft m3x30 screws",
-    patterns=[m3x30.node_pattern + "_*"],
-    match_mode=@cad.MatchMode::Glob,
-    color=Some(@step_cad.Rgb::new(0.20, 0.45, 0.90)),
-    reason=m3x30.reason,
-    host=m3x30.through,
+    @cad.ExplodeLayer::new(label="shaft m3x30 screws", patterns=[
+      m3x30.node_pattern + "_*",
+    ])
+    .glob()
+    .with_color(@step_cad.Rgb::new(0.20, 0.45, 0.90))
+    .with_reason(m3x30.reason)
+    .with_host(m3x30.through),
   )
   .group(
-    label="disk 1",
-    patterns=["krc_disk1_*"],
-    match_mode=@cad.MatchMode::Glob,
-    color=Some(@step_cad.Rgb::new(0.95, 0.55, 0.15)),
-    reason="lower nine-lobe cycloidal disk",
+    @cad.ExplodeLayer::new(label="disk 1", patterns=["krc_disk1_*"])
+    .glob()
+    .with_color(@step_cad.Rgb::new(0.95, 0.55, 0.15))
+    .with_reason("lower nine-lobe cycloidal disk"),
   )
   .group(
-    label="disk 2",
-    patterns=["krc_disk2_*"],
-    match_mode=@cad.MatchMode::Glob,
-    color=Some(@step_cad.Rgb::new(0.15, 0.65, 0.95)),
-    reason="upper nine-lobe cycloidal disk",
+    @cad.ExplodeLayer::new(label="disk 2", patterns=["krc_disk2_*"])
+    .glob()
+    .with_color(@step_cad.Rgb::new(0.15, 0.65, 0.95))
+    .with_reason("upper nine-lobe cycloidal disk"),
   )
   .group(
-    label="ring pins",
-    patterns=["krc_ring_gear_ring_pin_*", "krc_ring_gear_ring_bush_*"],
-    match_mode=@cad.MatchMode::Glob,
-    color=Some(@step_cad.Rgb::new(0.72, 0.72, 0.78)),
-    reason="ring pins stay in their bushings",
+    @cad.ExplodeLayer::new(label="ring pins", patterns=[
+      "krc_ring_gear_ring_pin_*", "krc_ring_gear_ring_bush_*",
+    ])
+    .glob()
+    .with_color(@step_cad.Rgb::new(0.72, 0.72, 0.78))
+    .with_reason("ring pins stay in their bushings"),
   )
   .group(
-    label="KRC-HOUSING-FRONT",
-    patterns=["krc_housing_front_*"],
-    match_mode=@cad.MatchMode::Glob,
-    color=Some(@step_cad.Rgb::new(0.22, 0.24, 0.28)),
-    reason="front dish lifted off the ring pins",
+    @cad.ExplodeLayer::new(label="KRC-HOUSING-FRONT", patterns=[
+      "krc_housing_front_*",
+    ])
+    .glob()
+    .with_color(@step_cad.Rgb::new(0.22, 0.24, 0.28))
+    .with_reason("front dish lifted off the ring pins"),
   )
   .group(
-    label="front 6810 bearing",
-    patterns=["bearing_50_65_front_*"],
-    match_mode=@cad.MatchMode::Glob,
-    color=Some(@step_cad.Rgb::new(0.80, 0.80, 0.84)),
-    reason="front output bearing lifted out of the front dish",
+    @cad.ExplodeLayer::new(label="front 6810 bearing", patterns=[
+      "bearing_50_65_front_*",
+    ])
+    .glob()
+    .with_color(@step_cad.Rgb::new(0.80, 0.80, 0.84))
+    .with_reason("front output bearing lifted out of the front dish"),
   )
   .group(
-    label="output inserts",
-    patterns=["krc_output_insert_m3_*"],
-    match_mode=@cad.MatchMode::Glob,
-    color=Some(@step_cad.Rgb::new(0.95, 0.75, 0.10)),
-    reason="heat-set inserts lifted out of the output hub",
-    host="krc_output_output_body_top",
+    @cad.ExplodeLayer::new(label="output inserts", patterns=[
+      "krc_output_insert_m3_*",
+    ])
+    .glob()
+    .with_color(@step_cad.Rgb::new(0.95, 0.75, 0.10))
+    .with_reason("heat-set inserts lifted out of the output hub")
+    .with_host("krc_output_output_body_top"),
   )
   .group(
-    label="KRC-OUTPUT-TOP",
-    patterns=["krc_output_output_body_top"],
-    match_mode=@cad.MatchMode::Exact,
-    color=Some(@step_cad.Rgb::new(0.10, 0.72, 0.85)),
-    reason="printed output hub",
+    @cad.ExplodeLayer::new(label="KRC-OUTPUT-TOP", patterns=[
+      "krc_output_output_body_top",
+    ])
+    .exact()
+    .with_color(@step_cad.Rgb::new(0.10, 0.72, 0.85))
+    .with_reason("printed output hub"),
   )
   .group(
-    label="ring m3x45 screws",
-    patterns=[m3x45.node_pattern + "_*"],
-    match_mode=@cad.MatchMode::Glob,
-    color=Some(@step_cad.Rgb::new(0.20, 0.45, 0.90)),
-    reason=m3x45.reason,
-    host=m3x45.host,
+    @cad.ExplodeLayer::new(label="ring m3x45 screws", patterns=[
+      m3x45.node_pattern + "_*",
+    ])
+    .glob()
+    .with_color(@step_cad.Rgb::new(0.20, 0.45, 0.90))
+    .with_reason(m3x45.reason)
+    .with_host(m3x45.host),
   )
 }
 

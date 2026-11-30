@@ -20,8 +20,8 @@ fn es_design() -> @step_cad.Design {
 test "placements reports assembled and final spans in millimetres" {
   let design = es_design()
   let stack = ExplodeStack::z_axis(anchor="base", gap_mm=10.0)
-    .group(label="bearing", patterns=["bearing"])
-    .group(label="screw", patterns=["screw"])
+    .group(ExplodeLayer::new(label="bearing", patterns=["bearing"]))
+    .group(ExplodeLayer::new(label="screw", patterns=["screw"]))
   let ps = stack.placements(design)
   assert_eq(ps.length(), 2)
   assert_eq(ps[0].matched_names, ["bearing"])
@@ -43,8 +43,8 @@ test "placements reports assembled and final spans in millimetres" {
 test "diagnostics reports unmatched nodes and empty layers" {
   let design = es_design()
   let stack = ExplodeStack::z_axis(anchor="base", gap_mm=10.0)
-    .group(label="bearing", patterns=["bearing"])
-    .group(label="missing", patterns=["no_such_part"])
+    .group(ExplodeLayer::new(label="bearing", patterns=["bearing"]))
+    .group(ExplodeLayer::new(label="missing", patterns=["no_such_part"]))
   let diag = stack.diagnostics(design)
   assert_true(diag.unmatched.contains("orphan"))
   assert_true(diag.unmatched.contains("screw"))
@@ -56,7 +56,7 @@ test "diagnostics reports unmatched nodes and empty layers" {
 test "allow_unmatched clears the unmatched report" {
   let design = es_design()
   let stack = ExplodeStack::z_axis(anchor="base", gap_mm=10.0)
-    .group(label="bearing", patterns=["bearing"])
+    .group(ExplodeLayer::new(label="bearing", patterns=["bearing"]))
     .allow_unmatched(["orphan", "screw"])
   let diag = stack.diagnostics(design)
   assert_eq(diag.unmatched.length(), 0)
@@ -66,8 +66,7 @@ test "allow_unmatched clears the unmatched report" {
 test "offsets is strict by default and raises on unmatched nodes" {
   let design = es_design()
   let stack = ExplodeStack::z_axis(anchor="base", gap_mm=10.0).group(
-    label="bearing",
-    patterns=["bearing"],
+    ExplodeLayer::new(label="bearing", patterns=["bearing"]),
   )
   let mut raised = false
   try {
@@ -77,9 +76,9 @@ test "offsets is strict by default and raises on unmatched nodes" {
   }
   assert_true(raised)
   let clean = ExplodeStack::z_axis(anchor="base", gap_mm=10.0)
-    .group(label="bearing", patterns=["bearing"])
-    .group(label="screw", patterns=["screw"])
-    .group(label="orphan", patterns=["orphan"])
+    .group(ExplodeLayer::new(label="bearing", patterns=["bearing"]))
+    .group(ExplodeLayer::new(label="screw", patterns=["screw"]))
+    .group(ExplodeLayer::new(label="orphan", patterns=["orphan"]))
   assert_eq(clean.offsets(design).length(), 4)
 }
 
@@ -87,8 +86,7 @@ test "offsets is strict by default and raises on unmatched nodes" {
 test "apply is strict by default and raises on unmatched nodes" {
   let design = es_design()
   let stack = ExplodeStack::z_axis(anchor="base", gap_mm=10.0).group(
-    label="bearing",
-    patterns=["bearing"],
+    ExplodeLayer::new(label="bearing", patterns=["bearing"]),
   )
   let mut raised = false
   try {
@@ -103,18 +101,22 @@ test "apply is strict by default and raises on unmatched nodes" {
 test "allow_unmatched makes a partial stack strict-safe" {
   let design = es_design()
   let stack = ExplodeStack::z_axis(anchor="base", gap_mm=10.0)
-    .group(label="bearing", patterns=["bearing"])
+    .group(ExplodeLayer::new(label="bearing", patterns=["bearing"]))
     .allow_unmatched(["screw", "orphan"])
   assert_eq(stack.offsets(design).length(), 4)
   assert_eq(stack.apply(design).nodes().length(), 4)
 }
 
 ///|
-test "group color is applied by apply" {
+test "a layer color is applied by apply" {
   let design = es_design()
   let c = @step_cad.Rgb::new(0.1, 0.2, 0.3)
   let stack = ExplodeStack::z_axis(anchor="base", gap_mm=10.0)
-    .group(label="bearing layer", patterns=["bearing"], color=Some(c))
+    .group(
+      ExplodeLayer::new(label="bearing layer", patterns=["bearing"]).with_color(
+        c,
+      ),
+    )
     .allow_unmatched(["screw", "orphan"])
   let node = stack.apply(design).nodes()[1]
   let (r, g, b) = node.color.channels()
@@ -124,7 +126,7 @@ test "group color is applied by apply" {
 }
 
 ///|
-test "Exact and Glob match modes do not swallow longer names" {
+test "exact and glob do not swallow longer names" {
   let design = @step_cad.Design::new(name="es")
     .add(@step_cad.Cylinder::new(10.0, 5.0).with_name("base").translate(z=0.0))
     .add(@step_cad.Cylinder::new(4.0, 2.0).with_name("cap").translate(z=7.0))
@@ -138,30 +140,25 @@ test "Exact and Glob match modes do not swallow longer names" {
       @step_cad.Cylinder::new(4.0, 2.0).with_name("bolt_b").translate(z=16.0),
     )
   let exact = ExplodeStack::z_axis(anchor="base", gap_mm=10.0).group(
-    label="cap",
-    patterns=["cap"],
-    match_mode=Exact,
+    ExplodeLayer::new(label="cap", patterns=["cap"]).exact(),
   )
   assert_eq(exact.diagnostics(design).unmatched, [
     "cap_cover", "bolt_a", "bolt_b",
   ])
   let glob = ExplodeStack::z_axis(anchor="base", gap_mm=10.0).group(
-    label="bolts",
-    patterns=["bolt_*"],
-    match_mode=Glob,
+    ExplodeLayer::new(label="bolts", patterns=["bolt_*"]).glob(),
   )
   assert_eq(glob.diagnostics(design).unmatched, ["cap", "cap_cover"])
 }
 
 ///|
-test "group declares slide, label and reason on one layer" {
+test "a layer declares slide, label and reason fluently" {
   let design = es_design()
   let stack = ExplodeStack::z_axis(anchor="base", gap_mm=10.0)
     .group(
-      label="controller",
-      patterns=["bearing", "screw"],
-      slide_mm=(0.0, -135.0, 0.0),
-      reason="side bay",
+      ExplodeLayer::new(label="controller", patterns=["bearing", "screw"])
+      .with_slide((0.0, -135.0, 0.0))
+      .with_reason("side bay"),
     )
     .allow_unmatched(["orphan"])
   let ps = stack.placements(design)
@@ -178,30 +175,34 @@ test "group declares slide, label and reason on one layer" {
 test "host assertion flags a fastener in the wrong layer" {
   let design = es_design()
   let bad = ExplodeStack::z_axis(anchor="base", gap_mm=10.0).group(
-    label="screw",
-    patterns=["screw"],
-    host="bearing",
+    ExplodeLayer::new(label="screw", patterns=["screw"]).with_host("bearing"),
   )
   assert_true(bad.diagnostics(design).host_violations.length() > 0)
   let good = ExplodeStack::z_axis(anchor="base", gap_mm=10.0)
-    .group(label="bearing", patterns=["bearing"])
-    .group(label="screw", patterns=["screw"], host="bearing")
+    .group(ExplodeLayer::new(label="bearing", patterns=["bearing"]))
+    .group(
+      ExplodeLayer::new(label="screw", patterns=["screw"]).with_host("bearing"),
+    )
   assert_eq(good.diagnostics(design).host_violations.length(), 0)
 }
 
 ///|
-test "group replaces a fastener schedule with labelled, host-checked layers" {
+test "layers replace a fastener schedule with host-checked values" {
   let stack = ExplodeStack::z_axis(anchor="base", gap_mm=10.0)
-    .group(label="cover_m3x5_screws", patterns=["cover_m3x5"], host="fan_cover")
     .group(
-      label="housing_m3x8_screws",
-      patterns=["housing_m3x8"],
-      host="custom_motor",
+      ExplodeLayer::new(label="cover_m3x5_screws", patterns=["cover_m3x5"]).with_host(
+        "fan_cover",
+      ),
     )
     .group(
-      label="rotor_m3x30_screws",
-      patterns=["rotor_m3x30"],
-      host="custom_motor",
+      ExplodeLayer::new(label="housing_m3x8_screws", patterns=["housing_m3x8"]).with_host(
+        "custom_motor",
+      ),
+    )
+    .group(
+      ExplodeLayer::new(label="rotor_m3x30_screws", patterns=["rotor_m3x30"]).with_host(
+        "custom_motor",
+      ),
     )
   let ps = stack.placements(es_design())
   assert_eq(ps.length(), 3)
@@ -212,10 +213,14 @@ test "group replaces a fastener schedule with labelled, host-checked layers" {
 }
 
 ///|
-test "group with side=Below places a layer under the anchor" {
+test "with_side(Below) places a layer under the anchor" {
   let design = es_design()
   let stack = ExplodeStack::z_axis(anchor="base", gap_mm=10.0)
-    .group(label="rear plate", patterns=["bearing"], side=Below)
+    .group(
+      ExplodeLayer::new(label="rear plate", patterns=["bearing"]).with_side(
+        Below,
+      ),
+    )
     .allow_unmatched(["screw", "orphan"])
   let ps = stack.placements(design)
   assert_eq(ps.length(), 1)
@@ -226,18 +231,18 @@ test "group with side=Below places a layer under the anchor" {
 }
 
 ///|
-test "group with a predicate splits nodes sharing one name pattern" {
+test "with_predicate splits nodes sharing one name pattern" {
   let design = es_design()
   let stack = ExplodeStack::z_axis(anchor="base", gap_mm=10.0)
     .group(
-      label="high bearing",
-      patterns=["bearing", "screw", "orphan"],
-      predicate=Some(fn(n) { n.tz >= 10.0 }),
+      ExplodeLayer::new(label="high bearing", patterns=[
+        "bearing", "screw", "orphan",
+      ]).with_predicate(fn(n) { n.tz >= 10.0 }),
     )
     .group(
-      label="low parts",
-      patterns=["bearing", "screw", "orphan"],
-      predicate=Some(fn(n) { n.tz < 10.0 }),
+      ExplodeLayer::new(label="low parts", patterns=[
+        "bearing", "screw", "orphan",
+      ]).with_predicate(fn(n) { n.tz < 10.0 }),
     )
   let ps = stack.placements(design)
   assert_eq(ps.length(), 2)
@@ -251,9 +256,9 @@ test "describe emits layer labels and final spans as Markdown" {
   let design = es_design()
   let md = ExplodeStack::z_axis(anchor="base", gap_mm=10.0)
     .group(
-      label="bearing layer",
-      patterns=["bearing"],
-      reason="lift off the seat",
+      ExplodeLayer::new(label="bearing layer", patterns=["bearing"]).with_reason(
+        "lift off the seat",
+      ),
     )
     .describe(design)
   assert_true(md.contains("bearing layer"))
@@ -264,7 +269,7 @@ test "describe emits layer labels and final spans as Markdown" {
 ///|
 test "describe names the Z axis in the generated table" {
   let md = ExplodeStack::z_axis(anchor="base", gap_mm=10.0)
-    .group(label="bearing", patterns=["bearing"])
+    .group(ExplodeLayer::new(label="bearing", patterns=["bearing"]))
     .describe(es_design())
   assert_true(md.contains("Assembled Z (mm)"))
   assert_true(md.contains("Final Z (mm)"))
@@ -280,7 +285,7 @@ test "with_anchor keeps a second stationary part in place" {
     .add(@step_cad.Cylinder::new(4.0, 2.0).with_name("screw").translate(z=20.0))
   let offs = ExplodeStack::z_axis(anchor="base", gap_mm=10.0)
     .with_anchor("bracket")
-    .group(label="screw", patterns=["screw"])
+    .group(ExplodeLayer::new(label="screw", patterns=["screw"]))
     .offsets(design)
   assert_eq(offs.length(), 3)
   assert_true(offs[0].1.2.abs() < 1.0e-6)

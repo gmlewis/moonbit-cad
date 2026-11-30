@@ -27,6 +27,8 @@ pub fn detail_level_with_threads(@common.DetailLevel, @common.ThreadRepresentati
 
 pub fn fea_load_cases_to_json(Array[FeaLoadCase]) -> String
 
+pub fn get_version() -> String
+
 pub fn gltf_safe_design(@gmlewis/step/cad.Design) -> @gmlewis/step/cad.Design
 
 pub fn gltf_safe_node(@gmlewis/step/cad.SceneNode) -> @gmlewis/step/cad.SceneNode
@@ -412,7 +414,19 @@ pub(all) struct ExplodeLayer {
   slide_mm : (Double, Double, Double)
   color : @gmlewis/step/cad.Rgb?
   host : String?
+  side : ExplodeSide
 }
+pub fn ExplodeLayer::exact(Self) -> Self
+pub fn ExplodeLayer::glob(Self) -> Self
+pub fn ExplodeLayer::new(label~ : String, patterns~ : Array[String]) -> Self
+pub fn ExplodeLayer::with_color(Self, @gmlewis/step/cad.Rgb) -> Self
+pub fn ExplodeLayer::with_gap(Self, Double) -> Self
+pub fn ExplodeLayer::with_host(Self, String) -> Self
+pub fn ExplodeLayer::with_match_mode(Self, MatchMode) -> Self
+pub fn ExplodeLayer::with_predicate(Self, (@gmlewis/step/cad.SceneNode) -> Bool) -> Self
+pub fn ExplodeLayer::with_reason(Self, String) -> Self
+pub fn ExplodeLayer::with_side(Self, ExplodeSide) -> Self
+pub fn ExplodeLayer::with_slide(Self, (Double, Double, Double)) -> Self
 
 pub(all) enum ExplodeSide {
   Above
@@ -440,7 +454,7 @@ pub fn ExplodeStack::allow_unmatched(Self, Array[String]) -> Self
 pub fn ExplodeStack::apply(Self, @gmlewis/step/cad.Design) -> @gmlewis/step/cad.Design raise ExplodeError
 pub fn ExplodeStack::describe(Self, @gmlewis/step/cad.Design) -> String
 pub fn ExplodeStack::diagnostics(Self, @gmlewis/step/cad.Design) -> ExplodeDiagnostics
-pub fn ExplodeStack::group(Self, label~ : String, patterns~ : Array[String], side? : ExplodeSide, slide_mm? : (Double, Double, Double), reason? : String, host? : String, color? : @gmlewis/step/cad.Rgb?, predicate? : ((@gmlewis/step/cad.SceneNode) -> Bool)?, match_mode? : MatchMode, gap_mm? : Double) -> Self
+pub fn ExplodeStack::group(Self, ExplodeLayer) -> Self
 pub fn ExplodeStack::offsets(Self, @gmlewis/step/cad.Design) -> Array[(String, (Double, Double, Double))] raise ExplodeError
 pub fn ExplodeStack::placements(Self, @gmlewis/step/cad.Design) -> Array[LayerPlacement]
 pub fn ExplodeStack::plan_json(Self, @gmlewis/step/cad.Design, example? : String) -> String

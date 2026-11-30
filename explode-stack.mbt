@@ -2,21 +2,22 @@
 /// Declarative coaxial `ExplodeStack` builder for collision-free exploded views.
 ///
 /// Replaces hand-written `if name.contains(...)` chains with a readable stack
-/// of labelled `group()` layers that automatically computes non-overlapping
+/// of `ExplodeLayer` values that automatically computes non-overlapping
 /// Z offsets from each layer's real assembled bounding box:
 ///
 /// ```moonbit
 /// let exploded = ExplodeStack::z_axis(anchor="ACT-HOUSING", gap_mm=18.0)
-///   .group(label="gear train", patterns=["gearbox", "bearing-688"], reason="lift off housing")
-///   .group(label="output", patterns=["output_cover", "output_flange"])
-///   .group(label="motor", patterns=["motor", "rotor_adapter"], side=Below)
-///   .group(label="controller", patterns=["moteus"], side=Below)
+///   .group(ExplodeLayer::new(label="gear train", patterns=["gearbox", "bearing-688"]).with_reason("lift off housing"))
+///   .group(ExplodeLayer::new(label="output", patterns=["output_cover", "output_flange"]))
+///   .group(ExplodeLayer::new(label="motor", patterns=["motor", "rotor_adapter"]).with_side(Below))
+///   .group(ExplodeLayer::new(label="controller", patterns=["moteus"]).with_side(Below))
 ///   .apply(assembled_design)
 /// ```
 ///
-/// `group()` is the single layer builder: use `side~` for layers below the
-/// anchor, `predicate~`/`match_mode~` to split nodes sharing a pattern,
-/// `slide_mm~`, `color~` and a validated `host~` for fastener groups.
+/// `group()` takes exactly one `ExplodeLayer`. Build it with
+/// `ExplodeLayer::new(label~, patterns~)` and declare options fluently:
+/// `with_side`, `with_match_mode` (or `exact`/`glob`), `with_predicate`,
+/// `with_slide`, `with_color`, `with_host`, `with_reason`, `with_gap`.
 /// `offsets()` and `apply()` are strict — they raise `ExplodeError` on
 /// unclassified nodes, empty layers or a broken host assertion; use
 /// `allow_unmatched()` for intentionally stationary parts and
@@ -44,8 +45,9 @@ pub(all) enum MatchMode {
 }
 
 ///|
-/// One layer in an `ExplodeStack`. Layers match any node whose name satisfies
-/// `match_mode` against at least one of `patterns` (and `predicate` when set).
+/// One layer in an `ExplodeStack`: a fluent value built with `new` and `with_*`.
+/// Layers match any node whose name satisfies `match_mode` against at least one
+/// of `patterns` (and `predicate` when set).
 pub(all) struct ExplodeLayer {
   patterns : Array[String]
   gap_override_mm : Double?
@@ -61,33 +63,113 @@ pub(all) struct ExplodeLayer {
   color : @step_cad.Rgb?
   /// Name of the layer this fastener group clamps. A validated assertion.
   host : String?
+  /// Which side of the anchor this layer explodes toward.
+  side : ExplodeSide
 }
 
 ///|
-/// Builds a layer with safe defaults. All builder methods funnel through here
-/// so adding a field cannot leave a struct literal behind.
-fn ExplodeLayer::make(
-  patterns : Array[String],
-  gap_override_mm : Double?,
-  predicate : ((@step_cad.SceneNode) -> Bool)?,
-  match_mode~ : MatchMode = Contains,
-  label~ : String = "",
-  reason~ : String = "",
-  slide_mm~ : (Double, Double, Double) = (0.0, 0.0, 0.0),
-  color~ : @step_cad.Rgb? = None,
-  host~ : String? = None,
+/// Starts a layer: a short `label` and the `patterns` that select its nodes.
+/// Everything else defaults; declare options with the `with_*` methods.
+pub fn ExplodeLayer::new(
+  label~ : String,
+  patterns~ : Array[String],
 ) -> ExplodeLayer {
   {
     patterns,
-    gap_override_mm,
-    predicate,
-    match_mode,
+    gap_override_mm: None,
+    predicate: None,
+    match_mode: Contains,
     label,
-    reason,
-    slide_mm,
-    color,
-    host,
+    reason: "",
+    slide_mm: (0.0, 0.0, 0.0),
+    color: None,
+    host: None,
+    side: Above,
   }
+}
+
+///|
+/// Compares node names with `match_mode` (see also `exact`/`glob`).
+pub fn ExplodeLayer::with_match_mode(
+  self : ExplodeLayer,
+  mode : MatchMode,
+) -> ExplodeLayer {
+  { ..self, match_mode: mode, }
+}
+
+///|
+/// Matches node names exactly, so a short name cannot swallow a longer one.
+pub fn ExplodeLayer::exact(self : ExplodeLayer) -> ExplodeLayer {
+  self.with_match_mode(Exact)
+}
+
+///|
+/// Matches node names with a shell-style `*` glob.
+pub fn ExplodeLayer::glob(self : ExplodeLayer) -> ExplodeLayer {
+  self.with_match_mode(Glob)
+}
+
+///|
+/// Filters nodes that share a pattern (e.g. upper vs. lower inserts).
+pub fn ExplodeLayer::with_predicate(
+  self : ExplodeLayer,
+  predicate : (@step_cad.SceneNode) -> Bool,
+) -> ExplodeLayer {
+  { ..self, predicate: Some(predicate), }
+}
+
+///|
+/// Why this layer sits where it does; emitted by `describe()`.
+pub fn ExplodeLayer::with_reason(
+  self : ExplodeLayer,
+  reason : String,
+) -> ExplodeLayer {
+  { ..self, reason, }
+}
+
+///|
+/// The part this fastener group clamps; `diagnostics()` validates it.
+pub fn ExplodeLayer::with_host(
+  self : ExplodeLayer,
+  host : String,
+) -> ExplodeLayer {
+  { ..self, host: Some(host), }
+}
+
+///|
+/// Applies a role colour to every node in the layer via `apply()`.
+pub fn ExplodeLayer::with_color(
+  self : ExplodeLayer,
+  color : @step_cad.Rgb,
+) -> ExplodeLayer {
+  { ..self, color: Some(color), }
+}
+
+///|
+/// Slides the whole subassembly off the main axis, in millimetres.
+pub fn ExplodeLayer::with_slide(
+  self : ExplodeLayer,
+  slide_mm : (Double, Double, Double),
+) -> ExplodeLayer {
+  { ..self, slide_mm, }
+}
+
+///|
+/// Overrides the stack's default inter-layer gap for this layer only.
+pub fn ExplodeLayer::with_gap(
+  self : ExplodeLayer,
+  gap_mm : Double,
+) -> ExplodeLayer {
+  { ..self, gap_override_mm: Some(gap_mm), }
+}
+
+///|
+/// Puts the layer below the anchor (`-Z`) instead of above (`+Z`).
+pub fn ExplodeLayer::with_side(
+  self : ExplodeLayer,
+  side : ExplodeSide,
+) -> ExplodeLayer {
+  { ..self, side, }
 }
 
 ///|
@@ -164,37 +246,14 @@ fn ExplodeStack::push_below(
 }
 
 ///|
-/// Appends a named group — the single way to declare an exploded layer. All
-/// patterns share one layer and therefore one offset. `side` picks above or
-/// below the anchor; `slide_mm` moves the whole subassembly off the main axis;
-/// `color~` gives it a role colour; `predicate~` filters nodes that share a
-/// name pattern; `host` is a validated fastener assertion.
+/// Appends one declared layer — the single way to build an exploded stack.
+/// The layer value carries its own match mode, side, slide, colour, host and
+/// reason, so `group()` needs exactly that one argument.
 pub fn ExplodeStack::group(
   self : ExplodeStack,
-  label~ : String,
-  patterns~ : Array[String],
-  side~ : ExplodeSide = Above,
-  slide_mm~ : (Double, Double, Double) = (0.0, 0.0, 0.0),
-  reason~ : String = "",
-  host~ : String = "",
-  color~ : @step_cad.Rgb? = None,
-  predicate~ : ((@step_cad.SceneNode) -> Bool)? = None,
-  match_mode~ : MatchMode = Contains,
-  gap_mm? : Double,
+  layer : ExplodeLayer,
 ) -> ExplodeStack {
-  let host_opt = if host == "" { None } else { Some(host) }
-  let layer = ExplodeLayer::make(
-    patterns,
-    gap_mm,
-    predicate,
-    match_mode~,
-    label~,
-    reason~,
-    slide_mm~,
-    color~,
-    host=host_opt,
-  )
-  match side {
+  match layer.side {
     Above => self.push_above(layer)
     Below => self.push_below(layer)
   }

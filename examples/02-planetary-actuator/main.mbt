@@ -32,133 +32,138 @@
 fn planetary_explode_stack() -> @cad.ExplodeStack {
   @cad.ExplodeStack::z_axis(anchor="_housing", gap_mm=10.0)
   .group(
-    label="motor cap screws",
-    patterns=["M4-8", "M4-14", "motor_cap_screw"],
-    side=@cad.ExplodeSide::Below,
-    reason="M4 cap screws bolting the rotor adapter onto the motor",
-    color=Some(@step_cad.Rgb::new(0.20, 0.45, 0.90)),
+    @cad.ExplodeLayer::new(label="motor cap screws", patterns=[
+      "M4-8", "M4-14", "motor_cap_screw",
+    ])
+    .with_side(@cad.ExplodeSide::Below)
+    .with_reason("M4 cap screws bolting the rotor adapter onto the motor")
+    .with_color(@step_cad.Rgb::new(0.20, 0.45, 0.90)),
   )
   .group(
-    label="rotor adapter",
-    patterns=["_rotor_adapter"],
-    side=@cad.ExplodeSide::Below,
-    reason="adapter flange pressed onto the rear motor shaft",
-    color=Some(@step_cad.Rgb::new(0.88, 0.45, 0.14)),
+    @cad.ExplodeLayer::new(label="rotor adapter", patterns=["_rotor_adapter"])
+    .with_side(@cad.ExplodeSide::Below)
+    .with_reason("adapter flange pressed onto the rear motor shaft")
+    .with_color(@step_cad.Rgb::new(0.88, 0.45, 0.14)),
   )
   .group(
-    label="motor core",
-    patterns=["motor_rotor", "motor_stator"],
-    side=@cad.ExplodeSide::Below,
-    reason="rotor bell, magnets, shaft, stator and coils stay together",
-    color=Some(@step_cad.Rgb::new(0.55, 0.55, 0.60)),
+    @cad.ExplodeLayer::new(label="motor core", patterns=[
+      "motor_rotor", "motor_stator",
+    ])
+    .with_side(@cad.ExplodeSide::Below)
+    .with_reason("rotor bell, magnets, shaft, stator and coils stay together")
+    .with_color(@step_cad.Rgb::new(0.55, 0.55, 0.60)),
   )
   .group(
-    label="motor plate",
-    patterns=["motor_plate"],
-    side=@cad.ExplodeSide::Below,
-    reason="rear motor plate carrying the moteus standoffs",
-    color=Some(@step_cad.Rgb::new(0.35, 0.35, 0.40)),
+    @cad.ExplodeLayer::new(label="motor plate", patterns=["motor_plate"])
+    .with_side(@cad.ExplodeSide::Below)
+    .with_reason("rear motor plate carrying the moteus standoffs")
+    .with_color(@step_cad.Rgb::new(0.35, 0.35, 0.40)),
   )
   .group(
-    label="rear M3x10 screws",
-    patterns=["M3-10"],
-    side=@cad.ExplodeSide::Below,
-    reason="M3x10 screws behind the moteus C1",
-    host="rear_magnet",
-    color=Some(@step_cad.Rgb::new(0.20, 0.45, 0.90)),
+    @cad.ExplodeLayer::new(label="rear M3x10 screws", patterns=["M3-10"])
+    .with_side(@cad.ExplodeSide::Below)
+    .with_reason("M3x10 screws behind the moteus C1")
+    .with_host("rear_magnet")
+    .with_color(@step_cad.Rgb::new(0.20, 0.45, 0.90)),
   )
   .group(
-    label="rear magnet",
-    patterns=["rear_magnet", "output_magnet"],
-    side=@cad.ExplodeSide::Below,
-    reason="encoder magnet lifted off the rear of the motor",
-    color=Some(@step_cad.Rgb::new(0.65, 0.20, 0.85)),
+    @cad.ExplodeLayer::new(label="rear magnet", patterns=[
+      "rear_magnet", "output_magnet",
+    ])
+    .with_side(@cad.ExplodeSide::Below)
+    .with_reason("encoder magnet lifted off the rear of the motor")
+    .with_color(@step_cad.Rgb::new(0.65, 0.20, 0.85)),
   )
   .group(
-    label="board standoffs",
-    patterns=["board_standoff"],
-    side=@cad.ExplodeSide::Below,
-    reason="four standoffs holding the moteus C1 board",
-    host="moteus",
-    color=Some(@step_cad.Rgb::new(0.75, 0.55, 0.20)),
+    @cad.ExplodeLayer::new(label="board standoffs", patterns=["board_standoff"])
+    .with_side(@cad.ExplodeSide::Below)
+    .with_reason("four standoffs holding the moteus C1 board")
+    .with_host("moteus")
+    .with_color(@step_cad.Rgb::new(0.75, 0.55, 0.20)),
   )
   .group(
-    label="moteus C1",
-    patterns=["moteus"],
-    side=@cad.ExplodeSide::Below,
-    reason="rear-mounted moteus C1 controller slides out behind the motor",
-    color=Some(@step_cad.Rgb::new(0.10, 0.60, 0.25)),
+    @cad.ExplodeLayer::new(label="moteus C1", patterns=["moteus"])
+    .with_side(@cad.ExplodeSide::Below)
+    .with_reason(
+      "rear-mounted moteus C1 controller slides out behind the motor",
+    )
+    .with_color(@step_cad.Rgb::new(0.10, 0.60, 0.25)),
   )
   .group(
-    label="front heat-set inserts",
-    patterns=["HEATSET", "cover_insert", "rear_insert"],
-    reason="brass heat-set inserts in the housing",
-    color=Some(@step_cad.Rgb::new(0.95, 0.75, 0.10)),
+    @cad.ExplodeLayer::new(label="front heat-set inserts", patterns=[
+      "HEATSET", "cover_insert", "rear_insert",
+    ])
+    .with_reason("brass heat-set inserts in the housing")
+    .with_color(@step_cad.Rgb::new(0.95, 0.75, 0.10)),
   )
   .group(
-    label="stage1 gear set",
-    patterns=["herringbone-planetary", "stage1_sun", "ring_key", "/ring"],
-    reason="print-in-place gear set lifts out of the housing keyways",
-    color=Some(@step_cad.Rgb::new(0.15, 0.65, 0.95)),
+    @cad.ExplodeLayer::new(label="stage1 gear set", patterns=[
+      "herringbone-planetary", "stage1_sun", "ring_key", "/ring",
+    ])
+    .with_reason("print-in-place gear set lifts out of the housing keyways")
+    .with_color(@step_cad.Rgb::new(0.15, 0.65, 0.95)),
   )
   .group(
-    label="planet bearings",
-    patterns=["bearing-688", "bearing_shoulder"],
-    reason="planet bearings lifted out of the gear set",
-    color=Some(@step_cad.Rgb::new(0.45, 0.65, 0.85)),
+    @cad.ExplodeLayer::new(label="planet bearings", patterns=[
+      "bearing-688", "bearing_shoulder",
+    ])
+    .with_reason("planet bearings lifted out of the gear set")
+    .with_color(@step_cad.Rgb::new(0.45, 0.65, 0.85)),
   )
   .group(
-    label="pin washers and nuts",
-    patterns=["pin_washer", "m4_nut"],
-    reason="carrier pin washers and captive M4 nuts",
-    host="bearing-688",
-    color=Some(@step_cad.Rgb::new(0.85, 0.85, 0.90)),
+    @cad.ExplodeLayer::new(label="pin washers and nuts", patterns=[
+      "pin_washer", "m4_nut",
+    ])
+    .with_reason("carrier pin washers and captive M4 nuts")
+    .with_host("bearing-688")
+    .with_color(@step_cad.Rgb::new(0.85, 0.85, 0.90)),
   )
   .group(
-    label="carrier plate",
-    patterns=["stage1_carrier_plate"],
-    reason="stage1 carrier plate",
-    color=Some(@step_cad.Rgb::new(0.20, 0.80, 0.40)),
+    @cad.ExplodeLayer::new(label="carrier plate", patterns=[
+      "stage1_carrier_plate",
+    ])
+    .with_reason("stage1 carrier plate")
+    .with_color(@step_cad.Rgb::new(0.20, 0.80, 0.40)),
   )
   .group(
-    label="carrier pins",
-    patterns=["carrier_pin", "carrier_output_shaft"],
-    reason="four carrier pins and the output shaft",
-    color=Some(@step_cad.Rgb::new(0.72, 0.72, 0.78)),
+    @cad.ExplodeLayer::new(label="carrier pins", patterns=[
+      "carrier_pin", "carrier_output_shaft",
+    ])
+    .with_reason("four carrier pins and the output shaft")
+    .with_color(@step_cad.Rgb::new(0.72, 0.72, 0.78)),
   )
   .group(
-    label="output cover",
-    patterns=["output_cover"],
-    reason="output cover plate and tube",
-    color=Some(@step_cad.Rgb::new(0.22, 0.24, 0.30)),
+    @cad.ExplodeLayer::new(label="output cover", patterns=["output_cover"])
+    .with_reason("output cover plate and tube")
+    .with_color(@step_cad.Rgb::new(0.22, 0.24, 0.30)),
   )
   .group(
-    label="output bearing",
-    patterns=["bearing-6808", "bearing-608"],
-    reason="output bearing lifted off the cover",
-    color=Some(@step_cad.Rgb::new(0.78, 0.78, 0.82)),
+    @cad.ExplodeLayer::new(label="output bearing", patterns=[
+      "bearing-6808", "bearing-608",
+    ])
+    .with_reason("output bearing lifted off the cover")
+    .with_color(@step_cad.Rgb::new(0.78, 0.78, 0.82)),
   )
   .group(
-    label="M3x12 screws",
-    patterns=["M3-12"],
-    reason="M3x12 screws through the output cover",
-    color=Some(@step_cad.Rgb::new(0.40, 0.75, 0.95)),
+    @cad.ExplodeLayer::new(label="M3x12 screws", patterns=["M3-12"])
+    .with_reason("M3x12 screws through the output cover")
+    .with_color(@step_cad.Rgb::new(0.40, 0.75, 0.95)),
   )
   .group(
-    label="output flange",
-    patterns=["output_flange"],
-    predicate=Some(fn(n) {
+    @cad.ExplodeLayer::new(label="output flange", patterns=["output_flange"])
+    .with_predicate(fn(n) {
       !n.name.contains("drive_screw") && !n.name.contains("M4-20")
-    }),
-    reason="bolted output hub",
-    color=Some(@step_cad.Rgb::new(0.10, 0.72, 0.85)),
+    })
+    .with_reason("bolted output hub")
+    .with_color(@step_cad.Rgb::new(0.10, 0.72, 0.85)),
   )
   .group(
-    label="M4x20 drive screws",
-    patterns=["M4-20", "output_flange_drive_screw"],
-    reason="four M4x20 drive screws above the output flange",
-    host="output_flange",
-    color=Some(@step_cad.Rgb::new(0.20, 0.45, 0.90)),
+    @cad.ExplodeLayer::new(label="M4x20 drive screws", patterns=[
+      "M4-20", "output_flange_drive_screw",
+    ])
+    .with_reason("four M4x20 drive screws above the output flange")
+    .with_host("output_flange")
+    .with_color(@step_cad.Rgb::new(0.20, 0.45, 0.90)),
   )
 }
 

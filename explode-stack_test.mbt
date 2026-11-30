@@ -24,13 +24,19 @@ test "ExplodeStack separates coaxial layers with zero bounding-box overlap" {
     .add(moteus)
 
   let exploded = @cad.ExplodeStack::z_axis(anchor="ACT-HOUSING", gap_mm=20.0)
-    .group(label="gear train", patterns=["gearbox"])
-    .group(label="output cover", patterns=["output_cover"])
-    .group(label="motor", patterns=["bldc_motor"], side=@cad.ExplodeSide::Below)
+    .group(@cad.ExplodeLayer::new(label="gear train", patterns=["gearbox"]))
     .group(
-      label="controller",
-      patterns=["moteus"],
-      side=@cad.ExplodeSide::Below,
+      @cad.ExplodeLayer::new(label="output cover", patterns=["output_cover"]),
+    )
+    .group(
+      @cad.ExplodeLayer::new(label="motor", patterns=["bldc_motor"]).with_side(
+        @cad.ExplodeSide::Below,
+      ),
+    )
+    .group(
+      @cad.ExplodeLayer::new(label="controller", patterns=["moteus"]).with_side(
+        @cad.ExplodeSide::Below,
+      ),
     )
     .apply(design)
 
@@ -52,7 +58,7 @@ test "ExplodeStack separates coaxial layers with zero bounding-box overlap" {
 }
 
 ///|
-test "group predicates separate upper and lower inserts" {
+test "layer predicates separate upper and lower inserts" {
   let housing = @step_cad.Cylinder::new(35.0, 30.0).with_name("housing")
   let top_ins = @step_cad.Cylinder::new(2.3, 5.7)
     .with_name("HEATSET_M3_0")
@@ -68,15 +74,17 @@ test "group predicates separate upper and lower inserts" {
 
   let stack = @cad.ExplodeStack::z_axis(anchor="housing", gap_mm=15.0)
     .group(
-      label="top inserts",
-      patterns=["HEATSET"],
-      predicate=Some(fn(n) { n.tz > 0.0 }),
+      @cad.ExplodeLayer::new(label="top inserts", patterns=["HEATSET"]).with_predicate(fn(
+          n,
+        ) {
+          n.tz > 0.0
+        },
+      ),
     )
     .group(
-      label="bottom inserts",
-      patterns=["HEATSET"],
-      predicate=Some(fn(n) { n.tz <= 0.0 }),
-      side=@cad.ExplodeSide::Below,
+      @cad.ExplodeLayer::new(label="bottom inserts", patterns=["HEATSET"])
+      .with_predicate(fn(n) { n.tz <= 0.0 })
+      .with_side(@cad.ExplodeSide::Below),
     )
 
   let offs = stack.offsets(design)

@@ -224,16 +224,19 @@ generated artifacts are disposable.
   `~/tools/bin/update-moonbit-version-readme.go` rewrites that block across
   every `../moonbit*` repository; removing or reformatting it breaks the
   update. Do not treat it as a dated status note.
-- Exploded views are declared with `@cad.ExplodeStack`. `group()` is the single
-  layer builder: give every layer a `label` and `reason`, use `side~` for
-  layers below the anchor, `predicate~` to split nodes sharing a name pattern,
-  `color~` for role colours, `slide_mm~` for side-mounted subassemblies, and
-  `host~` on fastener layers. `offsets()` and `apply()` are strict by default:
-  they raise `ExplodeError` on unclassified nodes, empty layers, or a broken
-  host assertion; use `allow_unmatched()` for intentionally stationary nodes,
-  and `placements()`/`diagnostics()`/`plan_json()`/`describe()` for
+- Exploded views are declared with `@cad.ExplodeStack`. `group()` takes exactly
+  one `@cad.ExplodeLayer` value: build it with
+  `ExplodeLayer::new(label~, patterns~)` and its fluent `with_*` methods
+  (`with_side`, `exact`/`glob`/`with_match_mode`, `with_predicate`,
+  `with_slide`, `with_color`, `with_host`, `with_reason`, `with_gap`). Give every
+  layer a `label` and `reason`; use `with_host` on fastener layers.
+  `offsets()` and `apply()` are strict by default: they raise `ExplodeError` on
+  unclassified nodes, empty layers, or a broken host assertion; use
+  `allow_unmatched()` for intentionally stationary nodes, and
+  `placements()`/`diagnostics()`/`plan_json()`/`describe()` for
   introspection that must not raise. Stack-based views never hand-write
-  `if name.contains(...)` offset or colour chains — declare a `group()` instead.
+  `if name.contains(...)` offset or colour chains — declare an `ExplodeLayer`
+  instead.
   The one deliberate exception is the wheel/gearbox family (examples 01/03/04):
   `gearbox_exploded_design()` in `examples/common/occt-eval.mbt` uses a
   hand-tuned radial layout (fixed Z tiers, per-node radial fan-out and dashed
