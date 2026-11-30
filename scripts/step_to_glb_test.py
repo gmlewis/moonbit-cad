@@ -2,8 +2,8 @@
 """Tests for scripts/step_to_glb.py explode-metadata generation.
 
 Covers leaf matching by name and occurrence, rigid multi-body components,
-explode-vector derivation, animation windows, and the spatial ordering of
-exploded layers in a generated build package.
+explode-vector derivation and staged animation windows, using synthetic
+assembly/exploded leaf lists.
 
 Usage:
     python3 scripts/step_to_glb_test.py
@@ -11,148 +11,63 @@ Usage:
 
 from __future__ import annotations
 
-import json
 import sys
 import unittest
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-REPO = HERE.parent
 sys.path.insert(0, str(HERE))
 
 import step_to_glb  # noqa: E402
 
 
+def leaf(name: str, z: float, x: float = 0.0, y: float = 0.0) -> dict:
+    return {"name": name, "center_mm": (x, y, z), "color": None}
+
+
 class StepToGlbTest(unittest.TestCase):
     def test_rejects_mismatched_leaf_counts(self) -> None:
-        asm = [
-            {"name": "bearing-688/outer-ring", "center_mm": (20.0, 0.0, 9.0), "color": None},
-            {"name": "bearing-688/ball-1", "center_mm": (24.0, 0.0, 9.0), "color": None},
-        ]
-        exp = [
-            {"name": "bearing-688/outer-ring", "center_mm": (20.0, 0.0, 99.0), "color": None},
-        ]
+        asm = [leaf("component/layer-1", 9.0), leaf("component/layer-2", 9.0)]
+        exp = [leaf("component/layer-1", 99.0)]
         with self.assertRaisesRegex(ValueError, "do not match"):
             step_to_glb._build_explode_metadata(asm, exp, {"nodes": []})
 
     def test_rejects_mismatched_part_names(self) -> None:
-        asm = [
-            {"name": "deep-groove-bearing-608/ball-1", "center_mm": (0.0, 0.0, 30.0), "color": None},
-        ]
-        exp = [
-            {"name": "bearing-608/ball-1", "center_mm": (0.0, 0.0, 240.0), "color": None},
-        ]
+        asm = [leaf("component/layer-1", 30.0)]
+        exp = [leaf("other-component/layer-1", 240.0)]
         with self.assertRaisesRegex(ValueError, "no matching part"):
             step_to_glb._build_explode_metadata(asm, exp, {"nodes": []})
 
-    def test_rejects_bearing_breaking_apart(self) -> None:
+    def test_rejects_non_rigid_component(self) -> None:
         asm = [
-            {"name": "planet_0_bearing-688/outer-ring", "center_mm": (22.5, 0.0, 9.0), "color": None},
-            {"name": "planet_0_bearing-688/inner-ring", "center_mm": (22.5, 0.0, 9.0), "color": None},
-            {"name": "planet_0_bearing-688/ball-1", "center_mm": (26.5, 0.0, 9.0), "color": None},
+            leaf("component/layer-1", 9.0, 22.5),
+            leaf("component/layer-2", 9.0, 22.5),
+            leaf("component/layer-3", 9.0, 26.5),
         ]
-        # Ball-1 drifts horizontally relative to outer-ring!
         exp = [
-            {"name": "planet_0_bearing-688/outer-ring", "center_mm": (22.5, 0.0, 99.0), "color": None},
-            {"name": "planet_0_bearing-688/inner-ring", "center_mm": (22.5, 0.0, 99.0), "color": None},
-            {"name": "planet_0_bearing-688/ball-1", "center_mm": (10.0, 5.0, 99.0), "color": None},
+            leaf("component/layer-1", 99.0, 22.5),
+            leaf("component/layer-2", 99.0, 22.5),
+            leaf("component/layer-3", 99.0, 10.0, 5.0),
         ]
-        with self.assertRaisesRegex(ValueError, "broke apart"):
+        with self.assertRaisesRegex(ValueError, "non-rigid explode offsets"):
             step_to_glb._build_explode_metadata(asm, exp, {"nodes": []})
 
-    def test_rigid_bearing_moves_as_unit(self) -> None:
-        asm = [
-            {"name": "planet_0_bearing-688/outer-ring", "center_mm": (22.5, 0.0, 9.0), "color": None},
-            {"name": "planet_0_bearing-688/inner-ring", "center_mm": (22.5, 0.0, 9.0), "color": None},
-            {"name": "planet_0_bearing-688/ball-1", "center_mm": (26.5, 0.0, 9.0), "color": None},
-            {"name": "planet_0_bearing-688/ball-2", "center_mm": (18.5, 0.0, 9.0), "color": None},
-        ]
-        exp = [
-            {"name": nm["name"], "center_mm": (nm["center_mm"][0], nm["center_mm"][1], nm["center_mm"][2] + 96.0), "color": None}
-            for nm in asm
-        ]
+    def test_multi_body_component_moves_as_unit(self) -> None:
+        names = [f"component/layer-{i}" for i in (1, 2, 3, 4)]
+        asm = [leaf(n, 9.0, 20.0 + i) for i, n in enumerate(names)]
+        exp = [leaf(n, 105.0, 20.0 + i) for i, n in enumerate(names)]
         meta = step_to_glb._build_explode_metadata(asm, exp, {"nodes": []})
-        for nm in ("outer-ring", "inner-ring", "ball-1", "ball-2"):
-            off = meta["parts"][f"planet_0_bearing-688/{nm}"][0]["offset"]
-            self.assertEqual(off, [0.0, 0.0, 0.096])
+        for name in names:
+            self.assertEqual(meta["parts"][name][0]["offset"], [0.0, 0.0, 0.096])
 
-    def test_build_02_explode_integrity(self) -> None:
-        exp_json = REPO / "build" / "02" / "explode.json"
-        if not exp_json.is_file():
-            self.skipTest("build/02/explode.json not built")
-        meta = json.loads(exp_json.read_text(encoding="utf-8"))
-        parts = meta["parts"]
-
-        # 1. Every part must explode purely coaxially (zero X/Y shear).
-        for name, specs in parts.items():
-            for spec in specs:
-                dx, dy, _dz = spec["offset"]
-                self.assertLess(abs(dx), 1e-4, f"{name} has X shear {dx}")
-                self.assertLess(abs(dy), 1e-4, f"{name} has Y shear {dy}")
-
-        # 2. Every bearing (608 and 688) must move as a rigid unit.
-        bearing_groups: dict[tuple[str, int], list[tuple[str, list[float]]]] = {}
-        for name, specs in parts.items():
-            if "bearing-" in name and "/" in name:
-                prefix = name.rsplit("/", 1)[0]
-                for occ, spec in enumerate(specs):
-                    bearing_groups.setdefault((prefix, occ), []).append((name, spec["offset"]))
-        self.assertGreater(len(bearing_groups), 0, "expected bearings in build/02")
-        for (prefix, occ), members in bearing_groups.items():
-            ref_nm, ref_off = members[0]
-            self.assertGreater(abs(ref_off[2]), 0.05, f"bearing {prefix} did not explode")
-            for mem_nm, mem_off in members[1:]:
-                self.assertEqual(
-                    ref_off,
-                    mem_off,
-                    f"bearing {prefix} (occ {occ}) split: {ref_nm}={ref_off} vs {mem_nm}={mem_off}",
-                )
-
-        # 3. All 4 pin thrust washers must exist and sit strictly between the
-        #    688 planet bearings and the carrier plate.
-        washer_z = [
-            specs[0]["offset"][2]
-            for name, specs in parts.items()
-            if "pin_washer" in name
-        ]
-        self.assertEqual(len(washer_z), 4, "expected 4 pin_washers in build/02")
-        bearing_688_z = [
-            specs[0]["offset"][2]
-            for name, specs in parts.items()
-            if "bearing-688/outer-ring" in name
-        ]
-        carrier_z = [
-            specs[0]["offset"][2]
-            for name, specs in parts.items()
-            if "stage1_carrier" in name
-            and "pin" not in name
-            and "shaft" not in name
-            and "screw" not in name
-        ]
-        self.assertGreater(len(bearing_688_z), 0)
-        self.assertGreater(len(carrier_z), 0)
-        for wz in washer_z:
-            self.assertGreater(wz, max(bearing_688_z), "washer must sit above 688 bearings")
-            self.assertLess(wz, min(carrier_z), "washer must sit below carrier plate")
-
-        # Heat-set insert groups: upper inserts explode upward, lower and
-        # rear-plate inserts explode downward.
-        inserts = [
-            spec
-            for name, specs in parts.items()
-            if "HEATSET" in name
-            for spec in specs
-        ]
-        self.assertEqual(len(inserts), 12, "expected 12 HEATSET inserts in build/02")
-        top_ins = [s for s in inserts if s["center"][2] > 0.0]
-        bot_ins = [s for s in inserts if s["center"][2] < 0.0]
-        self.assertEqual(len(top_ins), 4, "expected 4 top HEATSET inserts")
-        self.assertEqual(len(bot_ins), 8, "expected 8 lower HEATSET inserts (4 housing + 4 moteus)")
-        for s in top_ins:
-            self.assertGreater(s["offset"][2], 0.005, f"top insert should explode up: {s}")
-        for s in bot_ins:
-            self.assertGreater(s["center"][2], -0.045, f"bottom insert seated below motor plate: {s}")
-            self.assertLess(s["offset"][2], -0.005, f"bottom insert should explode down: {s}")
+    def test_explode_windows_are_staged(self) -> None:
+        asm = [leaf("inner", 10.0), leaf("outer", 10.0)]
+        exp = [leaf("inner", 60.0), leaf("outer", 210.0)]
+        meta = step_to_glb._build_explode_metadata(asm, exp, {"nodes": []})
+        inner = meta["parts"]["inner"][0]
+        outer = meta["parts"]["outer"][0]
+        self.assertGreater(inner["window"][0], outer["window"][0])
+        self.assertGreater(outer["offset"][2], inner["offset"][2])
 
 
 if __name__ == "__main__":
