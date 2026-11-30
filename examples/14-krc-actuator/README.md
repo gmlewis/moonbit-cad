@@ -11,7 +11,7 @@ Run it from the repository root:
 ```bash
 ./run-example.sh 14 --headless --check
 ./run-example.sh 14 --headless --package /tmp/krc
-./run-example.sh 14 --view --explode      # exploded, colour-coded view
+./run-example.sh 14 --view --explode      # exploded, color-coded view
 ./build-part.sh 14                        # full build package + animated GLB
 ```
 
