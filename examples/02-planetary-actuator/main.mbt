@@ -25,174 +25,160 @@
 /// See `examples/02-planetary-actuator/README.md` for the full attribution.
 
 ///|
-/// Display-only coaxial Z-axis offset for the exploded, color-coded view.
-/// Every part moves straight along its real physical assembly axis, with
-/// `ACT-HOUSING` anchored at z = 0.
-fn explode_offset(node : @step_cad.SceneNode) -> (Double, Double, Double) {
-  let name = node.name
-  if name.contains("herringbone-planetary") {
-    // Print-in-place gear set slides straight up out of the housing keyways.
-    (0.0, 0.0, 66.0)
-  } else if name.contains("pin_washer") {
-    // Inner-race thrust shim washers sit on top of the 688 bearings, right
-    // between the bearings (+96 mm) and the carrier plate (+122 mm).
-    (0.0, 0.0, 108.0)
-  } else if name.contains("bearing-688") {
-    (0.0, 0.0, 96.0)
-  } else if name.contains("moteus") {
-    // Rear-mounted moteus C1 (qdd100 layout) slides out behind the motor plate.
-    (0.0, 0.0, -215.0)
-  } else if name.contains("board_standoff") {
-    (0.0, 0.0, -185.0)
-  } else if name.contains("rear_magnet") || name.contains("output_magnet") {
-    (0.0, 0.0, -165.0)
-  } else if name.contains("output_flange_drive_screw") || name.contains("M4-20") {
-    // Four M4x20 drive bolts explode axially forward ABOVE ACT-OUTPUT-FLANGE (250).
-    (0.0, 0.0, 295.0)
-  } else if name.contains("output_flange") {
-    // High-torque QDD bolted output hub slides straight off the 6808 bearing.
-    (0.0, 0.0, 250.0)
-  } else if name.contains("output_collar") {
-    (0.0, 0.0, 248.0)
-  } else if name.contains("M3-12") {
-    (0.0, 0.0, 225.0)
-  } else if name.contains("bearing-6808") || name.contains("bearing-608") {
-    (0.0, 0.0, 205.0)
-  } else if name.contains("output_cover_tube") {
-    // ACT-COVER-BOSS separates cleanly between ACT-OUTPUT-COVER (180) and the 608 bearings (210).
-    (0.0, 0.0, 198.0)
-  } else if name.contains("output_cover") {
-    (0.0, 0.0, 175.0)
-  } else if name.contains("m4_nut") {
-    // Four captive M4 hex nuts slide slightly below PGB-CARRIER so they're visible.
-    (0.0, 0.0, 108.0)
-  } else if name.contains("carrier_pin") ||
-    name.contains("carrier_output_shaft") {
-    (0.0, 0.0, 148.0)
-  } else if name.contains("stage1_carrier") {
-    (0.0, 0.0, 122.0)
-  } else if name.contains("stage1_sun") ||
-    name.contains("stage1_planet") ||
-    name.contains("ring_key") ||
-    name.contains("/ring") {
-    (0.0, 0.0, 66.0)
-  } else if name.contains("rear_insert") {
-    (0.0, 0.0, -18.0)
-  } else if name.contains("cover_insert") || name.contains("HEATSET") {
-    if node.tz < -41.0 {
-      // Four rear motor-plate M3 heat-set inserts holding the moteus C1 standoffs.
-      (0.0, 0.0, -135.0)
-    } else if node.tz < 0.0 {
-      (0.0, 0.0, -18.0)
-    } else {
-      (0.0, 0.0, 14.0)
-    }
-  } else if name.contains("M4-8") || name.contains("M4-14") {
-    // Four M4x8 counterbored screws bolting ACT-ROTOR-ADAPTER onto the A12 rotor.
-    (0.0, 0.0, -14.0)
-  } else if name.contains("M3-10") {
-    if node.tz < -46.0 {
-      // Four M3x10 screws behind moteus C1 threading through the standoffs into
-      // the motor-plate heat-set inserts.
-      (0.0, 0.0, -245.0)
-    } else {
-      (0.0, 0.0, -145.0)
-    }
-  } else if name.contains("motor_plate") {
-    (0.0, 0.0, -110.0)
-  } else if name.contains("_rotor_adapter") {
-    (0.0, 0.0, -28.0)
-  } else if name.contains("a12_motor_barrel") || name.contains("_housing") {
-    // Central housing stays anchored at z = 0.
-    (0.0, 0.0, 0.0)
-  } else if name.contains("_motor") {
-    (0.0, 0.0, -65.0)
-  } else {
-    (0.0, 0.0, 0.0)
-  }
+/// The exploded view's declarative layer order, bottom-to-top. Every layer is
+/// named and reasoned so `diagnostics()` catches a mis-specified stack and
+/// `describe()` generates the guide prose. Below layers are declared nearest the
+/// housing first; `ExplodeStack` spaces them collision-free from the anchor.
+fn planetary_explode_stack() -> @cad.ExplodeStack {
+  @cad.ExplodeStack::z_axis(anchor="_housing", gap_mm=10.0)
+  .group(
+    label="motor cap screws",
+    patterns=["M4-8", "M4-14", "motor_cap_screw"],
+    side=@cad.ExplodeSide::Below,
+    reason="M4 cap screws bolting the rotor adapter onto the motor",
+    color=Some(@step_cad.Rgb::new(0.20, 0.45, 0.90)),
+  )
+  .group(
+    label="rotor adapter",
+    patterns=["_rotor_adapter"],
+    side=@cad.ExplodeSide::Below,
+    reason="adapter flange pressed onto the rear motor shaft",
+    color=Some(@step_cad.Rgb::new(0.88, 0.45, 0.14)),
+  )
+  .group(
+    label="motor core",
+    patterns=["motor_rotor", "motor_stator"],
+    side=@cad.ExplodeSide::Below,
+    reason="rotor bell, magnets, shaft, stator and coils stay together",
+    color=Some(@step_cad.Rgb::new(0.55, 0.55, 0.60)),
+  )
+  .group(
+    label="motor plate",
+    patterns=["motor_plate"],
+    side=@cad.ExplodeSide::Below,
+    reason="rear motor plate carrying the moteus standoffs",
+    color=Some(@step_cad.Rgb::new(0.35, 0.35, 0.40)),
+  )
+  .group(
+    label="rear M3x10 screws",
+    patterns=["M3-10"],
+    side=@cad.ExplodeSide::Below,
+    reason="M3x10 screws behind the moteus C1",
+    host="rear_magnet",
+    color=Some(@step_cad.Rgb::new(0.20, 0.45, 0.90)),
+  )
+  .group(
+    label="rear magnet",
+    patterns=["rear_magnet", "output_magnet"],
+    side=@cad.ExplodeSide::Below,
+    reason="encoder magnet lifted off the rear of the motor",
+    color=Some(@step_cad.Rgb::new(0.65, 0.20, 0.85)),
+  )
+  .group(
+    label="board standoffs",
+    patterns=["board_standoff"],
+    side=@cad.ExplodeSide::Below,
+    reason="four standoffs holding the moteus C1 board",
+    host="moteus",
+    color=Some(@step_cad.Rgb::new(0.75, 0.55, 0.20)),
+  )
+  .group(
+    label="moteus C1",
+    patterns=["moteus"],
+    side=@cad.ExplodeSide::Below,
+    reason="rear-mounted moteus C1 controller slides out behind the motor",
+    color=Some(@step_cad.Rgb::new(0.10, 0.60, 0.25)),
+  )
+  .group(
+    label="front heat-set inserts",
+    patterns=["HEATSET", "cover_insert", "rear_insert"],
+    reason="brass heat-set inserts in the housing",
+    color=Some(@step_cad.Rgb::new(0.95, 0.75, 0.10)),
+  )
+  .group(
+    label="stage1 gear set",
+    patterns=["herringbone-planetary", "stage1_sun", "ring_key", "/ring"],
+    reason="print-in-place gear set lifts out of the housing keyways",
+    color=Some(@step_cad.Rgb::new(0.15, 0.65, 0.95)),
+  )
+  .group(
+    label="planet bearings",
+    patterns=["bearing-688", "bearing_shoulder"],
+    reason="planet bearings lifted out of the gear set",
+    color=Some(@step_cad.Rgb::new(0.45, 0.65, 0.85)),
+  )
+  .group(
+    label="pin washers and nuts",
+    patterns=["pin_washer", "m4_nut"],
+    reason="carrier pin washers and captive M4 nuts",
+    host="bearing-688",
+    color=Some(@step_cad.Rgb::new(0.85, 0.85, 0.90)),
+  )
+  .group(
+    label="carrier plate",
+    patterns=["stage1_carrier_plate"],
+    reason="stage1 carrier plate",
+    color=Some(@step_cad.Rgb::new(0.20, 0.80, 0.40)),
+  )
+  .group(
+    label="carrier pins",
+    patterns=["carrier_pin", "carrier_output_shaft"],
+    reason="four carrier pins and the output shaft",
+    color=Some(@step_cad.Rgb::new(0.72, 0.72, 0.78)),
+  )
+  .group(
+    label="output cover",
+    patterns=["output_cover"],
+    reason="output cover plate and tube",
+    color=Some(@step_cad.Rgb::new(0.22, 0.24, 0.30)),
+  )
+  .group(
+    label="output bearing",
+    patterns=["bearing-6808", "bearing-608"],
+    reason="output bearing lifted off the cover",
+    color=Some(@step_cad.Rgb::new(0.78, 0.78, 0.82)),
+  )
+  .group(
+    label="M3x12 screws",
+    patterns=["M3-12"],
+    reason="M3x12 screws through the output cover",
+    color=Some(@step_cad.Rgb::new(0.40, 0.75, 0.95)),
+  )
+  .group(
+    label="output flange",
+    patterns=["output_flange"],
+    predicate=Some(fn(n) {
+      !n.name.contains("drive_screw") && !n.name.contains("M4-20")
+    }),
+    reason="bolted output hub",
+    color=Some(@step_cad.Rgb::new(0.10, 0.72, 0.85)),
+  )
+  .group(
+    label="M4x20 drive screws",
+    patterns=["M4-20", "output_flange_drive_screw"],
+    reason="four M4x20 drive screws above the output flange",
+    host="output_flange",
+    color=Some(@step_cad.Rgb::new(0.20, 0.45, 0.90)),
+  )
 }
 
 ///|
-/// A distinct display color for each kind of part in the exploded view.
-fn explode_color(name : String) -> @step_cad.Rgb {
-  if name.contains("output_cover_tube") {
-    @step_cad.Rgb::new(0.32, 0.42, 0.56)
-  } else if name.contains("output_cover") {
-    @step_cad.Rgb::new(0.22, 0.24, 0.30)
-  } else if name.contains("housing") ||
-    name.contains("internal_chamfer") ||
-    name.contains("mount_ear") {
-    @step_cad.Rgb::new(0.22, 0.24, 0.28)
-  } else if name.contains("motor_plate") {
-    @step_cad.Rgb::new(0.35, 0.35, 0.40)
-  } else if name.contains("HEATSET") {
-    @step_cad.Rgb::new(0.95, 0.75, 0.10)
-  } else if name.contains("board_standoff") {
-    @step_cad.Rgb::new(0.75, 0.55, 0.20)
-  } else if name.contains("M3-10") ||
-    name.contains("M4-8") ||
-    name.contains("M4-14") ||
-    name.contains("M4-20") ||
-    name.contains("drive_screw") {
-    @step_cad.Rgb::new(0.20, 0.45, 0.90)
-  } else if name.contains("M3-12") {
-    @step_cad.Rgb::new(0.40, 0.75, 0.95)
-  } else if name.contains("bearing-6808") || name.contains("bearing-608") {
-    @step_cad.Rgb::new(0.78, 0.78, 0.82)
-  } else if name.contains("bearing-688") {
-    @step_cad.Rgb::new(0.45, 0.65, 0.85)
-  } else if name.contains("m4_nut") {
-    @step_cad.Rgb::new(0.85, 0.85, 0.90)
-  } else if name.contains("set_screw") {
-    @step_cad.Rgb::new(0.60, 0.02, 0.02)
-  } else if name.contains("output_flange") {
-    @step_cad.Rgb::new(0.10, 0.72, 0.85)
-  } else if name.contains("output_collar") {
-    @step_cad.Rgb::new(0.95, 0.20, 0.20)
-  } else if name.contains("rear_magnet") || name.contains("output_magnet") {
-    @step_cad.Rgb::new(0.65, 0.20, 0.85)
-  } else if name.contains("sun_hub") {
-    @step_cad.Rgb::new(0.95, 0.55, 0.15)
-  } else if name.contains("/sun") {
-    @step_cad.Rgb::new(1.00, 0.68, 0.10)
-  } else if name.contains("stage1_planet") {
-    @step_cad.Rgb::new(0.15, 0.65, 0.95)
-  } else if name.contains("/ring") {
-    @step_cad.Rgb::new(0.45, 0.45, 0.50)
-  } else if name.contains("carrier_output_shaft") ||
-    name.contains("carrier_pin") ||
-    name.contains("pin_washer") {
-    @step_cad.Rgb::new(0.72, 0.72, 0.78)
-  } else if name.contains("stage1_carrier") {
-    @step_cad.Rgb::new(0.20, 0.80, 0.40)
-  } else if name.contains("motor_rotor_bell") {
-    @step_cad.Rgb::new(0.95, 0.35, 0.05)
-  } else if name.contains("motor_rotor_shaft") {
-    @step_cad.Rgb::new(0.80, 0.80, 0.85)
-  } else if name.contains("motor_stator") {
-    @step_cad.Rgb::new(0.55, 0.55, 0.60)
-  } else if name.contains("moteus") {
-    @step_cad.Rgb::new(0.10, 0.60, 0.25)
-  } else {
-    @step_cad.Rgb::new(0.50, 0.50, 0.55)
-  }
-}
-
-///|
-/// Builds a display-only exploded design from the assembled design.
+/// Builds a display-only exploded design from the assembled design. The stack
+/// declares every layer's offset, colour and host, so this is a single strict
+/// `apply()` call with no name-based branch.
 fn exploded_design(
   design : @step_cad.Design,
   name~ : String,
 ) -> @step_cad.Design {
+  let applied = planetary_explode_stack().apply(design) catch {
+    @cad.ExplodeError(msg) => abort(msg)
+  }
   let mut out = @step_cad.Design::new(
     name~,
     description="Exploded, color-coded view",
   )
-  for node in design.nodes() {
-    let (dx, dy, dz) = explode_offset(node)
-    out = out.add(
-      node.with_color(explode_color(node.name)).translate(x=dx, y=dy, z=dz),
-    )
+  for node in applied.nodes() {
+    out = out.add(node)
   }
   out
 }
@@ -969,8 +955,10 @@ async fn main {
       }
   }
   if exploded_target is Some(_) || explode {
+    let design = comp.to_design(joint_positions=positions)
+    let stack = planetary_explode_stack()
     let exploded = exploded_design(
-      comp.to_design(joint_positions=positions),
+      design,
       name="02-planetary-actuator-exploded",
     )
     let text = exploded.to_step_file()
@@ -983,6 +971,26 @@ async fn main {
         Some(path) => @step_cad.write_text_file(text, Some(path))
         None => ()
       }
+    }
+    match output.build_package {
+      Some(dir) => {
+        @step_cad.write_text_file(
+          stack.plan_json(design, example="02-planetary-actuator"),
+          Some(dir + "/explode-plan.json"),
+        )
+        @step_cad.write_text_file(
+          "# Exploded view\n\n" + stack.describe(design),
+          Some(dir + "/explode-plan.md"),
+        )
+        if output.check_explode {
+          let code = @process.run("python3", ["scripts/check_explode.py", dir])
+          if code != 0 {
+            @cli.eprintln("error: explode plan validation failed")
+            abort("")
+          }
+        }
+      }
+      None => ()
     }
   }
 }

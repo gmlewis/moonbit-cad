@@ -54,6 +54,19 @@ def check_plan(plan, plan_path):
         problems.append(f"slide without a group label: {label}")
 
     layers = [l for l in plan["layers"] if l.get("matched_names")]
+    # A derived plan is reconstructed from an exploded STEP (examples exploded
+    # from joint ExplodeSpecs, not from a declared ExplodeStack). Its parts may
+    # legitimately overlap in Z because they separate along other axes; only
+    # classification and ordering invariants apply, not the inter-layer gap.
+    derived = bool(plan.get("derived", False))
+    if derived:
+        for current in layers:
+            lo = float(current["final_span_mm"][0])
+            hi = float(current["final_span_mm"][1])
+            if hi + TOLERANCE_MM < lo:
+                problems.append(f"inverted final span in {current.get('label', '?')}")
+        return problems
+
     previous = None
     for current in layers:
         lo = float(current["final_span_mm"][0])

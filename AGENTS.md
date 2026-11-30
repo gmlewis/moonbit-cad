@@ -224,16 +224,26 @@ generated artifacts are disposable.
   `~/tools/bin/update-moonbit-version-readme.go` rewrites that block across
   every `../moonbit*` repository; removing or reformatting it breaks the
   update. Do not treat it as a dated status note.
-- Exploded views are declared with `@cad.ExplodeStack`. Give every layer a
-  `label` and `reason`, declare side slides with `group(slide_mm~=...)`, and pass
-  `host~` on fastener layers. `offsets_checked()` refuses a stack with
-  unclassified nodes, empty layers, or a broken host assertion. Generated prose
-  and placement data (`explode-plan.md`, `explode-plan.json`) live in
-  `build/<n>/`; `scripts/check_explode.py` validates them and
-  `scripts/explode_strip.py` prints the layer strip. Do not restate layer order
-  in committed Markdown.
-- `./test-all.sh` also runs the Python tool tests and
-  `scripts/check_docs.py`, which enforces the rules above.
+- Exploded views are declared with `@cad.ExplodeStack`. `group()` is the single
+  layer builder: give every layer a `label` and `reason`, use `side~` for
+  layers below the anchor, `predicate~` to split nodes sharing a name pattern,
+  `color~` for role colours, `slide_mm~` for side-mounted subassemblies, and
+  `host~` on fastener layers. `offsets()` and `apply()` are strict by default:
+  they raise `ExplodeError` on unclassified nodes, empty layers, or a broken
+  host assertion; use `allow_unmatched()` for intentionally stationary nodes,
+  and `placements()`/`diagnostics()`/`plan_json()`/`describe()` for
+  introspection that must not raise. Never hand-write `if name.contains(...)`
+  offset or colour chains.
+- Every example that emits `exploded.step` also emits `explode-plan.json` and
+  `explode-plan.md` into `build/<n>/`. Stack-authored plans carry labels,
+  hosts and reasons; `scripts/derive_explode_plan.py` derives a plan from
+  `explode.json` for examples exploded from joint `ExplodeSpec`s instead of a
+  declared stack. `scripts/check_explode.py` validates every plan, and
+  `scripts/explode_strip.py` prints the layer strip. Generated prose is
+  embedded in `START-HERE.md`; do not restate layer order in committed
+  Markdown. `--check-explode` is handled by the shared `write_output`.
+- `./test-all.sh` also runs the Python tool tests, `scripts/check_docs.py`,
+  and `scripts/check_explode.py --all`.
 - User documentation lives in `README.md`, `ROADMAP.md`, and `docs/`.
 - Development-only reference material lives in the ignored scratch files and is
   not published.

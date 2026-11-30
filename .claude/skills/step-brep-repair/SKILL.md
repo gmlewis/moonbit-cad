@@ -135,43 +135,57 @@ they are.
 ## Exploded views (STEP authoring)
 
 Use the root-package helper `explode-stack.mbt`, exported as
-`@cad.ExplodeStack`. It measures each layer's real Z extent from
-`SceneNode::bounding_box()` and spaces layers collision-free from an anchor;
-all bodies in a layer get the **same** offset, so subassemblies (a bearing on
-its shaft, a bushing on its pin, a disk with its shoulder ring) stay intact.
+`@cad.ExplodeStack`. `group()` is the single layer builder. It measures each
+layer's real Z extent from `SceneNode::bounding_box()` and spaces layers
+collision-free from an anchor; all bodies in a layer get the **same** offset, so
+subassemblies (a bearing on its shaft, a bushing on its pin, a disk with its
+shoulder ring) stay intact.
 
 ```moonbit
 let stack = @cad.ExplodeStack::z_axis(
   anchor="krc_cover_cover_body", gap_mm=EXPLODE_GAP,
 )
-.above_list([...])          // one layer per pattern, ordered away from anchor
-.below_list([...])
-.above(["krc_pcb_", "krc_thermal_pad_"])   // several patterns, one layer
-.above_where(["krc_cover_fan"], fn(n) { !n.name.contains("fan_cover") })
-.above_one("krc_cover_fan_cover")
-let offsets = stack.offsets(design)   // Array[(String, (dx,dy,dz))], node order
+.group(label="gear train", patterns=["gear", "bearing"], reason="lift off housing")
+.group(
+  label="fan cover",
+  patterns=["krc_cover_fan"],
+  predicate=Some(fn(n) { !n.name.contains("fan_cover") }),
+)
+.group(
+  label="controller",
+  patterns=["krc_pcb_", "krc_thermal_pad_"],
+  side=@cad.ExplodeSide::Below,
+  slide_mm=(0.0, SLIDE_Y, 0.0),
+)
+let offsets = stack.offsets(design)   // strict; Array[(String, (dx,dy,dz))], node order
 ```
 
 Traps and rules learned:
 
-- **Name-prefix collisions.** `above` layers are matched in order and the
+- `group()` is the only layer builder. `side~`, `predicate~`, `match_mode~`
+  (`Contains`/`Exact`/`Glob`), `slide_mm~`, `color~` and a validated `host~`
+  replace the old `above_*`/`below_*` helpers.
+- **Name-prefix collisions.** Layers are matched in declaration order and the
   first match wins. `"krc_cover_fan"` also matches `krc_cover_fan_cover`. Use
-  `above_where` with a predicate (or put the specific pattern first) when a
+  `predicate~` (or put the specific pattern first, or `match_mode=Exact`) when a
   shorter name is a prefix of a longer one.
-- **Unmatched nodes get zero offset** and stay in the assembled position,
-  intersecting the exploded stack. Verify all names are classified (a quick
-  Python mock against the name list is cheap).
-- **Side-mounted parts** keep their layer but need an extra slide; apply it
-  after `offsets()` (`translate(x=dx, y=dy + SLIDE_Y, z=dz)`). Put the board
-  and its thermal pads in the same layer so they stay attached.
+- **Strict by default.** `offsets()` and `apply()` raise `ExplodeError` on
+  unclassified nodes, empty layers, or a broken `host~` assertion — an
+  unmatched node is an error, not a silent zero offset. Declare intentionally
+  stationary parts with `allow_unmatched()`, and use `diagnostics()`,
+  `placements()`, `describe()` and `plan_json()` for introspection that must not
+  raise.
+- **Side-mounted parts** keep their layer but may need an extra slide; declare
+  it with `slide_mm~` on the `group()` (and give the layer a `label~` so the
+  slide is documented). Put the board and its thermal pads in the same layer so
+  they stay attached.
 - **Assembly order** (verified against the physical model): bottom cover is
   the base; fan above it; fan cover above the fan; each screw group leaves
   along its insertion axis (motor-clamping screws above the motor); each
   bearing is pulled up out of the housing it seats in; long clamping screws
   leave from the top; the controller slides sideways.
-- **Colors** must match the fully qualified `to_design()` node names (they look
-  like `krc_pcb_pcb_mcu`). Dead branches silently fall through to the default
-  gray — check every branch against the name list.
+- **Colors** attach per layer with `color~` on `group()`; they must match the
+  fully qualified `to_design()` node names (they look like `krc_pcb_pcb_mcu`).
 - `build/<n>/explode.json` is derived from `exploded.step` by
   `scripts/step_to_glb.py`; its `center` values are **volume centroids**, not
   bounding-box centres. Regenerate the whole package with `./build-part.sh <n>`

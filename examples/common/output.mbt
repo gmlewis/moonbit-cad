@@ -1068,4 +1068,21 @@ pub async fn write_output(
       abort("")
     }
   }
+  // Derive a validated explode plan for every package from explode.json, then
+  // honour `--check-explode` here. `derive_explode_plan.py` keeps any
+  // stack-authored plan (labels, hosts, reasons) written by the example.
+  match output.build_package {
+    Some(dir) =>
+      if @fs.exists(dir + "/exploded.step") && @fs.exists(dir + "/explode.json") {
+        let _ = @process.run("python3", ["scripts/derive_explode_plan.py", dir])
+        if output.check_explode {
+          let code = @process.run("python3", ["scripts/check_explode.py", dir])
+          if code != 0 {
+            @cli.eprintln("error: explode plan validation failed")
+            abort("")
+          }
+        }
+      }
+    None => ()
+  }
 }

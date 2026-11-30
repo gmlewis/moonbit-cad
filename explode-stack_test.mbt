@@ -24,8 +24,14 @@ test "ExplodeStack separates coaxial layers with zero bounding-box overlap" {
     .add(moteus)
 
   let exploded = @cad.ExplodeStack::z_axis(anchor="ACT-HOUSING", gap_mm=20.0)
-    .above_list(["gearbox", "output_cover"])
-    .below_list(["bldc_motor", "moteus"])
+    .group(label="gear train", patterns=["gearbox"])
+    .group(label="output cover", patterns=["output_cover"])
+    .group(label="motor", patterns=["bldc_motor"], side=@cad.ExplodeSide::Below)
+    .group(
+      label="controller",
+      patterns=["moteus"],
+      side=@cad.ExplodeSide::Below,
+    )
     .apply(design)
 
   let (_, _, _, _, h_z0, h_z1) = exploded.nodes[0].bounding_box()
@@ -46,7 +52,7 @@ test "ExplodeStack separates coaxial layers with zero bounding-box overlap" {
 }
 
 ///|
-test "ExplodeStack above_where / below_where separates upper and lower inserts" {
+test "group predicates separate upper and lower inserts" {
   let housing = @step_cad.Cylinder::new(35.0, 30.0).with_name("housing")
   let top_ins = @step_cad.Cylinder::new(2.3, 5.7)
     .with_name("HEATSET_M3_0")
@@ -61,8 +67,17 @@ test "ExplodeStack above_where / below_where separates upper and lower inserts" 
     .add(bot_ins)
 
   let stack = @cad.ExplodeStack::z_axis(anchor="housing", gap_mm=15.0)
-    .above_where(["HEATSET"], fn(n) { n.tz > 0.0 })
-    .below_where(["HEATSET"], fn(n) { n.tz <= 0.0 })
+    .group(
+      label="top inserts",
+      patterns=["HEATSET"],
+      predicate=Some(fn(n) { n.tz > 0.0 }),
+    )
+    .group(
+      label="bottom inserts",
+      patterns=["HEATSET"],
+      predicate=Some(fn(n) { n.tz <= 0.0 }),
+      side=@cad.ExplodeSide::Below,
+    )
 
   let offs = stack.offsets(design)
   assert_eq(offs.length(), 3)

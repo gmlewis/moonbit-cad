@@ -45,6 +45,24 @@ class ExplodeWiringTest(unittest.TestCase):
         self.assertIn("check_docs.py", text)
         self.assertIn("check_explode.py --all", text)
 
+    def test_generated_artifact_tests_skip_on_clean_checkout(self):
+        """A fresh clone has no build/ directory; test-all.sh must stay green."""
+        import shutil
+
+        with tempfile.TemporaryDirectory() as tmp:
+            t = Path(tmp)
+            scripts = t / "scripts"
+            scripts.mkdir()
+            shutil.copy(REPO / "scripts" / "plan_files_test.py", scripts / "plan_files_test.py")
+            result = subprocess.run(
+                [sys.executable, str(scripts / "plan_files_test.py")],
+                capture_output=True,
+                text=True,
+                cwd=t,
+            )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("skipped", (result.stdout + result.stderr).lower())
+
     def test_glb_script_embedding_works_on_a_temp_package(self):
         """A package with an explode-plan.md gains the generated section."""
         script = REPO / "scripts" / "step_to_glb.py"

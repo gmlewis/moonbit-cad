@@ -1,20 +1,27 @@
 ///|
 /// Declarative coaxial `ExplodeStack` builder for collision-free exploded views.
 ///
-/// Replaces hand-written 60-line `if name.contains(...)` chains with a readable
-/// stack spec that automatically computes non-overlapping offsets along `X`,
-/// `Y`, or `Z` from each layer's real assembled bounding box:
+/// Replaces hand-written `if name.contains(...)` chains with a readable stack
+/// of labelled `group()` layers that automatically computes non-overlapping
+/// offsets along `X`, `Y`, or `Z` from each layer's real assembled bounding box:
 ///
 /// ```moonbit
 /// let exploded = ExplodeStack::z_axis(anchor="ACT-HOUSING", gap_mm=18.0)
-///   .above_list(["gearbox", "bearing-688", "pin_washer", "carrier", "output_cover", "bearing-608", "output_flange"])
-///   .below_list(["rotor_adapter", "motor", "motor_plate", "standoff", "moteus"])
+///   .group(label="gear train", patterns=["gearbox", "bearing-688"], reason="lift off housing")
+///   .group(label="output", patterns=["output_cover", "output_flange"])
+///   .group(label="motor", patterns=["motor", "rotor_adapter"], side=Below)
+///   .group(label="controller", patterns=["moteus"], side=Below)
 ///   .apply(assembled_design)
 /// ```
 ///
-/// Use `diagnostics()` (or `offsets_checked()`) to verify that every node is
-/// classified, every layer matched something, and every `host` assertion holds.
-/// `placements()` returns the computed final world-space spans in millimetres.
+/// `group()` is the single layer builder: use `side~` for layers below the
+/// anchor, `predicate~`/`match_mode~` to split nodes sharing a pattern,
+/// `slide_mm~`, `color~` and a validated `host~` for fastener groups.
+/// `offsets()` and `apply()` are strict — they raise `ExplodeError` on
+/// unclassified nodes, empty layers or a broken host assertion; use
+/// `allow_unmatched()` for intentionally stationary parts and
+/// `diagnostics()`/`placements()`/`describe()`/`plan_json()` to introspect
+/// without raising.
 
 ///|
 /// Axis along which an `ExplodeStack` separates layers.
@@ -22,6 +29,15 @@ pub(all) enum ExplodeAxis {
   AxisX
   AxisY
   AxisZ
+}
+
+///|
+/// Which side of the anchor a layer explodes toward.
+pub(all) enum ExplodeSide {
+  /// Above the anchor, in the `+axis` direction.
+  Above
+  /// Below the anchor, in the `-axis` direction.
+  Below
 }
 
 ///|
@@ -191,176 +207,40 @@ fn ExplodeStack::push_below(
 }
 
 ///|
-/// Appends one layer in the `+axis` direction matching any node whose name
-/// contains any substring in `patterns`.
-pub fn ExplodeStack::above(
-  self : ExplodeStack,
-  patterns : Array[String],
-  gap_mm? : Double,
-  host? : String,
-) -> ExplodeStack {
-  self.push_above(ExplodeLayer::make(patterns, gap_mm, None, host~))
-}
-
-///|
-/// Appends a single-substring layer in the `+axis` direction. `host` names the
-/// part this layer is fastened to; `diagnostics()` validates the assertion.
-pub fn ExplodeStack::above_one(
-  self : ExplodeStack,
-  pattern : String,
-  gap_mm? : Double,
-  host? : String,
-) -> ExplodeStack {
-  self.push_above(ExplodeLayer::make([pattern], gap_mm, None, host~))
-}
-
-///|
-/// Appends a filtered layer in the `+axis` direction (e.g. upper vs. lower
-/// heat-set inserts distinguished by `node.tz > 0.0`).
-pub fn ExplodeStack::above_where(
-  self : ExplodeStack,
-  patterns : Array[String],
-  predicate : (@step_cad.SceneNode) -> Bool,
-  gap_mm? : Double,
-) -> ExplodeStack {
-  self.push_above(ExplodeLayer::make(patterns, gap_mm, Some(predicate)))
-}
-
-///|
-/// Appends an exact-name layer in the `+axis` direction. A rename in
-/// `to_design()` then becomes an `empty_layers` error instead of a silent
-/// zero offset.
-pub fn ExplodeStack::above_exact(
-  self : ExplodeStack,
-  patterns : Array[String],
-  gap_mm? : Double,
-  host? : String,
-) -> ExplodeStack {
-  self.push_above(
-    ExplodeLayer::make(patterns, gap_mm, None, match_mode=Exact, host~),
-  )
-}
-
-///|
-/// Appends a glob layer in the `+axis` direction (`*` matches any run).
-pub fn ExplodeStack::above_glob(
-  self : ExplodeStack,
-  patterns : Array[String],
-  gap_mm? : Double,
-  host? : String,
-) -> ExplodeStack {
-  self.push_above(
-    ExplodeLayer::make(patterns, gap_mm, None, match_mode=Glob, host~),
-  )
-}
-
-///|
-/// Drafts a stack from a fastener schedule: one labelled, host-checked layer
-/// per `(schedule_name, node_pattern, host)` record, in the given order.
-/// Used to seed a new example; `diagnostics()` then validates the draft.
-pub fn ExplodeStack::from_fasteners(
-  self : ExplodeStack,
-  groups : Array[(String, String, String)],
-) -> ExplodeStack {
-  let mut out = self
-  for g in groups {
-    out = out.group(
-      label=g.0,
-      patterns=[g.1],
-      reason="fastener group clamping \{g.2}",
-      host=g.2,
-    )
-  }
-  out
-}
-
-///|
-/// Appends each substring in `patterns` as its own sequential `+axis` layer.
-pub fn ExplodeStack::above_list(
-  self : ExplodeStack,
-  patterns : Array[String],
-) -> ExplodeStack {
-  let mut out = self
-  for pat in patterns {
-    out = out.above_one(pat)
-  }
-  out
-}
-
-///|
-/// Appends a named `+axis` group. All patterns share one layer and therefore
-/// one offset; `slide_mm` moves the whole subassembly off the main axis and
-/// `color~` gives it a role colour. `host` is a validated fastener assertion.
+/// Appends a named group — the single way to declare an exploded layer. All
+/// patterns share one layer and therefore one offset. `side` picks above or
+/// below the anchor; `slide_mm` moves the whole subassembly off the main axis;
+/// `color~` gives it a role colour; `predicate~` filters nodes that share a
+/// name pattern; `host` is a validated fastener assertion.
 pub fn ExplodeStack::group(
   self : ExplodeStack,
   label~ : String,
   patterns~ : Array[String],
+  side~ : ExplodeSide = Above,
   slide_mm~ : (Double, Double, Double) = (0.0, 0.0, 0.0),
   reason~ : String = "",
   host~ : String = "",
   color~ : @step_cad.Rgb? = None,
+  predicate~ : ((@step_cad.SceneNode) -> Bool)? = None,
   match_mode~ : MatchMode = Contains,
   gap_mm? : Double,
 ) -> ExplodeStack {
   let host_opt = if host == "" { None } else { Some(host) }
-  self.push_above(
-    ExplodeLayer::make(
-      patterns,
-      gap_mm,
-      None,
-      match_mode~,
-      label~,
-      reason~,
-      slide_mm~,
-      color~,
-      host=host_opt,
-    ),
+  let layer = ExplodeLayer::make(
+    patterns,
+    gap_mm,
+    predicate,
+    match_mode~,
+    label~,
+    reason~,
+    slide_mm~,
+    color~,
+    host=host_opt,
   )
-}
-
-///|
-/// Appends one layer in the `-axis` direction matching any node whose name
-/// contains any substring in `patterns`.
-pub fn ExplodeStack::below(
-  self : ExplodeStack,
-  patterns : Array[String],
-  gap_mm? : Double,
-) -> ExplodeStack {
-  self.push_below(ExplodeLayer::make(patterns, gap_mm, None))
-}
-
-///|
-/// Appends a single-substring layer in the `-axis` direction.
-pub fn ExplodeStack::below_one(
-  self : ExplodeStack,
-  pattern : String,
-  gap_mm? : Double,
-) -> ExplodeStack {
-  self.push_below(ExplodeLayer::make([pattern], gap_mm, None))
-}
-
-///|
-/// Appends a filtered layer in the `-axis` direction.
-pub fn ExplodeStack::below_where(
-  self : ExplodeStack,
-  patterns : Array[String],
-  predicate : (@step_cad.SceneNode) -> Bool,
-  gap_mm? : Double,
-) -> ExplodeStack {
-  self.push_below(ExplodeLayer::make(patterns, gap_mm, Some(predicate)))
-}
-
-///|
-/// Appends each substring in `patterns` as its own sequential `-axis` layer.
-pub fn ExplodeStack::below_list(
-  self : ExplodeStack,
-  patterns : Array[String],
-) -> ExplodeStack {
-  let mut out = self
-  for pat in patterns {
-    out = out.below_one(pat)
+  match side {
+    Above => self.push_above(layer)
+    Below => self.push_below(layer)
   }
-  out
 }
 
 ///|
@@ -697,7 +577,27 @@ fn layer_offset(
 ///|
 /// Computes collision-free `(dx, dy, dz)` explode offsets (mm) for every node
 /// in `design` (in the same order as `design.nodes()`).
+///
+/// Strict by default: raises `ExplodeError` when `diagnostics()` finds
+/// unclassified nodes, empty layers, a broken host assertion, overlapping
+/// spans, or an undocumented slide. Use `allow_unmatched()` to declare
+/// intentionally stationary nodes, or `placements()` / `plan_json()` for
+/// introspection that must not raise.
 pub fn ExplodeStack::offsets(
+  self : ExplodeStack,
+  design : @step_cad.Design,
+) -> Array[(String, (Double, Double, Double))] raise ExplodeError {
+  let diag = self.diagnostics(design)
+  if !diag.is_ok() {
+    raise ExplodeError(diagnostics_message(diag))
+  }
+  self.offsets_unchecked(design)
+}
+
+///|
+/// Computes offsets without validating. Used by `offsets()` after its check
+/// and by `apply()` after its own check; not part of the public API.
+fn ExplodeStack::offsets_unchecked(
   self : ExplodeStack,
   design : @step_cad.Design,
 ) -> Array[(String, (Double, Double, Double))] {
@@ -767,8 +667,10 @@ pub fn ExplodeStack::placements(
 ) -> Array[LayerPlacement] {
   let comp = self.compute(design)
   let out : Array[LayerPlacement] = []
-  for k in 0..<comp.below.length() {
-    out.push(to_placement(self.axis, self.default_gap_mm, comp.below[k]))
+  let mut b = comp.below.length()
+  while b > 0 {
+    b -= 1
+    out.push(to_placement(self.axis, self.default_gap_mm, comp.below[b]))
   }
   for k in 0..<comp.above.length() {
     out.push(to_placement(self.axis, self.default_gap_mm, comp.above[k]))
@@ -786,7 +688,7 @@ pub(all) struct HostViolation {
 }
 
 ///|
-/// Everything `offsets_checked()` refuses to accept.
+/// Everything the strict `offsets()` refuses to accept.
 pub(all) struct ExplodeDiagnostics {
   /// Non-anchor nodes matched by no layer, minus `allow_unmatched()` entries.
   unmatched : Array[String]
@@ -836,7 +738,7 @@ fn ExplodeStack::is_allowed(self : ExplodeStack, name : String) -> Bool {
 
 ///|
 /// Verifies the stack against a design without raising. `offsets()` keeps its
-/// historical silent behaviour; use `offsets_checked()` to fail loudly.
+/// Historical silent behaviour is gone; `offsets()` now fails loudly.
 pub fn ExplodeStack::diagnostics(
   self : ExplodeStack,
   design : @step_cad.Design,
@@ -989,7 +891,7 @@ pub fn ExplodeStack::diagnostics(
 }
 
 ///|
-/// `offsets_checked()` refuses a stack with classification or host errors.
+/// The strict `offsets()` refuses a stack with classification or host errors.
 pub suberror ExplodeError {
   ExplodeError(String)
 }
@@ -1022,20 +924,6 @@ fn diagnostics_message(diag : ExplodeDiagnostics) -> String {
     msg = msg + "\n  slide without a group label: " + label
   }
   msg
-}
-
-///|
-/// Raises `ExplodeError` when `diagnostics()` finds a problem, otherwise
-/// returns the same array as `offsets()`.
-pub fn ExplodeStack::offsets_checked(
-  self : ExplodeStack,
-  design : @step_cad.Design,
-) -> Array[(String, (Double, Double, Double))] raise ExplodeError {
-  let diag = self.diagnostics(design)
-  if !diag.is_ok() {
-    raise ExplodeError(diagnostics_message(diag))
-  }
-  self.offsets(design)
 }
 
 ///|
@@ -1207,10 +1095,16 @@ pub fn ExplodeStack::plan_json(
 ///|
 /// Returns a new `@step_cad.Design` with every matched node translated by its
 /// collision-free coaxial explode offset, slide, and optional role colour.
+/// Strict by default, like `offsets()`: raises `ExplodeError` on a malformed
+/// stack. Use `allow_unmatched()` for intentionally stationary nodes.
 pub fn ExplodeStack::apply(
   self : ExplodeStack,
   design : @step_cad.Design,
-) -> @step_cad.Design {
+) -> @step_cad.Design raise ExplodeError {
+  let diag = self.diagnostics(design)
+  if !diag.is_ok() {
+    raise ExplodeError(diagnostics_message(diag))
+  }
   let comp = self.compute(design)
   let nodes = design.nodes()
   let mut out = @step_cad.Design::new(

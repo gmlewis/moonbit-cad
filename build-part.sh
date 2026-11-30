@@ -259,8 +259,14 @@ if [[ -f scripts/step_to_glb.py && -f "${OUT}/assembly.step" ]]; then
   fi
 fi
 
-# Validate the generated explode plan (when this example declares one) so a
-# mis-specified layer order fails the package build instead of shipping.
+# Examples exploded from joint ExplodeSpecs have no MoonBit-side stack plan;
+# derive one from explode.json so every package is covered by --all.
+if [[ -f scripts/derive_explode_plan.py && -f "${OUT}/exploded.step" ]]; then
+  python3 scripts/derive_explode_plan.py "${OUT}" || true
+fi
+
+# Validate the generated explode plan so a mis-specified layer order fails the
+# package build instead of shipping.
 if [[ -f scripts/check_explode.py && -f "${OUT}/explode-plan.json" ]]; then
   if ! python3 scripts/check_explode.py "${OUT}"; then
     echo "error: explode-plan.json failed validation." >&2

@@ -10,5 +10,6 @@ python3 scripts/explode_strip_test.py
 python3 scripts/check_docs_test.py
 python3 scripts/explode_wiring_test.py
 python3 scripts/plan_files_test.py
+python3 scripts/derived_plan_test.py
 python3 scripts/check_docs.py
 python3 scripts/check_explode.py --all

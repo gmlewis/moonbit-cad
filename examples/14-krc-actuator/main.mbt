@@ -2327,12 +2327,12 @@ fn krc_explode_stack() -> @cad.ExplodeStack {
 ///|
 /// A display-only exploded view built from the assembled design. The stack
 /// declares every slide and host, so this is a single loop with no name-based
-/// branch; `offsets_checked()` refuses a mis-specified stack at build time.
+/// branch; `offsets()` refuses a mis-specified stack at build time.
 fn exploded_design(
   design : @step_cad.Design,
   name~ : String,
 ) -> @step_cad.Design {
-  let offsets = krc_explode_stack().offsets_checked(design) catch {
+  let offsets = krc_explode_stack().offsets(design) catch {
     @cad.ExplodeError(msg) => abort(msg)
   }
   let nodes = design.nodes()

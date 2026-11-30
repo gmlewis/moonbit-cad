@@ -420,6 +420,11 @@ pub(all) struct ExplodeLayer {
   host : String?
 }
 
+pub(all) enum ExplodeSide {
+  Above
+  Below
+}
+
 #derive(Eq, @debug.Debug)
 pub(all) enum ExplodeSpec {
   AlongMate(Double, Int32)
@@ -438,24 +443,12 @@ pub struct ExplodeStack {
   default_gap_mm : Double
   allowed_unmatched : Array[String]
 }
-pub fn ExplodeStack::above(Self, Array[String], gap_mm? : Double, host? : String) -> Self
-pub fn ExplodeStack::above_exact(Self, Array[String], gap_mm? : Double, host? : String) -> Self
-pub fn ExplodeStack::above_glob(Self, Array[String], gap_mm? : Double, host? : String) -> Self
-pub fn ExplodeStack::above_list(Self, Array[String]) -> Self
-pub fn ExplodeStack::above_one(Self, String, gap_mm? : Double, host? : String) -> Self
-pub fn ExplodeStack::above_where(Self, Array[String], (@gmlewis/step/cad.SceneNode) -> Bool, gap_mm? : Double) -> Self
 pub fn ExplodeStack::allow_unmatched(Self, Array[String]) -> Self
-pub fn ExplodeStack::apply(Self, @gmlewis/step/cad.Design) -> @gmlewis/step/cad.Design
-pub fn ExplodeStack::below(Self, Array[String], gap_mm? : Double) -> Self
-pub fn ExplodeStack::below_list(Self, Array[String]) -> Self
-pub fn ExplodeStack::below_one(Self, String, gap_mm? : Double) -> Self
-pub fn ExplodeStack::below_where(Self, Array[String], (@gmlewis/step/cad.SceneNode) -> Bool, gap_mm? : Double) -> Self
+pub fn ExplodeStack::apply(Self, @gmlewis/step/cad.Design) -> @gmlewis/step/cad.Design raise ExplodeError
 pub fn ExplodeStack::describe(Self, @gmlewis/step/cad.Design) -> String
 pub fn ExplodeStack::diagnostics(Self, @gmlewis/step/cad.Design) -> ExplodeDiagnostics
-pub fn ExplodeStack::from_fasteners(Self, Array[(String, String, String)]) -> Self
-pub fn ExplodeStack::group(Self, label~ : String, patterns~ : Array[String], slide_mm? : (Double, Double, Double), reason? : String, host? : String, color? : @gmlewis/step/cad.Rgb?, match_mode? : MatchMode, gap_mm? : Double) -> Self
-pub fn ExplodeStack::offsets(Self, @gmlewis/step/cad.Design) -> Array[(String, (Double, Double, Double))]
-pub fn ExplodeStack::offsets_checked(Self, @gmlewis/step/cad.Design) -> Array[(String, (Double, Double, Double))] raise ExplodeError
+pub fn ExplodeStack::group(Self, label~ : String, patterns~ : Array[String], side? : ExplodeSide, slide_mm? : (Double, Double, Double), reason? : String, host? : String, color? : @gmlewis/step/cad.Rgb?, predicate? : ((@gmlewis/step/cad.SceneNode) -> Bool)?, match_mode? : MatchMode, gap_mm? : Double) -> Self
+pub fn ExplodeStack::offsets(Self, @gmlewis/step/cad.Design) -> Array[(String, (Double, Double, Double))] raise ExplodeError
 pub fn ExplodeStack::placements(Self, @gmlewis/step/cad.Design) -> Array[LayerPlacement]
 pub fn ExplodeStack::plan_json(Self, @gmlewis/step/cad.Design, example? : String) -> String
 pub fn ExplodeStack::with_anchor(Self, String) -> Self
