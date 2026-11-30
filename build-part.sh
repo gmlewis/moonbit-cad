@@ -259,6 +259,15 @@ if [[ -f scripts/step_to_glb.py && -f "${OUT}/assembly.step" ]]; then
   fi
 fi
 
+# Validate the generated explode plan (when this example declares one) so a
+# mis-specified layer order fails the package build instead of shipping.
+if [[ -f scripts/check_explode.py && -f "${OUT}/explode-plan.json" ]]; then
+  if ! python3 scripts/check_explode.py "${OUT}"; then
+    echo "error: explode-plan.json failed validation." >&2
+    exit 1
+  fi
+fi
+
 # Multi-angle contact sheet referenced by START-HERE.html's visual overview.
 # render_views.py warns and succeeds when solidcraft-cli is unavailable.
 if [[ -f scripts/render_views.py ]]; then

@@ -2027,88 +2027,325 @@ const EXPLODE_GAP : Double = 10.0
 const EXPLODE_SLIDE_Y : Double = -135.0
 
 ///|
-/// The exploded view's ordered layers. `ExplodeStack` measures each layer's
-/// real Z extent and spaces it above the bottom cover (the stationary base), so
-/// the stack is collision-free and reads bottom-to-top in assembly order.
-///
-/// A layer with several patterns keeps them together: the output pins stay in
-/// their bushings, the ring pins stay in their bushings, and the controller
-/// stays with its thermal pads. Each bearing is lifted up out of the housing it
-/// seats in, and every screw group leaves along its own insertion axis.
-fn krc_explode_stack() -> @cad.ExplodeStack {
-  @cad.ExplodeStack::z_axis(anchor="krc_cover_cover_body", gap_mm=EXPLODE_GAP)
-  // Bottom cover, assembled upward: inserts pressed into the dish, the fan in
-  // its pocket, its retaining plate, then the plate screws.
-  .above_list(["krc_cover_insert_d4", "krc_cover_insert_d5"])
-  .above_where(["krc_cover_fan"], fn(n) { !n.name.contains("fan_cover") })
-  .above_one("krc_cover_fan_cover")
-  .above_one("krc_cover_m3x5")
-  // Side-mounted controller (slid out sideways in `exploded_design`).
-  .above(["krc_pcb_", "krc_thermal_pad_"])
-  // The vendored motor core is one purchased unit, so its three internal M3x16
-  // stator/core mounting screws (inner bolt circle, r = 25.4, heads recessed in
-  // counterbores at the top of the motor) travel with it in this same layer
-  // instead of forming a separate floating layer of fasteners.
-  .above(["krc_custom_motor_", "krc_housing_m3x16"])
-  // The three M3x8 screws on the outer bolt circle (r = 50.45) pass through the
-  // motor flange into the cover's D5 brass inserts. They hold the motor in
-  // place and are pulled straight up along their insertion axis, so they sit
-  // directly above the motor core.
-  .above_one("krc_housing_m3x8")
-  .above_one("krc_housing_bearing_top")
-  // Output stage, in nesting order: the six shoulder bolts with their
-  // bushings, the carrier disc they pass through, the 6810 inner bearing
-  // lifted off the carrier, then the KRC-HOUSING-IN cup that houses the
-  // bearing lifted off above it.
-  .above(["krc_output_m3x17_21", "krc_output_output_bush"])
-  .above_one("krc_output_output_body_bottom")
-  .above_one("bearing_50_65_in_")
-  .above_one("krc_ring_gear_housing_in")
-  // The eccentric shaft lifts out of the ring with its four 6703 rotor
-  // bearings still on it.
-  .above_where(["krc_rotor_"], fn(n) { !n.name.contains("m3x30") })
-  // The two M3x30 rotor screws pass down through the shaft's r = 1.65 mm
-  // passages and thread into the motor, clamping the eccentric shaft to it.
-  // Their heads sit at the top of the shaft, so they are pulled straight up
-  // out of it into the layer directly above.
-  .above_one("krc_rotor_m3x30")
-  .above_one("krc_disk1_")
-  .above_one("krc_disk2_")
-  .above(["krc_ring_gear_ring_pin", "krc_ring_gear_ring_bush"])
-  .above_one("krc_housing_front_")
-  .above_one("bearing_50_65_front_")
-  .above_one("krc_output_insert_m3")
-  .above_one("krc_output_output_body_top")
-  .above_one("krc_ring_gear_m3x45")
+/// One purchased screw group. The fastener schedule, the BOM and the exploded
+/// stack all read this table, so a host or insertion direction cannot drift
+/// between them.
+pub(all) struct ScrewGroup {
+  schedule_name : String
+  part_number : String
+  description : String
+  node_pattern : String
+  /// Fully qualified node name this group clamps.
+  host : String
+  /// Part the shank passes through before reaching the host.
+  through : String
+  insertion : @cad.InsertAxis
+  quantity : Int32
+  length_mm : Double
+  torque_nm : Double
+  unit_cost_usd : Double
+  references : Array[String]
+  /// Why the group sits where it does in the exploded view.
+  reason : String
 }
 
 ///|
-/// A display-only exploded view built from the assembled design. The side
-/// controller keeps its stack level but slides out sideways; every other
-/// layer moves only along Z.
+fn krc_screw_groups() -> Array[ScrewGroup] {
+  [
+    {
+      schedule_name: "housing_m3x16_screws",
+      part_number: "ISO4762-M3x16",
+      description: "ISO 4762 socket head cap screw M3 x 16 mm",
+      node_pattern: "krc_housing_m3x16",
+      host: "krc_custom_motor_custom_motor",
+      through: "krc_housing_bearing_top",
+      insertion: @cad.InsertAxis::PlusZ,
+      quantity: 3,
+      length_mm: 16.0,
+      torque_nm: 0.6,
+      unit_cost_usd: 0.35,
+      references: ["housing"],
+      reason: "internal stator/core screws travel with the vendored motor unit",
+    },
+    {
+      schedule_name: "housing_m3x8_screws",
+      part_number: "ISO4762-M3x8",
+      description: "ISO 4762 socket head cap screw M3 x 8 mm",
+      node_pattern: "krc_housing_m3x8",
+      host: "krc_custom_motor_custom_motor",
+      through: "krc_cover_insert_d5",
+      insertion: @cad.InsertAxis::PlusZ,
+      quantity: 3,
+      length_mm: 8.0,
+      torque_nm: 0.6,
+      unit_cost_usd: 0.30,
+      references: ["housing"],
+      reason: "flange screws into the cover D5 inserts hold the motor in place",
+    },
+    {
+      schedule_name: "rotor_m3x30_screws",
+      part_number: "ISO4762-M3x30",
+      description: "ISO 4762 socket head cap screw M3 x 30 mm",
+      node_pattern: "krc_rotor_m3x30",
+      host: "krc_custom_motor_custom_motor",
+      through: "krc_rotor_eccentric_shaft",
+      insertion: @cad.InsertAxis::PlusZ,
+      quantity: 2,
+      length_mm: 30.0,
+      torque_nm: 0.6,
+      unit_cost_usd: 0.55,
+      references: ["custom_motor"],
+      reason: "clamp the eccentric shaft to the motor; heads sit on the shaft top",
+    },
+    {
+      schedule_name: "output_m3x17_21_screws",
+      part_number: "SHOULDER-M3-17-21",
+      description: "M3 shoulder bolt, 17 mm shoulder / 21 mm thread",
+      node_pattern: "krc_output_m3x17_21",
+      host: "krc_output_output_body_top",
+      through: "krc_output_output_body_bottom",
+      insertion: @cad.InsertAxis::MinusZ,
+      quantity: 6,
+      length_mm: 21.0,
+      torque_nm: 0.6,
+      unit_cost_usd: 2.0,
+      references: ["output_body_top"],
+      reason: "shoulder bolts carry the disks and thread into the output hub",
+    },
+    {
+      schedule_name: "ring_m3x45_screws",
+      part_number: "ISO4762-M3x45",
+      description: "ISO 4762 socket head cap screw M3 x 45 mm",
+      node_pattern: "krc_ring_gear_m3x45",
+      host: "krc_ring_gear_housing_in",
+      through: "krc_housing_front_housing_front",
+      insertion: @cad.InsertAxis::PlusZ,
+      quantity: 6,
+      length_mm: 45.0,
+      torque_nm: 0.6,
+      unit_cost_usd: 0.80,
+      references: ["ring_gear"],
+      reason: "long bolts clamp the two ring-housing halves together",
+    },
+    {
+      schedule_name: "cover_m3x5_screws",
+      part_number: "ISO4762-M3x5",
+      description: "ISO 4762 socket head cap screw M3 x 5 mm",
+      node_pattern: "krc_cover_m3x5",
+      host: "krc_cover_fan_cover",
+      through: "krc_cover_fan",
+      insertion: @cad.InsertAxis::PlusZ,
+      quantity: 2,
+      length_mm: 5.0,
+      torque_nm: 0.6,
+      unit_cost_usd: 0.25,
+      references: ["fan_cover"],
+      reason: "short screws hold the fan retaining plate in the cover dish",
+    },
+  ]
+}
+
+///|
+/// Looks up one screw group by schedule name. Aborts on a typo so the fastener
+/// schedule and the exploded stack cannot silently disagree.
+fn screw_group(name : String) -> ScrewGroup {
+  for g in krc_screw_groups() {
+    if g.schedule_name == name {
+      return g
+    }
+  }
+  abort("error: unknown KRC screw group " + name)
+}
+
+///|
+/// The exploded view's ordered layers. Every layer carries a label and a
+/// reason, so `describe()` generates the guide text from this spec instead of
+/// a hand-written bullet list. Screw layers read their host and reason from
+/// `krc_screw_groups()`; `diagnostics()` validates every one.
+fn krc_explode_stack() -> @cad.ExplodeStack {
+  let m3x16 = screw_group("housing_m3x16_screws")
+  let m3x8 = screw_group("housing_m3x8_screws")
+  let m3x30 = screw_group("rotor_m3x30_screws")
+  let shoulder = screw_group("output_m3x17_21_screws")
+  let m3x45 = screw_group("ring_m3x45_screws")
+  let m3x5 = screw_group("cover_m3x5_screws")
+  @cad.ExplodeStack::z_axis(anchor="krc_cover_cover_body", gap_mm=EXPLODE_GAP)
+  .group(
+    label="cover d4 inserts",
+    patterns=["krc_cover_insert_d4_*"],
+    match_mode=@cad.MatchMode::Glob,
+    reason="pressed into the cover dish",
+    host="krc_cover_cover_body",
+  )
+  .group(
+    label="cover d5 inserts",
+    patterns=["krc_cover_insert_d5_*"],
+    match_mode=@cad.MatchMode::Glob,
+    reason="threaded seats for the motor flange screws",
+    host="krc_cover_cover_body",
+  )
+  .group(
+    label="fan",
+    patterns=["krc_cover_fan"],
+    match_mode=@cad.MatchMode::Exact,
+    reason="cooling fan lifted out of its pocket",
+    host="krc_cover_cover_body",
+  )
+  .group(
+    label="fan cover",
+    patterns=["krc_cover_fan_cover"],
+    match_mode=@cad.MatchMode::Exact,
+    reason="retaining plate over the fan",
+    host="krc_cover_fan",
+  )
+  .group(
+    label="cover m3x5 screws",
+    patterns=[m3x5.node_pattern + "_*"],
+    match_mode=@cad.MatchMode::Glob,
+    reason=m3x5.reason,
+    host=m3x5.host,
+  )
+  .group(
+    label="controller",
+    patterns=["krc_pcb_*", "krc_thermal_pad_*"],
+    match_mode=@cad.MatchMode::Glob,
+    slide_mm=(0.0, EXPLODE_SLIDE_Y, 0.0),
+    reason="board and bonded thermal pads leave through the -Y side opening",
+  )
+  .group(
+    label="motor core",
+    patterns=["krc_custom_motor_*", m3x16.node_pattern + "_*"],
+    match_mode=@cad.MatchMode::Glob,
+    reason=m3x16.reason,
+    host=m3x16.host,
+  )
+  .group(
+    label="motor m3x8 flange screws",
+    patterns=[m3x8.node_pattern + "_*"],
+    match_mode=@cad.MatchMode::Glob,
+    reason=m3x8.reason,
+    host=m3x8.host,
+  )
+  .group(
+    label="top bearing",
+    patterns=["krc_housing_bearing_top"],
+    match_mode=@cad.MatchMode::Exact,
+    reason="6703 bearing lifted off the motor hub",
+  )
+  .group(
+    label="output shoulder bolts",
+    patterns=[shoulder.node_pattern + "_*", "krc_output_output_bush_*"],
+    match_mode=@cad.MatchMode::Glob,
+    reason=shoulder.reason,
+    host=shoulder.host,
+  )
+  .group(
+    label="output carrier",
+    patterns=["krc_output_output_body_bottom"],
+    match_mode=@cad.MatchMode::Exact,
+    reason="carrier disc the shoulder bolts pass through",
+  )
+  .group(
+    label="inner 6810 bearing",
+    patterns=["bearing_50_65_in_*"],
+    match_mode=@cad.MatchMode::Glob,
+    reason="bearing lifted off the carrier it rides on",
+    host="krc_output_output_body_bottom",
+  )
+  .group(
+    label="KRC-HOUSING-IN",
+    patterns=["krc_ring_gear_housing_in"],
+    match_mode=@cad.MatchMode::Exact,
+    reason="inner cup that houses the bearing, lifted off above it",
+    host="bearing_50_65_in",
+  )
+  .group(
+    label="eccentric shaft",
+    patterns=["krc_rotor_eccentric_shaft", "krc_rotor_rotor_bearing_*"],
+    match_mode=@cad.MatchMode::Glob,
+    reason="shaft lifts out with its four 6703 rotor bearings still on it",
+  )
+  .group(
+    label="shaft m3x30 screws",
+    patterns=[m3x30.node_pattern + "_*"],
+    match_mode=@cad.MatchMode::Glob,
+    reason=m3x30.reason,
+    host=m3x30.through,
+  )
+  .group(
+    label="disk 1",
+    patterns=["krc_disk1_*"],
+    match_mode=@cad.MatchMode::Glob,
+    reason="lower nine-lobe cycloidal disk",
+  )
+  .group(
+    label="disk 2",
+    patterns=["krc_disk2_*"],
+    match_mode=@cad.MatchMode::Glob,
+    reason="upper nine-lobe cycloidal disk",
+  )
+  .group(
+    label="ring pins",
+    patterns=["krc_ring_gear_ring_pin_*", "krc_ring_gear_ring_bush_*"],
+    match_mode=@cad.MatchMode::Glob,
+    reason="ring pins stay in their bushings",
+  )
+  .group(
+    label="KRC-HOUSING-FRONT",
+    patterns=["krc_housing_front_*"],
+    match_mode=@cad.MatchMode::Glob,
+    reason="front dish lifted off the ring pins",
+  )
+  .group(
+    label="front 6810 bearing",
+    patterns=["bearing_50_65_front_*"],
+    match_mode=@cad.MatchMode::Glob,
+    reason="front output bearing lifted out of the front dish",
+  )
+  .group(
+    label="output inserts",
+    patterns=["krc_output_insert_m3_*"],
+    match_mode=@cad.MatchMode::Glob,
+    reason="heat-set inserts lifted out of the output hub",
+    host="krc_output_output_body_top",
+  )
+  .group(
+    label="KRC-OUTPUT-TOP",
+    patterns=["krc_output_output_body_top"],
+    match_mode=@cad.MatchMode::Exact,
+    reason="printed output hub",
+  )
+  .group(
+    label="ring m3x45 screws",
+    patterns=[m3x45.node_pattern + "_*"],
+    match_mode=@cad.MatchMode::Glob,
+    reason=m3x45.reason,
+    host=m3x45.host,
+  )
+}
+
+///|
+/// A display-only exploded view built from the assembled design. The stack
+/// declares every slide and host, so this is a single loop with no name-based
+/// branch; `offsets_checked()` refuses a mis-specified stack at build time.
 fn exploded_design(
   design : @step_cad.Design,
   name~ : String,
 ) -> @step_cad.Design {
-  let offsets = krc_explode_stack().offsets(design)
+  let offsets = krc_explode_stack().offsets_checked(design) catch {
+    @cad.ExplodeError(msg) => abort(msg)
+  }
   let nodes = design.nodes()
   let mut out = @step_cad.Design::new(
     name~,
     description="Exploded, color-coded view",
   )
   for i in 0..<nodes.length() {
-    let node = nodes[i]
     let (dx, dy, dz) = offsets[i].1
-    let slide_y = if node.name.contains("krc_pcb_") ||
-      node.name.contains("krc_thermal_pad_") {
-      EXPLODE_SLIDE_Y
-    } else {
-      0.0
-    }
     out = out.add(
-      node
-      .with_color(explode_color(node.name))
-      .translate(x=dx, y=dy + slide_y, z=dz),
+      nodes[i]
+      .with_color(explode_color(nodes[i].name))
+      .translate(x=dx, y=dy, z=dz),
     )
   }
   out
@@ -2173,88 +2410,28 @@ fn explode_color(name : String) -> @step_cad.Rgb {
 /// Adds the fastener schedule for the imported screw and bearing compounds so
 /// the BOM and assembly guide carry the right purchased quantities.
 fn add_fasteners(comp : @cad.Component) -> @cad.Component {
-  let screws = [
-    (
-      "housing_m3x16_screws",
-      "M3",
-      16.0,
-      3,
-      "ISO4762-M3x16",
-      "ISO 4762 socket head cap screw M3 x 16 mm",
-      0.35,
-      ["housing"],
-    ),
-    (
-      "housing_m3x8_screws",
-      "M3",
-      8.0,
-      3,
-      "ISO4762-M3x8",
-      "ISO 4762 socket head cap screw M3 x 8 mm",
-      0.30,
-      ["housing"],
-    ),
-    (
-      "rotor_m3x30_screws",
-      "M3",
-      30.0,
-      2,
-      "ISO4762-M3x30",
-      "ISO 4762 socket head cap screw M3 x 30 mm",
-      0.55,
-      ["custom_motor"],
-    ),
-    (
-      "output_m3x17_21_screws",
-      "M3",
-      21.0,
-      6,
-      "SHOULDER-M3-17-21",
-      "M3 shoulder bolt, 17 mm shoulder, 21 mm overall",
-      2.0,
-      ["output_body_top"],
-    ),
-    (
-      "ring_m3x45_screws",
-      "M3",
-      45.0,
-      6,
-      "ISO4762-M3x45",
-      "ISO 4762 socket head cap screw M3 x 45 mm",
-      0.80,
-      ["ring_gear"],
-    ),
-    (
-      "cover_m3x5_screws",
-      "M3",
-      5.0,
-      2,
-      "ISO4762-M3x5",
-      "ISO 4762 socket head cap screw M3 x 5 mm",
-      0.25,
-      ["fan_cover"],
-    ),
-  ]
   let mut out = comp
-  for s in screws {
+  for g in krc_screw_groups() {
     let part = @cad.PartMeta::new(
-      s.4,
-      description=s.5,
+      g.part_number,
+      description=g.description,
       material="steel",
       process="purchased",
-      unit_cost_usd=s.6,
+      unit_cost_usd=g.unit_cost_usd,
     )
     out = out.add_fastener(
       @cad.Fastener::new(
-        s.0,
+        g.schedule_name,
         @cad.FastenerKind::Screw,
-        thread=s.1,
-        length_mm=s.2,
+        thread="M3",
+        length_mm=g.length_mm,
         engagement_mm=4.0,
-        quantity=s.3,
-        torque_nm=0.6,
-        references=s.7,
+        quantity=g.quantity,
+        torque_nm=g.torque_nm,
+        references=g.references,
         part=Some(part),
+        host=g.host,
+        insertion=g.insertion,
       ),
     )
   }
@@ -3161,10 +3338,9 @@ async fn main {
       }
   }
   if exploded_target is Some(_) || explode {
-    let exploded = exploded_design(
-      assembly.to_design(joint_positions=positions),
-      name="14-krc-actuator-exploded",
-    )
+    let design = assembly.to_design(joint_positions=positions)
+    let stack = krc_explode_stack()
+    let exploded = exploded_design(design, name="14-krc-actuator-exploded")
     let text = exploded.to_instanced_step_string(
       assembly_name="14-krc-actuator-exploded",
     )
@@ -3177,6 +3353,28 @@ async fn main {
         Some(path) => @step_cad.write_text_file(text, Some(path))
         None => ()
       }
+    }
+    // Generated prose and machine-readable placement data live in the build
+    // package, never in committed Markdown. `check_explode.py` consumes these.
+    match output.build_package {
+      Some(dir) => {
+        @step_cad.write_text_file(
+          stack.plan_json(design, example="14-krc-actuator"),
+          Some(dir + "/explode-plan.json"),
+        )
+        @step_cad.write_text_file(
+          stack.describe(design),
+          Some(dir + "/explode-plan.md"),
+        )
+        if output.check_explode {
+          let code = @process.run("python3", ["scripts/check_explode.py", dir])
+          if code != 0 {
+            @cli.eprintln("error: explode plan validation failed")
+            abort("")
+          }
+        }
+      }
+      None => ()
     }
   }
 }

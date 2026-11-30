@@ -86,6 +86,10 @@ pub fn urdf_to_step_transform(@urdf.Transform) -> @gmlewis/step/cad.Transform
 pub fn urdf_transform_from_mm_deg(x_mm? : Double, y_mm? : Double, z_mm? : Double, rx_deg? : Double, ry_deg? : Double, rz_deg? : Double) -> @urdf.Transform
 
 // Errors
+pub suberror ExplodeError {
+  ExplodeError(String)
+}
+pub impl Show for ExplodeError
 
 // Types and methods
 pub(all) enum ActuatorKind {
@@ -394,10 +398,26 @@ pub(all) enum ExplodeAxis {
   AxisZ
 }
 
+pub(all) struct ExplodeDiagnostics {
+  unmatched : Array[String]
+  empty_layers : Array[(Int32, String)]
+  host_violations : Array[HostViolation]
+  overlapped_layers : Array[(Int32, Int32, Double)]
+  out_of_order : Array[(Int32, Int32)]
+  slide_undeclared : Array[String]
+}
+pub fn ExplodeDiagnostics::is_ok(Self) -> Bool
+
 pub(all) struct ExplodeLayer {
   patterns : Array[String]
   gap_override_mm : Double?
   predicate : ((@gmlewis/step/cad.SceneNode) -> Bool)?
+  match_mode : MatchMode
+  label : String
+  reason : String
+  slide_mm : (Double, Double, Double)
+  color : @gmlewis/step/cad.Rgb?
+  host : String?
 }
 
 #derive(Eq, @debug.Debug)
@@ -416,17 +436,28 @@ pub struct ExplodeStack {
   above_layers : Array[ExplodeLayer]
   below_layers : Array[ExplodeLayer]
   default_gap_mm : Double
+  allowed_unmatched : Array[String]
 }
-pub fn ExplodeStack::above(Self, Array[String], gap_mm? : Double) -> Self
+pub fn ExplodeStack::above(Self, Array[String], gap_mm? : Double, host? : String) -> Self
+pub fn ExplodeStack::above_exact(Self, Array[String], gap_mm? : Double, host? : String) -> Self
+pub fn ExplodeStack::above_glob(Self, Array[String], gap_mm? : Double, host? : String) -> Self
 pub fn ExplodeStack::above_list(Self, Array[String]) -> Self
-pub fn ExplodeStack::above_one(Self, String, gap_mm? : Double) -> Self
+pub fn ExplodeStack::above_one(Self, String, gap_mm? : Double, host? : String) -> Self
 pub fn ExplodeStack::above_where(Self, Array[String], (@gmlewis/step/cad.SceneNode) -> Bool, gap_mm? : Double) -> Self
+pub fn ExplodeStack::allow_unmatched(Self, Array[String]) -> Self
 pub fn ExplodeStack::apply(Self, @gmlewis/step/cad.Design) -> @gmlewis/step/cad.Design
 pub fn ExplodeStack::below(Self, Array[String], gap_mm? : Double) -> Self
 pub fn ExplodeStack::below_list(Self, Array[String]) -> Self
 pub fn ExplodeStack::below_one(Self, String, gap_mm? : Double) -> Self
 pub fn ExplodeStack::below_where(Self, Array[String], (@gmlewis/step/cad.SceneNode) -> Bool, gap_mm? : Double) -> Self
+pub fn ExplodeStack::describe(Self, @gmlewis/step/cad.Design) -> String
+pub fn ExplodeStack::diagnostics(Self, @gmlewis/step/cad.Design) -> ExplodeDiagnostics
+pub fn ExplodeStack::from_fasteners(Self, Array[(String, String, String)]) -> Self
+pub fn ExplodeStack::group(Self, label~ : String, patterns~ : Array[String], slide_mm? : (Double, Double, Double), reason? : String, host? : String, color? : @gmlewis/step/cad.Rgb?, match_mode? : MatchMode, gap_mm? : Double) -> Self
 pub fn ExplodeStack::offsets(Self, @gmlewis/step/cad.Design) -> Array[(String, (Double, Double, Double))]
+pub fn ExplodeStack::offsets_checked(Self, @gmlewis/step/cad.Design) -> Array[(String, (Double, Double, Double))] raise ExplodeError
+pub fn ExplodeStack::placements(Self, @gmlewis/step/cad.Design) -> Array[LayerPlacement]
+pub fn ExplodeStack::plan_json(Self, @gmlewis/step/cad.Design, example? : String) -> String
 pub fn ExplodeStack::with_anchor(Self, String) -> Self
 pub fn ExplodeStack::x_axis(anchor~ : String, gap_mm? : Double) -> Self
 pub fn ExplodeStack::y_axis(anchor~ : String, gap_mm? : Double) -> Self
@@ -442,8 +473,10 @@ pub(all) struct Fastener {
   torque_nm : Double
   references : Array[String]
   part : PartMeta?
+  host : String
+  insertion : InsertAxis
 }
-pub fn Fastener::new(String, FastenerKind, thread? : String, length_mm? : Double, engagement_mm? : Double, quantity? : Int32, torque_nm? : Double, references? : Array[String], part? : PartMeta?) -> Self
+pub fn Fastener::new(String, FastenerKind, thread? : String, length_mm? : Double, engagement_mm? : Double, quantity? : Int32, torque_nm? : Double, references? : Array[String], part? : PartMeta?, host? : String, insertion? : InsertAxis) -> Self
 pub fn Fastener::with_part(Self, PartMeta) -> Self
 
 pub(all) enum FastenerKind {
@@ -497,6 +530,20 @@ pub(all) enum FitClass {
   Interference
 }
 
+pub(all) struct HostViolation {
+  layer_index : Int32
+  label : String
+  host : String
+  message : String
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum InsertAxis {
+  PlusZ
+  MinusZ
+  SlideY(Double)
+}
+
 #derive(@debug.Debug)
 pub(all) struct JointSpec {
   kind : ConnectionKind
@@ -522,6 +569,27 @@ pub(all) struct JointTorque {
   safety_factor : Double
   passive : Bool
   ok : Bool
+}
+
+pub(all) struct LayerPlacement {
+  index : Int32
+  side : Int32
+  label : String
+  reason : String
+  matched_names : Array[String]
+  assembled_span_mm : (Double, Double)
+  final_span_mm : (Double, Double)
+  offset_mm : (Double, Double, Double)
+  declared_gap_mm : Double
+  host : String?
+  slide_mm : (Double, Double, Double)
+  color : @gmlewis/step/cad.Rgb?
+}
+
+pub(all) enum MatchMode {
+  Contains
+  Exact
+  Glob
 }
 
 pub(all) struct MaterialProperties {

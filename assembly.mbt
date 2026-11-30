@@ -374,8 +374,22 @@ pub(all) enum FastenerKind {
 }
 
 ///|
+/// Direction a fastener is installed and therefore removed during an explode.
+#derive(Debug, Eq)
+pub(all) enum InsertAxis {
+  /// Head on +Z, shank along -Z; remove upward.
+  PlusZ
+  /// Head on -Z, shank along +Z; remove downward.
+  MinusZ
+  /// Side-mounted; remove along Y by the given millimetre offset.
+  SlideY(Double)
+}
+
+///|
 /// A fastener schedule entry: thread, length, quantity, torque, and the parts
-/// or mates it joins.
+/// or mates it joins. `host` is the part the fastener clamps; `insertion` says
+/// which way it leaves in an exploded view. Both default so every existing
+/// call site stays source compatible.
 pub(all) struct Fastener {
   name : String
   kind : FastenerKind
@@ -387,6 +401,8 @@ pub(all) struct Fastener {
   torque_nm : Double
   references : Array[String]
   part : PartMeta?
+  host : String
+  insertion : InsertAxis
 }
 
 ///|
@@ -400,6 +416,8 @@ pub fn Fastener::new(
   torque_nm~ : Double = 0.0,
   references~ : Array[String] = [],
   part~ : PartMeta? = None,
+  host~ : String = "",
+  insertion~ : InsertAxis = PlusZ,
 ) -> Fastener {
   {
     name,
@@ -411,6 +429,8 @@ pub fn Fastener::new(
     torque_nm,
     references,
     part,
+    host,
+    insertion,
   }
 }
 

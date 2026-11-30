@@ -1,11 +1,30 @@
 // Generated using `moon info`, DON'T EDIT IT
 package "gmlewis/cad/examples/14-krc-actuator"
 
+import {
+  "gmlewis/cad",
+}
+
 // Values
 
 // Errors
 
 // Types and methods
+pub(all) struct ScrewGroup {
+  schedule_name : String
+  part_number : String
+  description : String
+  node_pattern : String
+  host : String
+  through : String
+  insertion : @cad.InsertAxis
+  quantity : Int32
+  length_mm : Double
+  torque_nm : Double
+  unit_cost_usd : Double
+  references : Array[String]
+  reason : String
+}
 
 // Type aliases
 

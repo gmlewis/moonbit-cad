@@ -107,6 +107,7 @@ pub(all) struct OutputPaths {
   collisions : Bool
   validate : Bool
   validate_meshes : Bool
+  check_explode : Bool
 }
 pub fn OutputPaths::detail_level(Self) -> @gmlewis/step/components/common.DetailLevel
 pub fn OutputPaths::mfg_process(Self) -> @gmlewis/step/components/common.MfgProcess

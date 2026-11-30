@@ -224,6 +224,16 @@ generated artifacts are disposable.
   `~/tools/bin/update-moonbit-version-readme.go` rewrites that block across
   every `../moonbit*` repository; removing or reformatting it breaks the
   update. Do not treat it as a dated status note.
+- Exploded views are declared with `@cad.ExplodeStack`. Give every layer a
+  `label` and `reason`, declare side slides with `group(slide_mm~=...)`, and pass
+  `host~` on fastener layers. `offsets_checked()` refuses a stack with
+  unclassified nodes, empty layers, or a broken host assertion. Generated prose
+  and placement data (`explode-plan.md`, `explode-plan.json`) live in
+  `build/<n>/`; `scripts/check_explode.py` validates them and
+  `scripts/explode_strip.py` prints the layer strip. Do not restate layer order
+  in committed Markdown.
+- `./test-all.sh` also runs the Python tool tests and
+  `scripts/check_docs.py`, which enforces the rules above.
 - User documentation lives in `README.md`, `ROADMAP.md`, and `docs/`.
 - Development-only reference material lives in the ignored scratch files and is
   not published.

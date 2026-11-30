@@ -1,0 +1,181 @@
+///|
+test "Fastener::new defaults host and insertion, and accepts explicit values" {
+  let f = Fastener::new("bolt", FastenerKind::Screw)
+  assert_eq(f.host, "")
+  assert_eq(f.insertion, PlusZ)
+  let g = Fastener::new(
+    "bolt",
+    FastenerKind::Screw,
+    host="krc_custom_motor",
+    insertion=MinusZ,
+  )
+  assert_eq(g.host, "krc_custom_motor")
+  assert_eq(g.insertion, MinusZ)
+}
+
+///|
+/// Small fixture: a stack of discs plus one deliberately unclassified node.
+fn es_design() -> @step_cad.Design {
+  @step_cad.Design::new(name="es")
+  .add(@step_cad.Cylinder::new(10.0, 5.0).with_name("base").translate(z=0.0))
+  .add(@step_cad.Cylinder::new(8.0, 4.0).with_name("bearing").translate(z=7.0))
+  .add(@step_cad.Cylinder::new(6.0, 3.0).with_name("screw").translate(z=14.0))
+  .add(@step_cad.Cylinder::new(2.0, 2.0).with_name("orphan").translate(z=20.0))
+}
+
+///|
+test "placements reports assembled and final spans in millimetres" {
+  let design = es_design()
+  let stack = ExplodeStack::z_axis(anchor="base", gap_mm=10.0)
+    .above_one("bearing")
+    .above_one("screw")
+  let ps = stack.placements(design)
+  assert_eq(ps.length(), 2)
+  assert_eq(ps[0].matched_names, ["bearing"])
+  assert_eq(ps[1].matched_names, ["screw"])
+  // Assembled spans are the fixture Z extents, untouched by the explode.
+  assert_true((ps[0].assembled_span_mm.0 - 7.0).abs() < 1.0e-6)
+  assert_true((ps[0].assembled_span_mm.1 - 11.0).abs() < 1.0e-6)
+  // Final spans are collision-free and separated by at least the declared gap.
+  assert_true(ps[0].final_span_mm.1 + 9.99 <= ps[1].final_span_mm.0)
+  assert_eq(ps[0].declared_gap_mm, 10.0)
+  // offsets() must agree with the Z component of each layer's offset vector.
+  let offs = stack.offsets(design)
+  assert_eq(offs.length(), 4)
+  assert_true((offs[1].1.2 - ps[0].offset_mm.2).abs() < 1.0e-6)
+  assert_true((offs[2].1.2 - ps[1].offset_mm.2).abs() < 1.0e-6)
+}
+
+///|
+test "diagnostics reports unmatched nodes and empty layers" {
+  let design = es_design()
+  let stack = ExplodeStack::z_axis(anchor="base", gap_mm=10.0)
+    .above_one("bearing")
+    .above_one("no_such_part")
+  let diag = stack.diagnostics(design)
+  assert_true(diag.unmatched.contains("orphan"))
+  assert_true(diag.unmatched.contains("screw"))
+  assert_eq(diag.empty_layers.length(), 1)
+  assert_true(!diag.is_ok())
+}
+
+///|
+test "allow_unmatched clears the unmatched report" {
+  let design = es_design()
+  let stack = ExplodeStack::z_axis(anchor="base", gap_mm=10.0)
+    .above_one("bearing")
+    .allow_unmatched(["orphan", "screw"])
+  let diag = stack.diagnostics(design)
+  assert_eq(diag.unmatched.length(), 0)
+}
+
+///|
+test "offsets_checked raises on unmatched nodes and succeeds when clean" {
+  let design = es_design()
+  let stack = ExplodeStack::z_axis(anchor="base", gap_mm=10.0).above_one(
+    "bearing",
+  )
+  let mut raised = false
+  try {
+    let _ = stack.offsets_checked(design)
+  } catch {
+    ExplodeError(_) => raised = true
+  }
+  assert_true(raised)
+  let clean = ExplodeStack::z_axis(anchor="base", gap_mm=10.0)
+    .above_one("bearing")
+    .above_one("screw")
+    .above_one("orphan")
+  assert_eq(clean.offsets_checked(design).length(), 4)
+}
+
+///|
+test "Exact and Glob matching do not swallow longer names" {
+  let design = @step_cad.Design::new(name="es")
+    .add(@step_cad.Cylinder::new(10.0, 5.0).with_name("base").translate(z=0.0))
+    .add(@step_cad.Cylinder::new(4.0, 2.0).with_name("cap").translate(z=7.0))
+    .add(
+      @step_cad.Cylinder::new(4.0, 2.0).with_name("cap_cover").translate(z=10.0),
+    )
+    .add(
+      @step_cad.Cylinder::new(4.0, 2.0).with_name("bolt_a").translate(z=13.0),
+    )
+    .add(
+      @step_cad.Cylinder::new(4.0, 2.0).with_name("bolt_b").translate(z=16.0),
+    )
+  let exact = ExplodeStack::z_axis(anchor="base", gap_mm=10.0).above_exact([
+    "cap",
+  ])
+  assert_eq(exact.diagnostics(design).unmatched, [
+    "cap_cover", "bolt_a", "bolt_b",
+  ])
+  let glob = ExplodeStack::z_axis(anchor="base", gap_mm=10.0).above_glob([
+    "bolt_*",
+  ])
+  assert_eq(glob.diagnostics(design).unmatched, ["cap", "cap_cover"])
+}
+
+///|
+test "group declares slide, label and reason on one layer" {
+  let design = es_design()
+  let stack = ExplodeStack::z_axis(anchor="base", gap_mm=10.0).group(
+    label="controller",
+    patterns=["bearing", "screw"],
+    slide_mm=(0.0, -135.0, 0.0),
+    reason="side bay",
+  )
+  let ps = stack.placements(design)
+  assert_eq(ps.length(), 1)
+  assert_eq(ps[0].label, "controller")
+  assert_eq(ps[0].reason, "side bay")
+  assert_true((ps[0].offset_mm.1 + 135.0).abs() < 1.0e-6)
+  let exploded = stack.apply(design)
+  let (_, _, y0, y1, _, _) = exploded.nodes()[1].bounding_box()
+  assert_true(y0 < -100.0 && y1 < -100.0)
+}
+
+///|
+test "host assertion flags a fastener in the wrong layer" {
+  let design = es_design()
+  let bad = ExplodeStack::z_axis(anchor="base", gap_mm=10.0).above_one(
+    "screw",
+    host="bearing",
+  )
+  assert_true(bad.diagnostics(design).host_violations.length() > 0)
+  let good = ExplodeStack::z_axis(anchor="base", gap_mm=10.0)
+    .above_one("bearing")
+    .above_one("screw", host="bearing")
+  assert_eq(good.diagnostics(design).host_violations.length(), 0)
+}
+
+///|
+test "from_fasteners drafts an order from a fastener schedule" {
+  let groups = [
+    ("cover_m3x5_screws", "cover_m3x5", "fan_cover"),
+    ("housing_m3x8_screws", "housing_m3x8", "custom_motor"),
+    ("rotor_m3x30_screws", "rotor_m3x30", "custom_motor"),
+  ]
+  let stack = ExplodeStack::z_axis(anchor="base", gap_mm=10.0).from_fasteners(
+    groups,
+  )
+  assert_eq(stack.placements(es_design()).length(), 3)
+  let ps = stack.placements(es_design())
+  assert_eq(ps[0].label, "cover_m3x5_screws")
+  assert_eq(ps[0].host, Some("fan_cover"))
+  assert_eq(ps[2].label, "rotor_m3x30_screws")
+}
+
+///|
+test "describe emits layer labels and final spans as Markdown" {
+  let design = es_design()
+  let md = ExplodeStack::z_axis(anchor="base", gap_mm=10.0)
+    .group(
+      label="bearing layer",
+      patterns=["bearing"],
+      reason="lift off the seat",
+    )
+    .describe(design)
+  assert_true(md.contains("bearing layer"))
+  assert_true(md.contains("lift off the seat"))
+  assert_true(md.contains("Final Z"))
+}

@@ -1,5 +1,7 @@
 # gmlewis/cad (MoonBit)
 
+![moonbit step mascot](assets/moonbit-step-mascot.png)
+
 A pluggable parametric CAD and robotics component library for MoonBit. One
 parametric `Component` tree compiles to a STEP assembly, a glTF scene, a URDF
 robot, a ROS 2 bundle, or a complete build package. It combines the STEP

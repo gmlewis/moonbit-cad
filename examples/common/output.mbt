@@ -37,6 +37,7 @@ pub(all) struct OutputPaths {
   collisions : Bool
   validate : Bool
   validate_meshes : Bool
+  check_explode : Bool
 }
 
 ///|
@@ -346,6 +347,12 @@ pub fn with_output_args(spec : Map[String, @cli.Arg]) -> Map[String, @cli.Arg] {
       help="With --validate, also check the URDF bundle meshes (requires --bundle)",
     ),
   )
+  spec.set(
+    "check-explode",
+    @cli.flag(
+      help="Run scripts/check_explode.py on the generated build package",
+    ),
+  )
   spec
 }
 
@@ -383,6 +390,7 @@ pub fn output_paths(args : @cli.Args) -> OutputPaths {
     collisions: args.flag("collisions"),
     validate: args.flag("validate"),
     validate_meshes: args.flag("validate-meshes"),
+    check_explode: args.flag("check-explode"),
   }
 }
 

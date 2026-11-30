@@ -488,7 +488,36 @@ def main(argv: list[str]) -> int:
         max_mb=args.max_mb,
     )
     print(f"  {out_glb} ({size / 1024:.1f} KiB, {parts} animated parts)")
+    if inp.is_dir():
+        embed_explode_plan(inp)
     return 0
+
+
+def embed_explode_plan(package: Path | str) -> bool:
+    """Append the generated explode plan to START-HERE.md, once.
+
+    `explode-plan.md` is written by `@cad.ExplodeStack::describe` into the
+    build package. Committed Markdown stays minimal; the generated prose
+    belongs here so the guide always matches the actual layer order. Returns
+    True when the section was added (or was already present).
+    """
+    package = Path(package)
+    plan = package / "explode-plan.md"
+    guide = package / "START-HERE.md"
+    if not plan.is_file() or not guide.is_file():
+        return False
+    text = guide.read_text(encoding="utf-8")
+    if "## Exploded view" in text:
+        return True
+    body = plan.read_text(encoding="utf-8").strip()
+    section = (
+        "\n\n## Exploded view\n\n"
+        "Generated from `@cad.ExplodeStack::describe`; do not edit by hand.\n\n"
+        + body
+        + "\n"
+    )
+    guide.write_text(text.rstrip() + section, encoding="utf-8")
+    return True
 
 
 if __name__ == "__main__":
