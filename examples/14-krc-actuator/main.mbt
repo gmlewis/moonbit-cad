@@ -2033,29 +2033,45 @@ const EXPLODE_SLIDE_Y : Double = -135.0
 ///
 /// A layer with several patterns keeps them together: the output pins stay in
 /// their bushings, the ring pins stay in their bushings, and the controller
-/// stays with its thermal pads. Each bearing is pulled up out of the housing it
+/// stays with its thermal pads. Each bearing is lifted up out of the housing it
 /// seats in, and every screw group leaves along its own insertion axis.
 fn krc_explode_stack() -> @cad.ExplodeStack {
   @cad.ExplodeStack::z_axis(anchor="krc_cover_cover_body", gap_mm=EXPLODE_GAP)
   // Bottom cover, assembled upward: inserts pressed into the dish, the fan in
-  // its pocket, its retaining plate, then the plate and housing screws.
+  // its pocket, its retaining plate, then the plate screws.
   .above_list(["krc_cover_insert_d4", "krc_cover_insert_d5"])
   .above_where(["krc_cover_fan"], fn(n) { !n.name.contains("fan_cover") })
   .above_one("krc_cover_fan_cover")
   .above_one("krc_cover_m3x5")
-  .above_one("krc_housing_m3x8")
   // Side-mounted controller (slid out sideways in `exploded_design`).
   .above(["krc_pcb_", "krc_thermal_pad_"])
-  // Motor core, then the three M3x16 screws that clamp it into the housing.
-  .above_one("krc_custom_motor_")
-  .above_one("krc_housing_m3x16")
+  // The vendored motor core is one purchased unit, so its three internal M3x16
+  // stator/core mounting screws (inner bolt circle, r = 25.4, heads recessed in
+  // counterbores at the top of the motor) travel with it in this same layer
+  // instead of forming a separate floating layer of fasteners.
+  .above(["krc_custom_motor_", "krc_housing_m3x16"])
+  // The three M3x8 screws on the outer bolt circle (r = 50.45) pass through the
+  // motor flange into the cover's D5 brass inserts. They hold the motor in
+  // place and are pulled straight up along their insertion axis, so they sit
+  // directly above the motor core.
+  .above_one("krc_housing_m3x8")
   .above_one("krc_housing_bearing_top")
-  // Ring housing, then the inner 6810 bearing pulled up out of its seat.
-  .above_one("krc_ring_gear_housing_in")
-  .above_one("bearing_50_65_in_")
+  // Output stage, in nesting order: the six shoulder bolts with their
+  // bushings, the carrier disc they pass through, the 6810 inner bearing
+  // lifted off the carrier, then the KRC-HOUSING-IN cup that houses the
+  // bearing lifted off above it.
   .above(["krc_output_m3x17_21", "krc_output_output_bush"])
   .above_one("krc_output_output_body_bottom")
-  .above_one("krc_rotor_")
+  .above_one("bearing_50_65_in_")
+  .above_one("krc_ring_gear_housing_in")
+  // The eccentric shaft lifts out of the ring with its four 6703 rotor
+  // bearings still on it.
+  .above_where(["krc_rotor_"], fn(n) { !n.name.contains("m3x30") })
+  // The two M3x30 rotor screws pass down through the shaft's r = 1.65 mm
+  // passages and thread into the motor, clamping the eccentric shaft to it.
+  // Their heads sit at the top of the shaft, so they are pulled straight up
+  // out of it into the layer directly above.
+  .above_one("krc_rotor_m3x30")
   .above_one("krc_disk1_")
   .above_one("krc_disk2_")
   .above(["krc_ring_gear_ring_pin", "krc_ring_gear_ring_bush"])

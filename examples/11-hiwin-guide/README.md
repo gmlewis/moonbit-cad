@@ -1,5 +1,7 @@
 # 11 — Hiwin Guide
 
+NOTE that this project has not been built yet and is purely theoretical at this point.
+
 A Hiwin HGR15 linear-guideway rail (`HGR15R400`) with an HGH15CA carriage
 (`HGH15CA`) seated at a named mate 180 mm along the rail. It exercises the
 Hiwin wrappers, their counterbored rail holes and tapped carriage bolt

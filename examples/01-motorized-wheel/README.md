@@ -1,5 +1,7 @@
 # 01 — Motorized wheel (Galileo X wheeled foot)
 
+NOTE that this project has not been built yet and is purely theoretical at this point.
+
 A compact single-stage (`5.33:1`) motorized wheel built from the
 `motorized_gearbox` component, the printed `TIRE-MOUNT-86.3` flange from
 [`../moonbit-17-step`](https://github.com/gmlewis/moonbit-17-step), and a

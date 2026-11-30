@@ -1,5 +1,7 @@
 # 13 — Home Blinds Automated Tilter
 
+NOTE that this project has not been built yet and is purely theoretical at this point.
+
 A lightweight, unobtrusive, battery-powered, ESP32-controlled blind tilter
 designed for standard **2-inch faux-wood Venetian blinds** with dual left-side
 tilt cords and tassels.

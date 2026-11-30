@@ -1,5 +1,7 @@
 # 10 — Maker Store Joint
 
+NOTE that this project has not been built yet and is purely theoretical at this point.
+
 A Maker Store 40 x 40 L plate (`PLATE-40X40L`) with a stack of two metric
 aluminum spacers (`SHIM-SPAC`) over its centre hole, assembled through named
 `Datum` mates. It exercises the Maker Store wrappers, their mate connectors,

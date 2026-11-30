@@ -1,5 +1,7 @@
 # 07 — Roadrunner bipedal wheeled robot
 
+NOTE that this project has not been built yet and is purely theoretical at this point.
+
 Parametric model inspired by the RAI Institute **Roadrunner** 15 kg
 multi-modal bipedal wheeled robot:
 

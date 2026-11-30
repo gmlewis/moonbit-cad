@@ -1,5 +1,7 @@
 # 09-fox-bot — FOX_BOT Wheeled-Quadruped Active-Suspension Robot
 
+NOTE that this project has not been built yet and is purely theoretical at this point.
+
 A parametric wheeled-quadruped modeled after **FOX_BOT** (ATTRACLAB), re-engineered around **8× A12 8318 100KV** brushless outrunner motors, **8× 4-elbow print-in-place herringbone planetary gearboxes** (`@components.a12_planetary_actuator`), **4× `TIRE-MOUNT-86.3`** (`@step_motion.measured_tire_mount`), and **4× 7-inch `WHEEL-7IN` budrash tires** (`@step_motion.measured_tire`).
 
 ## Architecture Highlights

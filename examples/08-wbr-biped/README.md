@@ -1,5 +1,7 @@
 # 08-wbr-biped — Ascento-Inspired 4-Bar Wheeled Bipedal Robot (A12 + 4-Elbow Planetary)
 
+NOTE that this project has not been built yet and is purely theoretical at this point.
+
 A parameterized, 3D-printable wheeled bipedal robot (WBR) inspired by the
 Ascento / POW EKF+LQR wheeled biped (`https://youtu.be/rpD8mo0Jbuc`), scaled
 and engineered around **4× A12 8318 100KV** brushless outrunner motors and

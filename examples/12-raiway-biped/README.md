@@ -1,5 +1,7 @@
 # 12-raiway-biped — Large-Wheeled Bipedal Robot (KAIST RAIWAY-Inspired)
 
+NOTE that this project has not been built yet and is purely theoretical at this point.
+
 Parametric CAD & URDF model inspired by KAIST RAI Lab's **RAIWAY** large-wheeled
 bipedal robot ([video](https://www.youtube.com/watch?v=Ch0divLg64w)), built
 around six **A12 8318 100KV** brushless motors with purpose-matched 4-elbow

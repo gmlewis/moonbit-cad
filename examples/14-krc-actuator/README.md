@@ -1,5 +1,7 @@
 # 14 — KRC Actuator
 
+NOTE that this project has not been built yet and is purely theoretical at this point.
+
 A reproduction of the [KRC Actuator](https://github.com/KoshiroRobot/KRC-Actuator):
 a compact outrunner with an integrated **10:1 cycloidal reducer**, a 14-bit
 MT6816 magnetic encoder, and the KRC_FOC_v2_6 FOC driver board.
@@ -103,18 +105,26 @@ component, as on the real actuator.
 ## Exploded view
 
 `--explode` (and the build package's `exploded.step`) separates every part
-along the direction it is removed:
+upward from the bottom cover along its removal direction:
 
-* the custom motor core (housing, stator, windings, bell and magnets) stays
-  anchored as one vendored unit;
-* the cover body, then the fan, its retaining plate, the screws and inserts
-  drop below the housing, with the fan left between the two cover parts;
-* the controller and thermal pad slide out of the side opening;
-* the ring-pin bushing set and the two 6810 bearings lift off the split ring
-  housing, and the front housing lifts above them;
-* the rotor bearing stack and eccentric shaft rise out of the ring;
-* the two nine-lobe disks, the output hub, its inserts and six shoulder bolts
-  finish the stack at the top.
+* the cover's inserts, fan, retaining plate and two M3x5 screws lift out of the
+  dish;
+* the controller and thermal pads slide out of the side opening;
+* the motor core lifts as one unit: its three internal M3x16 stator/core
+  mounting screws (separate purchased hardware, heads recessed in counterbores
+  at the top of the motor) stay with it rather than forming their own exploded
+  layer;
+* the three M3x8 screws that bolt the motor flange into the cover's D5 inserts
+  are pulled straight up above the motor core;
+* the output stage follows in nesting order — six shoulder bolts and their
+  bushings, the `KRC-OUTPUT-BOTTOM` carrier disc, the inner 6810 bearing lifted
+  off the carrier, and the `KRC-HOUSING-IN` cup that houses the bearing;
+* the `KRC-ECCENTRIC-SHAFT` lifts out with its four 6703 rotor bearings, and
+  the two M3x30 screws that clamp it to the motor are pulled straight up into
+  the layer directly above the shaft;
+* the two nine-lobe disks, ring pins and bushings, front housing, front 6810
+  bearing, output hub with its inserts, and six M3x45 screws finish the stack
+  at the top.
 
 `build-part.sh` writes `assembly.glb` and `explode.json`; the START-HERE page
 animates every part between the assembled and exploded positions.
