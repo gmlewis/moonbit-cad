@@ -59,6 +59,14 @@ prints the full list, including the example-specific options.
   `--bundle`, `--package`, `--bom`, `--plan`, `--report`, `--control`,
   `--pins`, and `--check`.
 
+## Generated file metadata
+
+Every STEP and 3MF file written by this repository records this repository's
+version (from `get_version()`) and the command line that produced it in the
+file's metadata section. STEP files carry a HEADER comment block; 3MF archives
+carry `<metadata>` tags and `Metadata/provenance.json`. The `gmlewis/step`
+writer also stamps its own version, so a model documents both layers.
+
 ## Architecture
 
 A `Component` is a reusable parameterized module with bodies (STEP geometry

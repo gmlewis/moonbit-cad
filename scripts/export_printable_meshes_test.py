@@ -218,5 +218,89 @@ class ExportPrintableMeshesTest(unittest.TestCase):
         self.assertEqual(result.returncode, 2)
 
 
+class VersionMetadataTest(unittest.TestCase):
+    """Every generated STEP/3MF must record this repo's version and command."""
+
+    def setUp(self) -> None:
+        sys.path.insert(0, str(HERE))
+        import export_printable_meshes as printable
+        import step_to_3mf as three_mf
+
+        self.printable = printable
+        self.three_mf = three_mf
+        self.root = HERE.parent
+
+    def test_repo_version_matches_moon_mod(self) -> None:
+        import re
+
+        text = (self.root / "moon.mod").read_text(encoding="utf-8")
+        match = re.search(r'(?m)^version\s*=\s*"([^"]+)"', text)
+        assert match is not None
+        self.assertEqual(
+            self.three_mf.repo_version(self.root), match.group(1)
+        )
+        self.assertEqual(
+            self.printable.repo_version(self.root), match.group(1)
+        )
+
+    def _write_step(self, step: Path) -> None:
+        step.write_text(
+            "ISO-10303-21;\n"
+            "HEADER;\n"
+            "/*\n"
+            "  Version:    0.2.24\n"
+            "  CAD version: 9.8.7\n"
+            "  Command:    ./run-example.sh 13 -o part.step\n"
+            "*/\n"
+            "ENDSEC;\n"
+            "DATA;\n"
+            "ENDSEC;\n"
+            "END-ISO-10303-21;\n",
+            encoding="utf-8",
+        )
+
+    def test_step_header_parsers_read_cad_version(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            step = Path(tmp) / "part.step"
+            self._write_step(step)
+            self.assertEqual(
+                self.three_mf.parse_step_header(step)["version"], "9.8.7"
+            )
+            self.assertEqual(
+                self.printable._parse_step_header(step)["version"], "9.8.7"
+            )
+
+    def test_provenance_records_version_and_command(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            step = Path(tmp) / "part.step"
+            self._write_step(step)
+            for prov in (
+                self.three_mf.build_provenance(
+                    step, "step_to_3mf.py", "fine", False, repo_dir=self.root
+                ),
+                self.printable.build_provenance(step, "fine"),
+            ):
+                self.assertEqual(prov["version"], "9.8.7")
+                self.assertEqual(
+                    prov["command"], "./run-example.sh 13 -o part.step"
+                )
+
+    def test_3mf_metadata_has_version_tag(self) -> None:
+        prov = {"version": "9.8.7", "command": "./run-example.sh 13 --3mf"}
+        entries = dict(self.three_mf._build_metadata_entries(prov, "part"))
+        self.assertEqual(entries["MoonBit:Version"], "9.8.7")
+        self.assertIn("gmlewis/cad 9.8.7", entries["Application"])
+        self.assertIn("Version: 9.8.7", entries["Description"])
+
+        ns = self.printable.MODEL_NS
+        model = (
+            '<?xml version="1.0" encoding="UTF-8"?>\n'
+            f'<model unit="millimeter" xmlns="{ns}"><resources/></model>'
+        ).encode("utf-8")
+        spliced = self.printable._splice_3dmodel_xml(model, prov, "part")
+        self.assertIn(b'name="MoonBit:Version">9.8.7</metadata>', spliced)
+        self.assertIn(b"gmlewis/cad 9.8.7", spliced)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

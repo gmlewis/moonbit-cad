@@ -7,11 +7,12 @@ and/or ``file.export_stl`` (``lay_on_print_faces: true``, ``quality: fine``).
 
 Every generated ``.3mf`` archive is enriched with:
   * Standard 3MF ``<metadata>`` tags inside ``3D/3dmodel.model`` (Title,
-    Application, CreationDate, Description with exact MoonBit command & git
-    commit).
-  * ``Metadata/provenance.json`` storing the exact MoonBit command / argv,
-    parameters, git commit/branch/dirty status, UTC timestamp, source STEP
-    SHA-256, and mesh export settings so any part can be reproduced later.
+    Application, CreationDate, Description with the repository version from
+    ``get_version()``, the exact MoonBit command & git commit).
+  * ``Metadata/provenance.json`` storing the repository version, the exact
+    MoonBit command / argv, parameters, git commit/branch/dirty status, UTC
+    timestamp, source STEP SHA-256, and mesh export settings so any part can
+    be reproduced later.
 
 Usage:
     python3 scripts/export_printable_meshes.py build/08
@@ -56,6 +57,31 @@ def find_solidcraft() -> str | None:
     if home_bin.is_file() and os.access(home_bin, os.X_OK):
         return str(home_bin)
     return shutil.which("solidcraft-cli")
+
+
+def repo_version(repo_root: Path) -> str:
+    """Read the version exposed by the root package's ``get_version()``.
+
+    ``publish-and-tag.sh`` keeps ``version.mbt`` in sync with ``moon.mod``; the
+    latter is the official source of truth, so it is the fallback. Generated
+    STEP files already carry this value, but a third-party STEP has no header
+    stamp, so every 3MF must also be able to record it directly.
+    """
+    try:
+        text = (repo_root / "version.mbt").read_text(encoding="utf-8")
+        match = re.search(r'(?m)^let version = "([^"]+)"', text)
+        if match:
+            return match.group(1)
+    except OSError:
+        pass
+    try:
+        text = (repo_root / "moon.mod").read_text(encoding="utf-8")
+        match = re.search(r'(?m)^version\s*=\s*"([^"]+)"', text)
+        if match:
+            return match.group(1)
+    except OSError:
+        pass
+    return "unknown"
 
 
 def _git_info(cwd: Path) -> dict[str, object]:
@@ -115,6 +141,8 @@ def _parse_step_header(step_path: Path) -> dict[str, object]:
         "repository": "repository",
         "example": "example",
         "command": "command",
+        "version": "version",
+        "cad version": "version",
         "component": "component",
         "standard": "standard",
         "family": "family",
@@ -198,6 +226,7 @@ def build_provenance(
                     for k in (
                         "component",
                         "command",
+                        "version",
                         "argv",
                         "elephant_foot_chamfer_mm",
                     ):
@@ -217,6 +246,12 @@ def build_provenance(
         prov["command"] = command_override
 
     repo_dir = Path(__file__).resolve().parent.parent
+    # Every 3MF records this repository's version and a command line, even for
+    # a third-party STEP with no header stamp and no command override.
+    if not prov.get("version"):
+        prov["version"] = repo_version(repo_dir)
+    if not prov.get("command"):
+        prov["command"] = " ".join(sys.argv)
     git_meta = _git_info(repo_dir)
     if git_meta:
         prov["git"] = git_meta
@@ -283,7 +318,8 @@ def _splice_3dmodel_xml(
     header_end = m_res.start() if m_res is not None else m_model.end()
     header_slice = data[m_model.end() : header_end]
 
-    desc_parts: list[str] = []
+    version = str(prov.get("version") or "unknown")
+    desc_parts: list[str] = [f"Version: {version}"]
     if prov.get("command"):
         desc_parts.append(f"Command: {prov['command']}")
     git_info = prov.get("git")
@@ -295,11 +331,12 @@ def _splice_3dmodel_xml(
 
     entries: list[tuple[str, str]] = [
         ("Title", str(prov.get("source_step", assembly_name))),
-        ("Application", "moonbit-19-cad / solidcraft-cli"),
+        ("Application", f"gmlewis/cad {version} / solidcraft-cli"),
         ("CreationDate", str(prov.get("created_utc", ""))),
     ]
     if desc_parts:
         entries.append(("Description", " | ".join(desc_parts)))
+    entries.append(("MoonBit:Version", version))
     if prov.get("command"):
         entries.append(("MoonBit:Command", str(prov["command"])))
     if prov.get("component"):

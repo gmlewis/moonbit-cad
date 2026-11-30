@@ -58,6 +58,15 @@ fn design_has_boolean(design : @step_cad.Design) -> Bool {
 }
 
 ///|
+/// cad_version_line stamps this repository's version, from `get_version()`,
+/// into every generated STEP HEADER. `gmlewis/step` writes the STEP text and
+/// contributes its own version and the exact command line; this line adds the
+/// version of the module that authored the design.
+fn cad_version_line() -> String {
+  "  CAD version: " + @cad.get_version()
+}
+
+///|
 /// Formats a self-documenting STEP header comment block containing the exact
 /// invocation command and all component parameters (preserving any existing
 /// part-level documentation).
@@ -67,6 +76,7 @@ fn build_step_documentation(comp : @cad.Component, existing : String) -> String 
     "  Repository: https://github.com/gmlewis/moonbit-cad",
     "  Component:  " + comp.display_name(),
     "  Command:    " + @env.args().join(" "),
+    cad_version_line(),
   ]
   if !comp.parameters.is_empty() {
     lines.push("  Parameters:")
@@ -88,8 +98,8 @@ fn build_step_documentation(comp : @cad.Component, existing : String) -> String 
 
 ///|
 /// Writes `provenance.json` next to exported printable STEPs so downstream
-/// `.3mf` mesh exports can embed the exact MoonBit command and parameters used
-/// to generate the parts.
+/// `.3mf` mesh exports can embed the exact MoonBit command, the repository
+/// version, and the parameters used to generate the parts.
 async fn write_provenance_json(dir : String, comp : @cad.Component) -> Unit {
   let argv = @env.args()
   let quoted_args = argv.map(json_quote).join(", ")
@@ -103,6 +113,7 @@ async fn write_provenance_json(dir : String, comp : @cad.Component) -> Unit {
     $|{
     $|  "component": \{json_quote(comp.display_name())},
     $|  "command": \{json_quote(shell_cmd)},
+    $|  "version": \{json_quote(@cad.get_version())},
     $|  "argv": [\{quoted_args}],
     $|  "elephant_foot_chamfer_mm": \{@cad.DEFAULT_ELEPHANT_FOOT_CHAMFER_MM},
     $|  "parameters": \{params_json}
@@ -866,7 +877,9 @@ pub async fn write_output(
       let fk = robot.forward_kinematics(joint_positions~)
       for link in links {
         let world = fk.get(link.name).unwrap_or(@urdf.Transform::identity())
-        let mut design = @step_cad.Design::new(name=link.name)
+        let mut design = @step_cad.Design::new(name=link.name).with_documentation(
+          cad_version_line(),
+        )
         for body in link.bodies {
           design = design.add(
             @cad.transform_scene_node_urdf(body.node, world).with_name(
