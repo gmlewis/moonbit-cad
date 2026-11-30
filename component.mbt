@@ -13,6 +13,10 @@ pub(all) struct BodyPart {
   collisions : Array[@urdf.Collision]
   /// Purchasing/manufacturing metadata for this solid.
   part : PartMeta?
+  /// Shared identity for bodies derived from one library component. All bodies
+  /// with the same `part_group` form one indivisible part in exported designs;
+  /// their separate solids are construction layers, not separate parts.
+  part_group : String?
   /// Cutters applied only when this body is exported as a standalone printable
   /// part. They are evaluated by the OCCT kernel, so an enclosed void becomes a
   /// valid `BREP_WITH_VOIDS` solid; they never enter the nominal flat design,
@@ -68,6 +72,7 @@ pub fn BodyPart::box_mm(
     inertial,
     collisions: [collision],
     part: None,
+    part_group: None,
     print_cutters: [],
   }
 }
@@ -117,6 +122,7 @@ pub fn BodyPart::cylinder_mm(
     inertial,
     collisions: [collision],
     part: None,
+    part_group: None,
     print_cutters: [],
   }
 }
@@ -168,6 +174,7 @@ pub fn BodyPart::tube_mm(
     inertial,
     collisions: [collision],
     part: None,
+    part_group: None,
     print_cutters: [],
   }
 }
@@ -246,6 +253,7 @@ pub fn BodyPart::extruded_profile_mm(
     inertial,
     collisions: [collision],
     part: None,
+    part_group: None,
     print_cutters: [],
   }
 }
@@ -322,6 +330,7 @@ pub fn BodyPart::extruded_sketch_mm(
     inertial,
     collisions: [collision],
     part: None,
+    part_group: None,
     print_cutters: [],
   }
 }
@@ -345,8 +354,18 @@ pub fn BodyPart::custom(
   collisions~ : Array[@urdf.Collision] = [],
   density~ : @urdf.Density = @urdf.Density::aluminum_6061(),
   part~ : PartMeta? = None,
+  part_group~ : String? = None,
 ) -> BodyPart {
-  { name, node, density, inertial, collisions, part, print_cutters: [], }
+  {
+    name,
+    node,
+    density,
+    inertial,
+    collisions,
+    part,
+    part_group,
+    print_cutters: [],
+  }
 }
 
 ///|
@@ -373,6 +392,12 @@ pub fn BodyPart::transform_by(
 /// Attaches purchasing/manufacturing metadata to this body.
 pub fn BodyPart::with_part(self : BodyPart, part : PartMeta) -> BodyPart {
   { ..self, part: Some(part), }
+}
+
+///|
+/// Marks this body as one layer of an indivisible library component.
+pub fn BodyPart::with_part_group(self : BodyPart, group : String) -> BodyPart {
+  { ..self, part_group: Some(group), }
 }
 
 ///|

@@ -140,10 +140,11 @@ pub(all) struct BodyPart {
   inertial : @urdf.Inertial
   collisions : Array[@urdf.Collision]
   part : PartMeta?
+  part_group : String?
   print_cutters : Array[@gmlewis/step/cad.SceneNode]
 }
 pub fn BodyPart::box_mm(String, Double, Double, Double, density? : @urdf.Density, color? : @gmlewis/step/cad.Rgb, x_mm? : Double, y_mm? : Double, z_mm? : Double, rx_deg? : Double, ry_deg? : Double, rz_deg? : Double) -> Self
-pub fn BodyPart::custom(String, @gmlewis/step/cad.SceneNode, @urdf.Inertial, collisions? : Array[@urdf.Collision], density? : @urdf.Density, part? : PartMeta?) -> Self
+pub fn BodyPart::custom(String, @gmlewis/step/cad.SceneNode, @urdf.Inertial, collisions? : Array[@urdf.Collision], density? : @urdf.Density, part? : PartMeta?, part_group? : String?) -> Self
 pub fn BodyPart::cylinder_mm(String, Double, Double, density? : @urdf.Density, color? : @gmlewis/step/cad.Rgb, x_mm? : Double, y_mm? : Double, z_mm? : Double, rx_deg? : Double, ry_deg? : Double, rz_deg? : Double) -> Self
 pub fn BodyPart::extruded_profile_mm(String, Array[(Double, Double)], Double, holes? : Array[Array[(Double, Double)]], density? : @urdf.Density, color? : @gmlewis/step/cad.Rgb, x_mm? : Double, y_mm? : Double, z_mm? : Double, rx_deg? : Double, ry_deg? : Double, rz_deg? : Double) -> Self
 pub fn BodyPart::extruded_sketch_mm(String, @gmlewis/step/cad.Sketch2D, @gmlewis/step/cad.Plane, Double, density? : @urdf.Density, color? : @gmlewis/step/cad.Rgb, x_mm? : Double, y_mm? : Double, z_mm? : Double, rx_deg? : Double, ry_deg? : Double, rz_deg? : Double, centered? : Bool) -> Self
@@ -154,6 +155,7 @@ pub fn BodyPart::transform_by(Self, @urdf.Transform) -> Self
 pub fn BodyPart::tube_mm(String, Double, Double, Double, density? : @urdf.Density, color? : @gmlewis/step/cad.Rgb, x_mm? : Double, y_mm? : Double, z_mm? : Double, rx_deg? : Double, ry_deg? : Double, rz_deg? : Double) -> Self
 pub fn BodyPart::with_collisions(Self, Array[@urdf.Collision]) -> Self
 pub fn BodyPart::with_part(Self, PartMeta) -> Self
+pub fn BodyPart::with_part_group(Self, String) -> Self
 
 pub(all) struct Bom {
   lines : Array[BomLine]

@@ -414,6 +414,17 @@ pub fn Component::format_documentation(self : Component) -> String {
 }
 
 ///|
+/// Name of a body in a flattened design. Bodies of one library component
+/// carry a shared part identity and collapse to a single exported part;
+/// renamed bodies keep their explicit name.
+fn design_node_name(link_name : String, body : BodyPart) -> String {
+  match body.part_group {
+    Some(group) if body.name.contains("/") => "\{link_name}_\{group}"
+    _ => "\{link_name}_\{body.name}"
+  }
+}
+
+///|
 /// Produces a posed design with every link's bodies in world coordinates
 /// (millimeters and degrees) for the given joint positions.
 pub fn Component::to_design(
@@ -432,7 +443,7 @@ pub fn Component::to_design(
     let world_xform = fk.get(link.name).unwrap_or(@urdf.Transform::identity())
     for body in link.bodies {
       let placed_node = transform_scene_node_urdf(body.node, world_xform).with_name(
-        "\{link.name}_\{body.name}",
+        design_node_name(link.name, body),
       )
       design = design.add(placed_node)
     }

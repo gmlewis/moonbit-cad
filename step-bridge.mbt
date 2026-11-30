@@ -511,13 +511,23 @@ pub fn BodyPart::from_step_component(
     ry_deg~,
     rz_deg~,
   )
+  let nodes = step_comp.nodes()
+  // Layers of a multi-body library component are construction detail, not
+  // separate parts. Give them one shared identity for exported designs.
+  let group = if nodes.length() > 1 { Some(step_comp.name()) } else { None }
   let bodies : Array[BodyPart] = []
   let mut first = true
-  for node in step_comp.nodes() {
+  for node in nodes {
     let safe = flatten_chamfered_prism(node)
     let placed = transform_scene_node_urdf(safe, xform)
     let body_part = if first { part } else { None }
-    bodies.push(body_part_from_placed_node(placed, density, body_part))
+    let body = body_part_from_placed_node(placed, density, body_part)
+    bodies.push(
+      match group {
+        Some(g) => body.with_part_group(g)
+        None => body
+      },
+    )
     first = false
   }
   bodies
