@@ -224,28 +224,42 @@ async function init() {
   // OCCT GLB meshes with multiple primitives load as a THREE.Group (carrying
   // the real part name) whose children are THREE.Mesh leaves, while single-
   // primitive meshes load directly as a THREE.Mesh. Three.js also sanitizes
-  // node names (removing '/' etc.), so we match both exact and sanitized keys.
+  // node names (rewriting '/' etc. to '_'), so we match exact, punctuation-
+  // stripped and fully canonical keys. The canonical form ignores every
+  // non-alphanumeric character, which makes both spellings of a name resolve.
   const rawPartMap = (explodeData && explodeData.parts) || {};
   const sanitizeKey = (s) => (s || "").replace(/[\/\[\].:\s]/g, "");
+  const canonicalKey = (s) => (s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const alternateKeys = (k) => [sanitizeKey(k), canonicalKey(k)];
+  const putKeys = (map, k, v) => {
+    map.set(k, v);
+    for (const key of alternateKeys(k)) {
+      if (key && !map.has(key)) map.set(key, v);
+    }
+  };
+  const lookupKeys = (name) => [name, ...alternateKeys(name)];
   const sanitizedPartMap = new Map();
-  for (const [k, v] of Object.entries(rawPartMap)) {
-    sanitizedPartMap.set(k, v);
-    const sk = sanitizeKey(k);
-    if (!sanitizedPartMap.has(sk)) sanitizedPartMap.set(sk, v);
-  }
+  for (const [k, v] of Object.entries(rawPartMap)) putKeys(sanitizedPartMap, k, v);
   const lookupPartSpecs = (name) => {
     if (!name) return null;
-    if (sanitizedPartMap.has(name)) return { key: name, list: sanitizedPartMap.get(name) };
-    const sk = sanitizeKey(name);
-    if (sanitizedPartMap.has(sk)) return { key: sk, list: sanitizedPartMap.get(sk) };
+    for (const key of lookupKeys(name)) {
+      if (sanitizedPartMap.has(key)) {
+        return { key, list: sanitizedPartMap.get(key) };
+      }
+    }
     // Three.js GLTFLoader appends _1, _2, _3 to duplicate node names (e.g.
     // identical M3-10 screws or brass inserts). Strip the numeric suffix.
+    const sk = sanitizeKey(name);
     const stripped = sk.replace(/_\d+$/, "");
     if (stripped !== sk && sanitizedPartMap.has(stripped)) {
       return { key: stripped, list: sanitizedPartMap.get(stripped) };
     }
     return null;
   };
+  // Strict form used for display naming: no _N stripping, so generated
+  // multi-primitive child names (e.g. "part_0") are not mistaken for parts.
+  const isExactPartName = (name) =>
+    !!name && lookupKeys(name).some((key) => sanitizedPartMap.has(key));
 
   const usedSpecs = new Map();
   const animatedParts = [];
@@ -257,17 +271,17 @@ async function init() {
   if (embeddedLabelsEl && embeddedLabelsEl.textContent.trim()) {
     try {
       const parsed = JSON.parse(embeddedLabelsEl.textContent);
-      for (const [k, v] of Object.entries(parsed)) {
-        partLabelMap.set(k, v);
-      }
+      for (const [k, v] of Object.entries(parsed)) putKeys(partLabelMap, k, v);
     } catch (_) {
       // Fall back to humanized node names.
     }
   }
   const lookupPartLabel = (rawName) => {
     if (!rawName) return "";
+    for (const key of lookupKeys(rawName)) {
+      if (partLabelMap.has(key)) return partLabelMap.get(key);
+    }
     const sk = sanitizeKey(rawName);
-    if (partLabelMap.has(sk)) return partLabelMap.get(sk);
     const stripped = sk.replace(/_\d+$/, "");
     if (stripped !== sk && partLabelMap.has(stripped)) {
       return partLabelMap.get(stripped);
@@ -302,7 +316,19 @@ async function init() {
       baseColors.push(m.color.clone());
     }
     obj.userData.baseColors = baseColors;
-    const rawName = (obj.parent && obj.parent !== model && obj.parent.name) ? obj.parent.name : obj.name;
+    // A single-primitive part loads as a Mesh carrying the STEP part name, but
+    // the assembly root Group (e.g. "krc_housing") is the parent of *every*
+    // mesh and must never become the displayed name.  Prefer the mesh's own
+    // name when it is a known part; keep the parent fallback for
+    // multi-primitive parts, which load as a named Group with generated-name
+    // Mesh children.
+    const ownName = (obj.name || "").trim();
+    const parentName = (obj.parent && obj.parent !== model && obj.parent.name)
+      ? obj.parent.name
+      : "";
+    const rawName = (ownName && isExactPartName(ownName))
+      ? ownName
+      : (parentName || ownName);
     obj.userData.rawName = rawName;
     const partLabel = lookupPartLabel(rawName);
     const humanized = humanizePartName(rawName);
@@ -570,7 +596,10 @@ async function init() {
   function meshesForSamePart(mesh) {
     if (!mesh) return [];
     const parent = mesh.parent;
-    if (parent && parent !== model && parent.name) {
+    // Only a real part Group may own sibling meshes.  The assembly root Group
+    // owns all 135 parts, so grouping on it would highlight the whole model
+    // whenever one bolt is picked.
+    if (parent && parent !== model && parent.name && isExactPartName(parent.name)) {
       const groupMeshes = [];
       parent.traverse((c) => {
         if (c.isMesh) groupMeshes.push(c);
