@@ -17,11 +17,11 @@
 /// visible connectors and packages are simplified envelopes at their measured
 /// positions.
 ///
-/// `--explode` writes an exploded, color-coded view in which every part moves
-/// along the direction it is removed during assembly: the bottom cover, fan
-/// and screws drop away below, the side-mounted controller slides out, the
-/// stator and rotor lift out of the housing, and the cycloidal stage and output
-/// hub separate above them.
+/// `--explode` writes an exploded, color-coded view anchored on the bottom
+/// cover. Every layer lifts upward in assembly order: the fan and its
+/// retaining plate out of the cover pocket, the side-mounted controller out
+/// through the housing opening, and the motor, ring housing, cycloidal stage
+/// and output hub above them.
 
 ///|
 /// Root of the vendored exact part STEPs.
@@ -2018,106 +2018,90 @@ fn pcb_component() -> @cad.Component {
 }
 
 ///|
-/// A display-only exploded view built from the assembled design.
+/// Clearance between two exploded layers, in millimetres.
+const EXPLODE_GAP : Double = 10.0
+
+///|
+/// Slide of the side-mounted controller out through the housing's -Y opening,
+/// in millimetres. The thermal pads travel with the board they are bonded to.
+const EXPLODE_SLIDE_Y : Double = -135.0
+
+///|
+/// The exploded view's ordered layers. `ExplodeStack` measures each layer's
+/// real Z extent and spaces it above the bottom cover (the stationary base), so
+/// the stack is collision-free and reads bottom-to-top in assembly order.
 ///
-/// Parts move along the direction they are removed during assembly, so the
-/// exploded view reads bottom-to-top exactly like the assembly sequence.
+/// A layer with several patterns keeps them together: the output pins stay in
+/// their bushings, the ring pins stay in their bushings, and the controller
+/// stays with its thermal pads. Each bearing is pulled up out of the housing it
+/// seats in, and every screw group leaves along its own insertion axis.
+fn krc_explode_stack() -> @cad.ExplodeStack {
+  @cad.ExplodeStack::z_axis(anchor="krc_cover_cover_body", gap_mm=EXPLODE_GAP)
+  // Bottom cover, assembled upward: inserts pressed into the dish, the fan in
+  // its pocket, its retaining plate, then the plate and housing screws.
+  .above_list(["krc_cover_insert_d4", "krc_cover_insert_d5"])
+  .above_where(["krc_cover_fan"], fn(n) { !n.name.contains("fan_cover") })
+  .above_one("krc_cover_fan_cover")
+  .above_one("krc_cover_m3x5")
+  .above_one("krc_housing_m3x8")
+  // Side-mounted controller (slid out sideways in `exploded_design`).
+  .above(["krc_pcb_", "krc_thermal_pad_"])
+  // Motor core, then the three M3x16 screws that clamp it into the housing.
+  .above_one("krc_custom_motor_")
+  .above_one("krc_housing_m3x16")
+  .above_one("krc_housing_bearing_top")
+  // Ring housing, then the inner 6810 bearing pulled up out of its seat.
+  .above_one("krc_ring_gear_housing_in")
+  .above_one("bearing_50_65_in_")
+  .above(["krc_output_m3x17_21", "krc_output_output_bush"])
+  .above_one("krc_output_output_body_bottom")
+  .above_one("krc_rotor_")
+  .above_one("krc_disk1_")
+  .above_one("krc_disk2_")
+  .above(["krc_ring_gear_ring_pin", "krc_ring_gear_ring_bush"])
+  .above_one("krc_housing_front_")
+  .above_one("bearing_50_65_front_")
+  .above_one("krc_output_insert_m3")
+  .above_one("krc_output_output_body_top")
+  .above_one("krc_ring_gear_m3x45")
+}
+
+///|
+/// A display-only exploded view built from the assembled design. The side
+/// controller keeps its stack level but slides out sideways; every other
+/// layer moves only along Z.
 fn exploded_design(
   design : @step_cad.Design,
   name~ : String,
 ) -> @step_cad.Design {
+  let offsets = krc_explode_stack().offsets(design)
+  let nodes = design.nodes()
   let mut out = @step_cad.Design::new(
     name~,
     description="Exploded, color-coded view",
   )
-  for node in design.nodes() {
-    let n = node.name
-    let (dx, dy, dz) = explode_offset(n)
-    out = out.add(node.with_color(explode_color(n)).translate(x=dx, y=dy, z=dz))
+  for i in 0..<nodes.length() {
+    let node = nodes[i]
+    let (dx, dy, dz) = offsets[i].1
+    let slide_y = if node.name.contains("krc_pcb_") ||
+      node.name.contains("krc_thermal_pad_") {
+      EXPLODE_SLIDE_Y
+    } else {
+      0.0
+    }
+    out = out.add(
+      node
+      .with_color(explode_color(node.name))
+      .translate(x=dx, y=dy + slide_y, z=dz),
+    )
   }
   out
 }
 
 ///|
-/// Per-part explosion displacement in millimetres.
-fn explode_offset(name : String) -> (Double, Double, Double) {
-  if name.contains("pcb") || name.contains("thermal_pad") {
-    if name.contains("thermal_pad") {
-      // The pad lifts off the controller and slides out with it.
-      (0.0, -130.0, 10.0)
-    } else {
-      // The controller slides out of the housing's side opening (-Y).
-      (0.0, -100.0, 0.0)
-    }
-  } else if name.contains("cover_body") {
-    (0.0, 0.0, -60.0)
-  } else if name.contains("fan_cover") {
-    // The fan sits between the fan cover and the lower cover dish.
-    (0.0, 0.0, -100.0)
-  } else if name.contains("krc_cover_fan") {
-    (0.0, 0.0, -80.0)
-  } else if name.contains("krc_cover_m3x5") {
-    (0.0, 0.0, -120.0)
-  } else if name.contains("insert_d4") {
-    (0.0, 0.0, -80.0)
-  } else if name.contains("insert_d5") {
-    (0.0, 0.0, -60.0)
-  } else if name.contains("m3x8") {
-    (0.0, 0.0, -45.0)
-  } else if name.contains("m3x16") {
-    (0.0, 0.0, -35.0)
-  } else if name.contains("m3x45") {
-    (0.0, 0.0, -50.0)
-  } else if name.contains("stator") || name.contains("coil_ring") {
-    (0.0, 0.0, 30.0)
-  } else if name.contains("bearing_top") {
-    (0.0, 0.0, 20.0)
-  } else if name.contains("ring_pin") {
-    (0.0, 0.0, 105.0)
-  } else if name.contains("ring_bush") {
-    (0.0, 0.0, 125.0)
-  } else if name.contains("bearing_50_65_front") {
-    // The front bearing drops into its seat from the top, so it lifts out.
-    (0.0, 0.0, 150.0)
-  } else if name.contains("bearing_50_65_in") {
-    // The inner bearing is fitted up through the Ø92 underside bore.
-    (0.0, 0.0, 55.0)
-  } else if name.contains("housing_front") {
-    (0.0, 0.0, 135.0)
-  } else if name.contains("housing_in") {
-    (0.0, 0.0, 90.0)
-  } else if name.contains("ring_gear") {
-    (0.0, 0.0, 90.0)
-  } else if name.contains("rotor_bell") {
-    (0.0, 0.0, 50.0)
-  } else if name.contains("magnet_ring") {
-    (0.0, 0.0, 50.0)
-  } else if name.contains("rotor_bearing") {
-    (0.0, 0.0, 150.0)
-  } else if name.contains("m3x30") {
-    (0.0, 0.0, 150.0)
-  } else if name.contains("eccentric_shaft") {
-    (0.0, 0.0, 150.0)
-  } else if name.contains("disk1") {
-    (0.0, 0.0, 175.0)
-  } else if name.contains("disk2") {
-    (0.0, 0.0, 195.0)
-  } else if name.contains("output_body") {
-    (0.0, 0.0, 240.0)
-  } else if name.contains("m3x17_21") {
-    (0.0, 0.0, 280.0)
-  } else if name.contains("insert") {
-    (0.0, 0.0, 260.0)
-  } else if name.contains("output_bush") {
-    (0.0, 0.0, 230.0)
-  } else {
-    (0.0, 0.0, 0.0)
-  }
-}
-
-///|
 /// Role colors for the exploded view. Every kind of part gets its own color so
-/// the stack reads at a glance.
+/// the stack reads at a glance. The branches follow the fully qualified node
+/// names written by `to_design`.
 fn explode_color(name : String) -> @step_cad.Rgb {
   if name.contains("pcb_board") {
     @step_cad.Rgb::new(0.05, 0.38, 0.16)
@@ -2125,12 +2109,13 @@ fn explode_color(name : String) -> @step_cad.Rgb {
     @step_cad.Rgb::new(0.95, 0.62, 0.08)
   } else if name.contains("pcb_signal") {
     @step_cad.Rgb::new(0.92, 0.92, 0.86)
-  } else if name.contains("pcb_header") || name.contains("pcb_ics") {
-    @step_cad.Rgb::new(0.08, 0.08, 0.10)
-  } else if name.contains("pcb_caps") {
+  } else if name.contains("pcb_cap") {
     @step_cad.Rgb::new(0.18, 0.20, 0.28)
   } else if name.contains("pcb_inductor") {
     @step_cad.Rgb::new(0.25, 0.25, 0.30)
+  } else if name.contains("pcb_") {
+    // MCU, gate driver, CAN transceiver, crystal, encoder, header and diode.
+    @step_cad.Rgb::new(0.08, 0.08, 0.10)
   } else if name.contains("thermal_pad") {
     @step_cad.Rgb::new(0.45, 0.70, 0.95)
   } else if name.contains("ring_pin") {
@@ -2139,14 +2124,8 @@ fn explode_color(name : String) -> @step_cad.Rgb {
     @step_cad.Rgb::new(0.72, 0.48, 0.26)
   } else if name.contains("bush") {
     @step_cad.Rgb::new(0.80, 0.55, 0.30)
-  } else if name.contains("rotor_bell") {
-    @step_cad.Rgb::new(0.95, 0.35, 0.05)
-  } else if name.contains("stator") {
-    @step_cad.Rgb::new(0.55, 0.55, 0.60)
-  } else if name.contains("coil") {
-    @step_cad.Rgb::new(0.85, 0.45, 0.12)
-  } else if name.contains("magnet") {
-    @step_cad.Rgb::new(0.65, 0.20, 0.85)
+  } else if name.contains("eccentric_shaft") {
+    @step_cad.Rgb::new(0.72, 0.72, 0.78)
   } else if name.contains("bearing") {
     @step_cad.Rgb::new(0.80, 0.80, 0.84)
   } else if name.contains("m3x") || name.contains("m4x") {
