@@ -35,7 +35,7 @@ class PlanFilesTest(unittest.TestCase):
     def test_plan_schema_and_layers(self):
         plan = json.loads(PLAN.read_text(encoding="utf-8"))
         self.assertEqual(plan["schema"], "gmlewis/cad/explode-plan@1")
-        self.assertEqual(plan["example"], "14-krc-actuator")
+        self.assertEqual(plan["example"], "14")
         self.assertEqual(plan["axis"], "z")
         self.assertGreaterEqual(len(plan["layers"]), 20)
 

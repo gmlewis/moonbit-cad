@@ -38,26 +38,12 @@ def main(argv: list[str]) -> int:
 
     count = 0
     for package in packages:
-        # Stack-authored plans carry labels, hosts and reasons; do not replace.
-        plan = package / "explode-plan.json"
-        if plan.is_file() and _is_stack_authored(plan):
-            print(f"  keep {plan} (stack-authored)")
-            continue
         if derive_explode_plan(package):
             embed_explode_plan(package)
             count += 1
             print(f"  wrote {package / 'explode-plan.json'}")
     print(f"wrote {count} explode plan(s)")
     return 0
-
-
-def _is_stack_authored(plan: Path) -> bool:
-    import json
-
-    try:
-        return json.loads(plan.read_text(encoding="utf-8")).get("source") == "stack"
-    except (OSError, ValueError):
-        return False
 
 
 if __name__ == "__main__":

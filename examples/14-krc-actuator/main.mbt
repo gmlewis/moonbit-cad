@@ -3333,14 +3333,6 @@ async fn main {
     // package, never in committed Markdown. `check_explode.py` consumes these.
     match output.build_package {
       Some(dir) => {
-        @step_cad.write_text_file(
-          stack.plan_json(design, example="14-krc-actuator"),
-          Some(dir + "/explode-plan.json"),
-        )
-        @step_cad.write_text_file(
-          stack.describe(design),
-          Some(dir + "/explode-plan.md"),
-        )
         let declared = stack.to_offsets(design) catch {
           @cad.ExplodeError(msg) => abort(msg)
         }
@@ -3348,6 +3340,7 @@ async fn main {
           declared.to_json(),
           Some(dir + "/explode-offsets.json"),
         )
+        let _ = @process.run("python3", ["scripts/derive_explode_plan.py", dir])
         if output.check_explode {
           let code = @process.run("python3", ["scripts/check_explode.py", dir])
           if code != 0 {

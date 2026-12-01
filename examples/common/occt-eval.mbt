@@ -588,9 +588,7 @@ fn trace_sticks(
   let rz = @math.atan2(uy, ux) * 180.0 / @math.PI
   let dash = 7.0
   let gap = 5.0
-  let mut s = 4.0
-  let mut i = 0
-  while s + dash <= len - 4.0 {
+  for s = 4.0, i = 0; s + dash <= len - 4.0; {
     let sx = cx + ux * s
     let sy = cy + uy * s
     let sz = cz + uz * s
@@ -601,8 +599,7 @@ fn trace_sticks(
       .rotate_z(rz)
       .translate(x=sx, y=sy, z=sz)
     out.push(stick)
-    s = s + dash + gap
-    i += 1
+    continue s + dash + gap, i + 1
   }
   out
 }
@@ -623,8 +620,8 @@ pub fn gearbox_explode_offsets(
       @cad.ExplodeOffsetNode::new(
         name=node.name,
         offset_mm=gearbox_explode_offset(node),
-        assembled_center_mm=Some(center),
-        color=Some(gearbox_explode_color(node.name)),
+        assembled_center_mm=center,
+        color=gearbox_explode_color(node.name),
       ),
     )
   }

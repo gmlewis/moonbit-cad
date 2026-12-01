@@ -398,7 +398,7 @@ pub(all) struct DomainRandSpec {
 }
 pub fn DomainRandSpec::new(mass_scale_range? : (Double, Double), friction_range? : (Double, Double), kp_scale_range? : (Double, Double), push_impulse_ns? : Double, obs_noise_std? : Double) -> Self
 
-pub(all) struct ExplodeDiagnostics {
+pub struct ExplodeDiagnostics {
   unmatched : Array[String]
   empty_layers : Array[(Int32, String)]
   host_violations : Array[HostViolation]
@@ -409,7 +409,7 @@ pub(all) struct ExplodeDiagnostics {
 }
 pub fn ExplodeDiagnostics::is_ok(Self) -> Bool
 
-pub(all) struct ExplodeLayer {
+pub struct ExplodeLayer {
   patterns : Array[String]
   gap_override_mm : Double?
   predicate : ((@gmlewis/step/cad.SceneNode) -> Bool)?
@@ -433,22 +433,24 @@ pub fn ExplodeLayer::with_reason(Self, String) -> Self
 pub fn ExplodeLayer::with_side(Self, ExplodeSide) -> Self
 pub fn ExplodeLayer::with_slide(Self, (Double, Double, Double)) -> Self
 
-pub(all) struct ExplodeOffsetNode {
+pub struct ExplodeOffsetNode {
   name : String
   offset_mm : (Double, Double, Double)
   assembled_center_mm : (Double, Double, Double)?
   color : @gmlewis/step/cad.Rgb?
 }
-pub fn ExplodeOffsetNode::new(name~ : String, offset_mm~ : (Double, Double, Double), assembled_center_mm? : (Double, Double, Double)?, color? : @gmlewis/step/cad.Rgb?) -> Self
+pub fn ExplodeOffsetNode::new(name~ : String, offset_mm~ : (Double, Double, Double), assembled_center_mm? : (Double, Double, Double), color? : @gmlewis/step/cad.Rgb) -> Self
 
-pub(all) struct ExplodeOffsets {
+pub struct ExplodeOffsets {
   layout : String
   source : String
   nodes : Array[ExplodeOffsetNode]
+  layers : Array[LayerPlacement]
 }
-pub fn ExplodeOffsets::coaxial(Array[ExplodeOffsetNode]) -> Self
-pub fn ExplodeOffsets::freeform(Array[ExplodeOffsetNode]) -> Self
-pub fn ExplodeOffsets::to_json(Self) -> String
+pub fn ExplodeOffsets::coaxial(Array[ExplodeOffsetNode], layers? : Array[LayerPlacement]) -> Self
+pub fn ExplodeOffsets::freeform(Array[ExplodeOffsetNode], layers? : Array[LayerPlacement]) -> Self
+pub fn ExplodeOffsets::to_json(Self) -> String raise ExplodeError
+pub fn ExplodeOffsets::validate(Self) -> Array[String]
 
 pub(all) enum ExplodeSide {
   Above
@@ -484,7 +486,7 @@ pub fn ExplodeStack::to_offsets(Self, @gmlewis/step/cad.Design) -> ExplodeOffset
 pub fn ExplodeStack::with_anchor(Self, String) -> Self
 pub fn ExplodeStack::z_axis(anchor~ : String, gap_mm? : Double) -> Self
 
-pub(all) struct ExplodeTreeDiagnostics {
+pub struct ExplodeTreeDiagnostics {
   ineffective_specs : Array[String]
   non_finite : Array[String]
   duplicate_links : Array[String]
@@ -560,7 +562,7 @@ pub(all) enum FitClass {
   Interference
 }
 
-pub(all) struct HostViolation {
+pub struct HostViolation {
   layer_index : Int32
   label : String
   host : String
@@ -594,7 +596,7 @@ pub(all) struct JointTorque {
   ok : Bool
 }
 
-pub(all) struct LayerPlacement {
+pub struct LayerPlacement {
   index : Int32
   side : Int32
   label : String

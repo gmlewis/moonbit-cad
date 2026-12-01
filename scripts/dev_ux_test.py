@@ -8,6 +8,7 @@ cross-repository toolchain gate, and declared glTF offsets.
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -77,6 +78,66 @@ class ToolingTest(unittest.TestCase):
         text = (REPO / "test-all.sh").read_text(encoding="utf-8")
         self.assertIn("check_doc_coverage.py", text)
 
+    def test_readme_matches_its_executable_doc(self):
+        def before_status(path):
+            text = (REPO / path).read_text(encoding="utf-8")
+            return text.partition("## Status\n")[0]
+
+        self.assertEqual(
+            before_status("README.md"), before_status("README.mbt.md")
+        )
+
+    def test_package_builds_validate_explode_plans_by_default(self):
+        text = (REPO / "examples" / "common" / "output.mbt").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("no-check-explode", text)
+        self.assertIn('check_explode: !args.flag("no-check-explode")', text)
+
+    def test_stack_and_declared_plans_share_one_schema(self):
+        from explode_offsets import PLAN_SCHEMA
+
+        plans = [REPO / "build" / n / "explode-plan.json" for n in ("02", "05")]
+        if not all(p.is_file() for p in plans):
+            self.skipTest("build packages are not generated on a clean checkout")
+        for path in plans:
+            plan = json.loads(path.read_text(encoding="utf-8"))
+            self.assertEqual(plan["schema"], PLAN_SCHEMA, path)
+            self.assertEqual(plan["source"], "declared", path)
+            self.assertTrue(plan["layers"])
+            for layer in plan["layers"]:
+                for key in ("label", "reason", "host", "declared_gap_mm"):
+                    self.assertIn(key, layer, path)
+            self.assertTrue(any(layer["label"] for layer in plan["layers"]))
+
+    def test_declared_layers_preserve_rich_plan_metadata(self):
+        from explode_offsets import to_plan
+
+        doc = declared([
+            {"name": "a", "offset_mm": [0.0, 0.0, 10.0]},
+        ])
+        doc["layers"] = [{
+            "index": 0,
+            "side": 1,
+            "label": "bearing layer",
+            "reason": "lift off the seat",
+            "matched_names": ["a"],
+            "assembled_span_mm": [7.0, 11.0],
+            "final_span_mm": [15.0, 19.0],
+            "offset_mm": [0.0, 0.0, 8.0],
+            "declared_gap_mm": 10.0,
+            "host": "base",
+            "slide_mm": [0.0, 0.0, 0.0],
+            "color": None,
+        }]
+        plan = to_plan(doc, example="demo")
+        layer = plan["layers"][0]
+        self.assertEqual(layer["label"], "bearing layer")
+        self.assertEqual(layer["reason"], "lift off the seat")
+        self.assertEqual(layer["host"], "base")
+        self.assertEqual(layer["declared_gap_mm"], 10.0)
+        self.assertEqual(plan["source"], "declared")
+
     def test_shared_writer_emits_tree_diagnostics(self):
         text = (REPO / "examples" / "common" / "output.mbt").read_text(
             encoding="utf-8"
@@ -111,6 +172,33 @@ class ToolingTest(unittest.TestCase):
             encoding="utf-8"
         )
         self.assertIn("explode_role_color", text)
+
+    def test_exposed_types_document_every_field(self):
+        root = REPO.parent
+        targets = [
+            ("moonbit-17-step/cad/cad.mbt", "pub struct Design {"),
+            ("moonbit-17-step/cad/types.mbt", "pub struct Rgb {"),
+            ("moonbit-17-step/cad/types.mbt", "pub struct Cylinder {"),
+            ("moonbit-17-step/cad/types.mbt", "pub struct SceneNode {"),
+            ("moonbit-17-step/cad/transform.mbt", "pub(all) struct Transform {"),
+            ("moonbit-18-urdf/types.mbt", "pub(all) struct Robot {"),
+            ("moonbit-18-urdf/transform.mbt", "pub(all) struct Transform {"),
+        ]
+        for rel, header in targets:
+            lines = (root / rel).read_text(encoding="utf-8").splitlines()
+            start = next(i for i, l in enumerate(lines) if l.strip() == header)
+            end = next(
+                i for i in range(start + 1, len(lines)) if lines[i].strip() == "}"
+            )
+            for k in range(start + 1, end):
+                if re.match(r"^\s+[a-z_][a-z0-9_]*\s*:", lines[k]):
+                    j = k - 1
+                    while j >= 0 and not lines[j].strip():
+                        j -= 1
+                    self.assertTrue(
+                        lines[j].lstrip().startswith("///"),
+                        f"{rel}:{k + 1}: {lines[k].strip()}",
+                    )
 
     @staticmethod
     def siblings():

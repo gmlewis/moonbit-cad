@@ -68,13 +68,11 @@ test "offsets is strict by default and raises on unmatched nodes" {
   let stack = ExplodeStack::z_axis(anchor="base", gap_mm=10.0).group(
     ExplodeLayer::new(label="bearing", patterns=["bearing"]),
   )
-  let mut raised = false
-  try {
-    let _ = stack.offsets(design)
-  } catch {
-    ExplodeError(_) => raised = true
+  try stack.offsets(design) catch {
+    ExplodeError(msg) => inspect(msg.contains("unmatched"), content="true")
+  } noraise {
+    _ => fail("expected offsets to reject unmatched nodes")
   }
-  assert_true(raised)
   let clean = ExplodeStack::z_axis(anchor="base", gap_mm=10.0)
     .group(ExplodeLayer::new(label="bearing", patterns=["bearing"]))
     .group(ExplodeLayer::new(label="screw", patterns=["screw"]))
@@ -88,13 +86,11 @@ test "apply is strict by default and raises on unmatched nodes" {
   let stack = ExplodeStack::z_axis(anchor="base", gap_mm=10.0).group(
     ExplodeLayer::new(label="bearing", patterns=["bearing"]),
   )
-  let mut raised = false
-  try {
-    let _ = stack.apply(design)
-  } catch {
-    ExplodeError(_) => raised = true
+  try stack.apply(design) catch {
+    ExplodeError(msg) => inspect(msg.contains("unmatched"), content="true")
+  } noraise {
+    _ => fail("expected apply to reject unmatched nodes")
   }
-  assert_true(raised)
 }
 
 ///|
@@ -326,4 +322,18 @@ test "with_anchor keeps a second stationary part in place" {
   assert_true(offs[0].1.2.abs() < 1.0e-6)
   assert_true(offs[1].1.2.abs() < 1.0e-6)
   assert_true(offs[2].1.2 > 0.0)
+}
+
+///|
+test "plan JSON records the declared layer placement" {
+  let design = es_design()
+  let stack = ExplodeStack::z_axis(anchor="base", gap_mm=10.0)
+    .group(ExplodeLayer::new(label="bearing", patterns=["bearing"]))
+    .group(ExplodeLayer::new(label="screw", patterns=["screw"]))
+  inspect(
+    stack.plan_json(design, example="snapshot"),
+    content=(
+      #|{"schema":"gmlewis/cad/explode-plan@1","example":"snapshot","axis":"z","layout":"coaxial","source":"stack","gap_mm":10,"anchor_names":["base"],"anchor_assembled_span_mm":[0,5],"layers":[{"index":0,"side":1,"label":"bearing","reason":"","matched_names":["bearing"],"assembled_span_mm":[7,11],"final_span_mm":[15,19],"offset_mm":[0,0,8],"declared_gap_mm":10,"host":null,"slide_mm":[0,0,0],"color":null},{"index":1,"side":1,"label":"screw","reason":"","matched_names":["screw"],"assembled_span_mm":[14,17],"final_span_mm":[29,32],"offset_mm":[0,0,15],"declared_gap_mm":10,"host":null,"slide_mm":[0,0,0],"color":null}],"unmatched":["orphan"],"empty_layers":[],"host_violations":[],"overlapped_layers":[],"out_of_order":[],"slide_undeclared":[],"prefix_collisions":[]}
+    ),
+  )
 }

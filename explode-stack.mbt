@@ -64,7 +64,7 @@ pub(all) enum MatchMode {
 /// arguments: the same value is consumed by `placements()`, `diagnostics()`
 /// and `plan_json()`, so labels, reasons, hosts and colors live on the layer
 /// itself and are reported in the generated plan.
-pub(all) struct ExplodeLayer {
+pub struct ExplodeLayer {
   patterns : Array[String]
   gap_override_mm : Double?
   predicate : ((@step_cad.SceneNode) -> Bool)?
@@ -310,14 +310,14 @@ fn z_span(node : @step_cad.SceneNode) -> (Double, Double) {
 fn find_from(hay : String, needle : String, start : Int32) -> Int32? {
   let h = hay.length()
   let n = needle.length()
-  let mut i = start
-  while i + n <= h {
+  for i = start; i + n <= h; {
     if String::unsafe_substring(hay, start=i, end=i + n) == needle {
-      return Some(i)
+      break Some(i)
     }
-    i += 1
+    continue i + 1
+  } nobreak {
+    None
   }
-  None
 }
 
 ///|
@@ -329,30 +329,22 @@ fn glob_match(pattern : String, name : String) -> Bool {
   }
   let leading_star = parts.length() > 0 && parts[0] == ""
   let trailing_star = parts.length() > 0 && parts[parts.length() - 1] == ""
-  let mut pos = 0
-  let mut ok = true
-  for part in parts {
+  for part in parts; pos = 0 {
     if part == "" {
-      continue
+      continue pos
     }
     match find_from(name, part, pos) {
       Some(i) => {
         if pos == 0 && !leading_star && i != 0 {
-          ok = false
-          break
+          break false
         }
-        pos = i + part.length()
+        continue i + part.length()
       }
-      None => {
-        ok = false
-        break
-      }
+      None => break false
     }
+  } nobreak {
+    trailing_star || pos == name.length()
   }
-  if ok && !trailing_star && pos != name.length() {
-    ok = false
-  }
-  ok
 }
 
 ///|
@@ -658,7 +650,7 @@ fn ExplodeStack::offsets_unchecked(
 
 ///|
 /// One declared layer's final placement, in millimeters.
-pub(all) struct LayerPlacement {
+pub struct LayerPlacement {
   index : Int32
   side : Int32
   label : String
@@ -717,7 +709,7 @@ pub fn ExplodeStack::placements(
 
 ///|
 /// A failed `host` assertion.
-pub(all) struct HostViolation {
+pub struct HostViolation {
   layer_index : Int32
   label : String
   host : String
@@ -726,7 +718,7 @@ pub(all) struct HostViolation {
 
 ///|
 /// Everything the strict `offsets()` refuses to accept.
-pub(all) struct ExplodeDiagnostics {
+pub struct ExplodeDiagnostics {
   /// Non-anchor nodes matched by no layer, minus `allow_unmatched()` entries.
   unmatched : Array[String]
   /// Layers whose patterns matched nothing, as `(index, label or pattern)`.
@@ -1270,14 +1262,22 @@ pub fn ExplodeStack::to_offsets(
     }
     let (x0, x1, y0, y1, z0, z1) = nodes[i].bounding_box()
     let center = ((x0 + x1) / 2.0, (y0 + y1) / 2.0, (z0 + z1) / 2.0)
-    out.push(
-      ExplodeOffsetNode::new(
-        name=nodes[i].name,
-        offset_mm=offsets[i].1,
-        assembled_center_mm=Some(center),
-        color~,
-      ),
-    )
+    let node = match color {
+      Some(c) =>
+        ExplodeOffsetNode::new(
+          name=nodes[i].name,
+          offset_mm=offsets[i].1,
+          assembled_center_mm=center,
+          color=c,
+        )
+      None =>
+        ExplodeOffsetNode::new(
+          name=nodes[i].name,
+          offset_mm=offsets[i].1,
+          assembled_center_mm=center,
+        )
+    }
+    out.push(node)
   }
-  ExplodeOffsets::coaxial(out)
+  ExplodeOffsets::coaxial(out, layers=self.placements(design))
 }

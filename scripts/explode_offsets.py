@@ -71,41 +71,50 @@ def validate(doc: Any) -> list[str]:
 
 
 def to_plan(doc: dict[str, Any], example: str = "") -> dict[str, Any]:
-    """Build the single `explode-plan.json` schema from canonical offsets."""
-    layout = doc.get("layout", "freeform")
-    buckets: dict[tuple[float, float, float], dict[str, Any]] = {}
-    for node in doc.get("nodes", []):
-        dx, dy, dz = (round(float(v), 1) for v in node["offset_mm"])
-        bucket = buckets.setdefault(
-            (dx, dy, dz), {"names": [], "centers": [], "colors": []}
-        )
-        bucket["names"].append(node["name"])
-        center = node.get("assembled_center_mm")
-        bucket["centers"].append(float(center[2]) if center else 0.0)
-        if node.get("color") is not None:
-            bucket["colors"].append(node["color"])
+    """Build the single `explode-plan.json` schema from canonical offsets.
 
-    layers: list[dict[str, Any]] = []
-    for (dx, dy, dz), info in buckets.items():
-        centers = info["centers"]
-        final_z = [c + dz for c in centers]
-        layers.append({
-            "index": len(layers),
-            "side": 1 if dz >= 0 else -1,
-            "label": f"layer Δz={dz:+.1f} mm",
-            "reason": (
-                f"parts displaced by ({dx:+.1f}, {dy:+.1f}, {dz:+.1f}) mm "
-                "from the assembled pose."
-            ),
-            "matched_names": info["names"],
-            "assembled_span_mm": [round(min(centers), 2), round(max(centers), 2)],
-            "final_span_mm": [round(min(final_z), 2), round(max(final_z), 2)],
-            "offset_mm": [dx, dy, dz],
-            "declared_gap_mm": 0.0,
-            "host": None,
-            "slide_mm": [dx, dy, 0.0],
-            "color": info["colors"][0] if info["colors"] else None,
-        })
+    A stack-authored offsets document declares its `layers` directly; one that
+    omits them gets layers grouped from equal offset vectors. Both paths emit
+    the same schema, so this is the only plan builder in the repository.
+    """
+    layout = doc.get("layout", "freeform")
+    declared = doc.get("layers") or []
+    if declared:
+        layers: list[dict[str, Any]] = [dict(layer) for layer in declared]
+    else:
+        buckets: dict[tuple[float, float, float], dict[str, Any]] = {}
+        for node in doc.get("nodes", []):
+            dx, dy, dz = (round(float(v), 1) for v in node["offset_mm"])
+            bucket = buckets.setdefault(
+                (dx, dy, dz), {"names": [], "centers": [], "colors": []}
+            )
+            bucket["names"].append(node["name"])
+            center = node.get("assembled_center_mm")
+            bucket["centers"].append(float(center[2]) if center else 0.0)
+            if node.get("color") is not None:
+                bucket["colors"].append(node["color"])
+
+        layers = []
+        for (dx, dy, dz), info in buckets.items():
+            centers = info["centers"]
+            final_z = [c + dz for c in centers]
+            layers.append({
+                "index": len(layers),
+                "side": 1 if dz >= 0 else -1,
+                "label": f"layer Δz={dz:+.1f} mm",
+                "reason": (
+                    f"parts displaced by ({dx:+.1f}, {dy:+.1f}, {dz:+.1f}) mm "
+                    "from the assembled pose."
+                ),
+                "matched_names": info["names"],
+                "assembled_span_mm": [round(min(centers), 2), round(max(centers), 2)],
+                "final_span_mm": [round(min(final_z), 2), round(max(final_z), 2)],
+                "offset_mm": [dx, dy, dz],
+                "declared_gap_mm": 0.0,
+                "host": None,
+                "slide_mm": [dx, dy, 0.0],
+                "color": info["colors"][0] if info["colors"] else None,
+            })
     layers.sort(key=lambda l: l["final_span_mm"][0])
 
     return {

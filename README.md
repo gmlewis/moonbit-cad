@@ -36,6 +36,23 @@ quantities, supplier links, assembly steps, mass/inertia, control constants
 and views — `bom.csv`, `assembly.txt`, `inspect.json`, `control_params.h`,
 `START-HERE.html`, and the STEP/URDF/glTF outputs.
 
+An exploded view is a stack of `ExplodeLayer` values. The example below is
+compiled and run by `moon test`, so the API shown here always works:
+
+```mbt check
+///|
+test {
+  let layer = @cad.ExplodeLayer::new(label="bearing", patterns=["bearing"]).exact()
+  let stack = @cad.ExplodeStack::z_axis(anchor="base", gap_mm=10.0).group(layer)
+  let design = @step_cad.Design::new(name="es")
+    .add(@step_cad.Cylinder::new(10.0, 5.0).with_name("base").translate(z=0.0))
+    .add(
+      @step_cad.Cylinder::new(8.0, 4.0).with_name("bearing").translate(z=7.0),
+    )
+  inspect(stack.diagnostics(design).is_ok(), content="true")
+}
+```
+
 ## Shared output flags
 
 Every example accepts the same output flags. `./run-example.sh <n> --help`

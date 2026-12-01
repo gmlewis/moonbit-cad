@@ -1,14 +1,14 @@
 ///|
-/// All three mechanisms share one declared output value. These tests define
-/// that value and the `ExplodeStack` producer before they exist.
+/// Contract tests for the declared explode-offset value shared by all three
+/// explode mechanisms and the `ExplodeStack` producer.
 test "ExplodeOffsets serializes the canonical contract" {
   let offs = @cad.ExplodeOffsets::coaxial([
     @cad.ExplodeOffsetNode::new(name="a", offset_mm=(0.0, 0.0, 10.0)),
     @cad.ExplodeOffsetNode::new(
       name="b",
       offset_mm=(0.0, 0.0, 50.0),
-      assembled_center_mm=Some((0.0, 0.0, 20.0)),
-      color=Some(@step_cad.Rgb::new(0.1, 0.2, 0.3)),
+      assembled_center_mm=(0.0, 0.0, 20.0),
+      color=@step_cad.Rgb::new(0.1, 0.2, 0.3),
     ),
   ])
   let json = offs.to_json()
@@ -45,4 +45,60 @@ test "ExplodeStack::to_offsets declares coaxial offsets for every node" {
   assert_true(offs.nodes[0].offset_mm.2 == 0.0)
   assert_true(offs.nodes[1].offset_mm.2 > 0.0)
   assert_true(offs.to_json().contains("bearing"))
+}
+
+///|
+test "validate reports an empty node list" {
+  let offs = @cad.ExplodeOffsets::coaxial([])
+  assert_true(offs.validate().length() > 0)
+}
+
+///|
+test "validate reports non-finite offsets" {
+  let huge = 1.0e300 * 1.0e300
+  let offs = @cad.ExplodeOffsets::freeform([
+    @cad.ExplodeOffsetNode::new(name="bad", offset_mm=(huge, 0.0, 0.0)),
+  ])
+  assert_true(offs.validate().length() > 0)
+}
+
+///|
+test "validate accepts a well-formed offsets value" {
+  let offs = @cad.ExplodeOffsets::coaxial([
+    @cad.ExplodeOffsetNode::new(name="a", offset_mm=(0.0, 0.0, 10.0)),
+  ])
+  assert_eq(offs.validate().length(), 0)
+}
+
+///|
+test "canonical offsets serialize to a stable document" {
+  let offs = @cad.ExplodeOffsets::coaxial([
+    @cad.ExplodeOffsetNode::new(name="a", offset_mm=(0.0, 0.0, 10.0)),
+  ])
+  inspect(
+    offs.to_json(),
+    content=(
+      #|{"schema":"gmlewis/cad/explode-offsets@1","layout":"coaxial","source":"declared","nodes":[{"name":"a","offset_mm":[0,0,10],"assembled_center_mm":null,"color":null}],"layers":[]}
+    ),
+  )
+}
+
+///|
+test "optional node metadata takes plain values" {
+  let node = @cad.ExplodeOffsetNode::new(
+    name="a",
+    offset_mm=(0.0, 0.0, 10.0),
+    assembled_center_mm=(1.0, 2.0, 3.0),
+    color=@step_cad.Rgb::new(0.4, 0.5, 0.6),
+  )
+  let center = match node.assembled_center_mm {
+    Some(c) => c.0
+    None => -1.0
+  }
+  assert_true((center - 1.0).abs() < 1.0e-6)
+  let (r, _, _) = match node.color {
+    Some(c) => c.channels()
+    None => (-1.0, -1.0, -1.0)
+  }
+  assert_true((r - 0.4).abs() < 1.0e-6)
 }

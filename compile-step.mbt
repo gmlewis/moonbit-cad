@@ -784,7 +784,7 @@ pub fn Component::to_exploded_design(
 /// Non-raising diagnostics for a first-class `ExplodeSpec` explosion. Mirrors
 /// `ExplodeDiagnostics` so the joint-tree mechanism gets the same loud-failure
 /// checks as a declared `@cad.ExplodeStack`.
-pub(all) struct ExplodeTreeDiagnostics {
+pub struct ExplodeTreeDiagnostics {
   /// Specs that declare separation but leave the child at its parent's offset.
   ineffective_specs : Array[String]
   /// Offsets containing NaN or infinity.

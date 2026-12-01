@@ -364,6 +364,10 @@ pub fn with_output_args(spec : Map[String, @cli.Arg]) -> Map[String, @cli.Arg] {
       help="Run scripts/check_explode.py on the generated build package",
     ),
   )
+  spec.set(
+    "no-check-explode",
+    @cli.flag(help="Skip explode plan validation for --package output"),
+  )
   spec
 }
 
@@ -401,7 +405,7 @@ pub fn output_paths(args : @cli.Args) -> OutputPaths {
     collisions: args.flag("collisions"),
     validate: args.flag("validate"),
     validate_meshes: args.flag("validate-meshes"),
-    check_explode: args.flag("check-explode"),
+    check_explode: !args.flag("no-check-explode"),
   }
 }
 
@@ -653,16 +657,22 @@ fn explode_offsets_json(
   }
   let nodes : Array[@cad.ExplodeOffsetNode] = []
   for (name, offset) in offsets {
-    nodes.push(
-      @cad.ExplodeOffsetNode::new(
-        name~,
-        offset_mm=offset,
-        assembled_center_mm=centers.get(name),
-        color=Some(@cad.explode_role_color(name, "")),
-      ),
-    )
+    let color = @cad.explode_role_color(name, "")
+    let node = match centers.get(name) {
+      Some(center) =>
+        @cad.ExplodeOffsetNode::new(
+          name~,
+          offset_mm=offset,
+          assembled_center_mm=center,
+          color~,
+        )
+      None => @cad.ExplodeOffsetNode::new(name~, offset_mm=offset, color~)
+    }
+    nodes.push(node)
   }
-  @cad.ExplodeOffsets::freeform(nodes).to_json()
+  @cad.ExplodeOffsets::freeform(nodes).to_json() catch {
+    @cad.ExplodeError(msg) => abort(msg)
+  }
 }
 
 ///|
