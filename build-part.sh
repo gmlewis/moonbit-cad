@@ -253,16 +253,22 @@ if (( CHECK_INTERFERENCES )); then
 fi
 
 # High-quality OCCT GLB + explode animation metadata for START-HERE.html.
+# Fail the build if this fails: silently shipping a stale assembly.glb /
+# explode.json would publish a broken or flat viewer on the catalog site.
 if [[ -f scripts/step_to_glb.py && -f "${OUT}/assembly.step" ]]; then
   if ! python3 scripts/step_to_glb.py "${OUT}"; then
-    echo "warning: OCCT GLB export failed; START-HERE.html will fall back to flat glTF." >&2
+    echo "error: OCCT GLB export failed; refusing to package without exploding glTF metadata." >&2
+    exit 1
   fi
 fi
 
 # Examples exploded from joint ExplodeSpecs have no MoonBit-side stack plan;
-# derive one from explode.json so every package is covered by --all.
-if [[ -f scripts/derive_explode_plan.py && -f "${OUT}/exploded.step" ]]; then
-  python3 scripts/derive_explode_plan.py "${OUT}" || true
+# derive one from the declared explode-offsets.json so every package is covered.
+if [[ -f scripts/explode_plan/main.mbt && -f "${OUT}/exploded.step" ]]; then
+  if ! moon run scripts/explode_plan "${OUT}"; then
+    echo "error: explode-plan.json derivation failed for ${OUT}." >&2
+    exit 1
+  fi
 fi
 
 # Validate the generated explode plan so a mis-specified layer order fails the

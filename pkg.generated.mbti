@@ -6,12 +6,15 @@ import {
   "gmlewis/step/components/common",
   "gmlewis/urdf",
   "moonbitlang/core/debug",
+  "moonbitlang/core/json",
 }
 
 // Values
 pub const DEFAULT_ELEPHANT_FOOT_CHAMFER_MM : Double = 0.35
 
 pub fn analyze_robot(Component, Array[(String, Map[String, Double])]) -> RobotAnalysis
+
+pub fn build_explode_plan(@json.Json, example? : String) -> @json.Json raise ExplodeError
 
 pub fn centered_cuboid_node(Double, Double, Double, name? : String, color? : @gmlewis/step/cad.Rgb) -> @gmlewis/step/cad.SceneNode
 
@@ -24,6 +27,12 @@ pub fn centered_tube_node(Double, Double, Double, name? : String, color? : @gmle
 pub fn detail_level_name(@common.DetailLevel) -> String
 
 pub fn detail_level_with_threads(@common.DetailLevel, @common.ThreadRepresentation?) -> @common.DetailLevel
+
+pub fn embed_explode_plan_section(String, String) -> String
+
+pub fn explode_plan_markdown(@json.Json) -> String
+
+pub fn explode_plan_strip(@json.Json) -> String
 
 pub fn explode_role_color(String, String) -> @gmlewis/step/cad.Rgb
 
@@ -48,6 +57,8 @@ pub fn orient_print_design(@gmlewis/step/cad.Design, orient? : PrintBedOrient) -
 pub fn parse_detail_level(String) -> @common.DetailLevel?
 
 pub fn parse_double_list(String, Int32, String) -> Result[Array[Double], String]
+
+pub fn parse_explode_offsets(String) -> @json.Json raise ExplodeError
 
 pub fn parse_int_list(String, Int32, String) -> Result[Array[Int32], String]
 
@@ -88,6 +99,8 @@ pub fn urdf_to_step_matrix(@urdf.Matrix3x3) -> @gmlewis/step/cad.Matrix3x3
 pub fn urdf_to_step_transform(@urdf.Transform) -> @gmlewis/step/cad.Transform
 
 pub fn urdf_transform_from_mm_deg(x_mm? : Double, y_mm? : Double, z_mm? : Double, rx_deg? : Double, ry_deg? : Double, rz_deg? : Double) -> @urdf.Transform
+
+pub fn validate_explode_offsets(@json.Json) -> Array[String]
 
 // Errors
 pub suberror ExplodeError {

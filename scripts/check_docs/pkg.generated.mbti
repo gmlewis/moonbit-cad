@@ -1,0 +1,29 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "gmlewis/cad/scripts/check_docs"
+
+// Values
+pub fn check_readme(String, DocRole) -> Array[String]
+
+pub async fn cli(Array[String]) -> Int32
+
+pub async fn collect_targets(String) -> Array[(String, DocRole)]
+
+pub async fn docs_main(String, Bool) -> Int32
+
+// Errors
+
+// Types and methods
+pub(all) enum DocRole {
+  Root
+  Example
+  Other
+}
+
+pub struct LintFinding {
+  file : String
+  problems : Array[String]
+}
+
+// Type aliases
+
+// Traits

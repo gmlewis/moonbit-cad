@@ -119,6 +119,19 @@ The `cad` package follows an **intent-based architecture**. Do not revert to eag
 
 - `moon fmt` is used to format your code properly.
 - `./test-all.sh`: Blazing fast unit tests and format checks. Run this frequently.
+- New repo automation (helper scripts, checkers, codemods) is written in
+  MoonBit, never as new Python/shell files. Use one of two shapes:
+  - **Standalone scripts** that need no library code: `.mbtx` script mode
+    (`moon run scripts/<name>.mbtx`). Note that script-mode resolution pulls
+    imports from the registry — it cannot see the local module.
+  - **Tools that use the library**: an executable package under `scripts/`
+    importing `gmlewis/cad` (see `scripts/explode_plan/`), run with
+    `moon run scripts/<name>`.
+  Convert an existing Python/shell script only when you are already touching
+  it and it has no OCCT/MuJoCo/NumPy dependency. Python remains for
+  OCCT/OCCT-subprocess tooling and `test-all.sh` pytest-style glue.
+- `./test-all.sh` runs both the MoonBit suite and the remaining Python tool
+  tests.
 - `scripts/validate_step.py <file.step>`: STEP syntax/reference checks, per-shell
   edge topology and orientation, PLANE planarity, OCCT checkshape, and
   watertight tessellation (`--no-mesh` skips tessellation; `--gmsh` adds a
@@ -249,7 +262,7 @@ generated artifacts are disposable.
   pinned by `examples/common/gearbox-explode_wbtest.mbt`, so any future cleanup
   is caught by golden tests rather than a silent zero offset or default gray.
 - All three explode mechanisms declare one canonical output, defined by
-  `scripts/explode_offsets.py` (`explode-offsets.json`, schema
+  the `explode-plan` module (`explode-offsets.json`, schema
   `gmlewis/cad/explode-offsets@1`): explicit per-node offsets with optional
   color and assembled center. Emit it with `@cad.ExplodeOffsets::coaxial/freeform`
   and `ExplodeStack::to_offsets()`. Nothing is reconstructed by comparing
@@ -262,14 +275,15 @@ generated artifacts are disposable.
   ineffective specs and order regressions are advisory.
 - Every example that emits `exploded.step` also emits `explode-plan.json` and
   `explode-plan.md` into `build/<n>/`. Stack-authored plans carry labels,
-  hosts and reasons; `scripts/derive_explode_plan.py` derives a plan from
-  `explode.json` for examples exploded from joint `ExplodeSpec`s instead of a
-  declared stack. `scripts/check_explode.py` validates every plan, and
-  `scripts/explode_strip.py` prints the layer strip. Generated prose is
+  hosts and reasons; `moon run scripts/explode_plan` derives one from the
+  declared `explode-offsets.json` for examples exploded from joint
+  `ExplodeSpec`s instead of a declared stack (`./build-part.sh` runs it).
+  `scripts/check_explode.py` validates every plan, and
+  `moon run scripts/explode_strip` prints the layer strip. Generated prose is
   embedded in `START-HERE.md`; do not restate layer order in committed
   Markdown. `--check-explode` is handled by the shared `write_output`.
-- `./test-all.sh` also runs the Python tool tests, `scripts/check_docs.py`,
-  and `scripts/check_explode.py --all`.
+- `./test-all.sh` also runs the remaining Python tool tests and
+  `moon run scripts/check_docs` and `scripts/check_explode.py --all`.
 - User documentation lives in `README.md`, `ROADMAP.md`, and `docs/`.
 - Development-only reference material lives in the ignored scratch files and is
   not published.
@@ -279,7 +293,7 @@ generated artifacts are disposable.
 - `moon doc` builds a static site from `///` doc comments into
   `_build/doc/<module>/` (one HTML page per source file plus a sidebar and a
   copy of `README.md`). It **never fails** on missing docs, so coverage is
-  enforced separately: `python3 scripts/check_doc_coverage.py --all` must
+  enforced separately: `moon run scripts/check_doc_coverage --all` must
   print 0 problems. Serve the site locally with `moon doc --serve` (e.g.
   `moon doc --serve --bind 127.0.0.1 --port 3000`) and open the printed URL.
 - `moon ide doc` is the fastest way to inspect API docs from a terminal:

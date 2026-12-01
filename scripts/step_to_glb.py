@@ -17,6 +17,11 @@ Exploded views without duplicating geometry.
 Usage:
     python3 scripts/step_to_glb.py build/02
     python3 scripts/step_to_glb.py assembly.step --exploded exploded.step -o assembly.glb
+
+This script only produces `assembly.glb` and `explode.json` (the glTF animation
+metadata consumed by the viewer). The canonical `explode-plan.json` /
+`explode-plan.md` are derived separately with
+`moon run scripts/explode_plan.mbtx <package-dir>` (build-part.sh invokes it).
 """
 
 from __future__ import annotations
@@ -44,8 +49,6 @@ from OCP.Quantity import Quantity_Color, Quantity_TOC_RGB
 from OCP.RWGltf import RWGltf_CafWriter
 from OCP.STEPCAFControl import STEPCAFControl_Reader
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from explode_offsets import build_plan  # noqa: E402
 from OCP.TColStd import TColStd_IndexedDataMapOfStringString
 from OCP.TCollection import TCollection_AsciiString, TCollection_ExtendedString
 from OCP.TDataStd import TDataStd_Name
@@ -538,52 +541,16 @@ def main(argv: list[str]) -> int:
     )
     print(f"  {out_glb} ({size / 1024:.1f} KiB, {parts} animated parts)")
     if inp.is_dir():
-        existing = inp / "explode-plan.json"
-        if not existing.is_file():
-            derive_explode_plan(inp)
-        embed_explode_plan(inp)
+        plan = inp / "explode-plan.json"
+        if not plan.is_file():
+            print(
+                "  note: explode-plan.json is missing; run "
+                "`moon run scripts/explode_plan.mbtx " + str(inp) + "` "
+                "(build-part.sh does this automatically).",
+                file=sys.stderr,
+            )
     return 0
 
-
-def derive_explode_plan(package: Path | str) -> bool:
-    """Write the canonical `explode-plan.json` and `explode-plan.md`.
-
-    Delegates to `explode_offsets.build_plan`, which reads the declared
-    `explode-offsets.json`. `explode.json` remains a derived glTF-animation
-    artifact only; nothing is reconstructed from it for the plan. All three
-    explode mechanisms feed one plan builder, and `layout` tells
-    `check_explode.py` which geometric rules apply.
-
-    Returns True when a plan was written.
-    """
-    return build_plan(package)
-
-
-def embed_explode_plan(package: Path | str) -> bool:
-    """Append the generated explode plan to START-HERE.md, once.
-
-    `explode-plan.md` is written by `@cad.ExplodeStack::describe` into the
-    build package. Committed Markdown stays minimal; the generated prose
-    belongs here so the guide always matches the actual layer order. Returns
-    True when the section was added (or was already present).
-    """
-    package = Path(package)
-    plan = package / "explode-plan.md"
-    guide = package / "START-HERE.md"
-    if not plan.is_file() or not guide.is_file():
-        return False
-    text = guide.read_text(encoding="utf-8")
-    if "## Exploded view" in text:
-        return True
-    body = plan.read_text(encoding="utf-8").strip()
-    section = (
-        "\n\n## Exploded view\n\n"
-        "Generated from `@cad.ExplodeStack::describe`; do not edit by hand.\n\n"
-        + body
-        + "\n"
-    )
-    guide.write_text(text.rstrip() + section, encoding="utf-8")
-    return True
 
 
 if __name__ == "__main__":

@@ -136,7 +136,7 @@ fn offset_is_finite(v : Double) -> Bool {
 
 ///|
 /// Returns the problems that would make this offsets document invalid. Mirrors
-/// `scripts/explode_offsets.py::validate` so a malformed document is caught at
+/// `validate_explode_offsets` in `explode-plan.mbt`, so a malformed document is caught at
 /// the point of writing rather than downstream.
 pub fn ExplodeOffsets::validate(self : ExplodeOffsets) -> Array[String] {
   let problems : Array[String] = []
@@ -169,7 +169,7 @@ pub fn ExplodeOffsets::validate(self : ExplodeOffsets) -> Array[String] {
 
 ///|
 /// Serializes the canonical offsets document consumed by
-/// `scripts/explode_offsets.py`. Raises `ExplodeError` rather than emitting a
+/// `explode-plan.mbt`. Raises `ExplodeError` rather than emitting a
 /// document that the plan tooling would reject.
 pub fn ExplodeOffsets::to_json(
   self : ExplodeOffsets,

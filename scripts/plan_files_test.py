@@ -16,7 +16,7 @@ PLAN = REPO / "build" / "14" / "explode-plan.json"
 MD = REPO / "build" / "14" / "explode-plan.md"
 
 CHECKER = REPO / "scripts" / "check_explode.py"
-STRIP = REPO / "scripts" / "explode_strip.py"
+STRIP = REPO / "scripts" / "explode_strip"
 
 # build/ is generated (gitignored) and absent on a fresh clone. These tests
 # verify the emitted artifacts, so they run only after ./build-part.sh 14.
@@ -80,13 +80,18 @@ class PlanFilesTest(unittest.TestCase):
         import subprocess
         import sys
 
-        for script in (CHECKER, STRIP):
-            result = subprocess.run(
-                [sys.executable, str(script), str(PLAN.parent)],
-                capture_output=True,
-                text=True,
-            )
-            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        result = subprocess.run(
+            [sys.executable, str(CHECKER), str(PLAN.parent)],
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        result = subprocess.run(
+            ["moon", "run", str(STRIP), str(PLAN.parent)],
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
 
 if __name__ == "__main__":

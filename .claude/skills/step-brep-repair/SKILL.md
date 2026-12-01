@@ -192,8 +192,10 @@ Traps and rules learned:
   leave from the top; the controller slides sideways.
 - **Colors** attach per layer with `with_color`; they must match the fully
   qualified `to_design()` node names (they look like `krc_pcb_pcb_mcu`).
-- `build/<n>/explode.json` is derived from `exploded.step` by
-  `scripts/step_to_glb.py`; its `center` values are **volume centroids**, not
+- `build/<n>/explode.json` is emitted by `scripts/step_to_glb.py` from the
+  declared `explode-offsets.json` (node names must match the assembled STEP
+  product structure, which is why imported bodies are renamed to their design
+  node names); its `center` values are **volume centroids**, not
   bounding-box centers. Regenerate the whole package with `./build-part.sh <n>`
   so STEP, JSON, glTF, views and the guide agree.
 

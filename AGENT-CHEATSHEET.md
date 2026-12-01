@@ -143,7 +143,7 @@ open or activate the SolidCraft GUI from an agent.
 
 - `moon doc` → static site in `_build/doc/<module>/`; `moon doc --serve`
   serves it locally. It never fails on missing docs — the gate is
-  `python3 scripts/check_doc_coverage.py --all` (must print 0 problems).
+  `moon run scripts/check_doc_coverage --all` (must print "OK").
 - `moon ide doc 'Component::add_body'` / `moon ide doc 'Component'` /
   `moon ide doc ''` (current package) — hover-grade docs in the terminal.
   Globs work: `moon ide doc 'Component::*explode*'`. Also:
@@ -209,31 +209,3 @@ covers the checker itself.
 - Keep source and Markdown files newline-terminated; use `///|` blocks and
   functional style; sort imports and dependencies lexicographically.
 - CLI errors: `@cli.eprintln(...)` then `abort("")` (never `println`).
-
-## Field notes (2026-12 hardening)
-
-- `--assembly-detail <level>` caps only bodies whose `PartMeta` carries
-  `detail = Some(...)` above the cap; nothing in-tree tags bodies yet, so the
-  default is a no-op. Tag printables with `PartMeta::with_detail(...)` to opt
-  in; printables always build at `max(--detail, detailed)`.
-- Gearbox-family examples (01, 03, 04) get exploded views from the hand-tuned
-  `gearbox_exploded_design()` in `examples/common/occt-eval.mbt`; 12-raiway-biped
-  uses declarative `ExplodeSpec`s on its attachments. Do not migrate 01/03/04
-  to specs without a golden-test first (see `gearbox-explode_wbtest.mbt`).
-- `./scripts/simulate.sh` fails its balance check on 08 by design (open-loop
-  biped); 09 passes. Use `--no-check-balance` only to inspect, not to ship.
-- `control_params.h` (not stdout) carries `ROBOT_LQR_POSE_*`; `--control`
-  itself prints the ros2_control YAML only.
-- `check_doc_coverage.py` skips `#`-attribute lines between `///` docs and the
-  declaration (it previously misreported documented `#derive(...)` types).
-- `.mbti` diffs from the audit are purely additive; `pub(all)` structs gained
-  fields (`Component::analysis_poses`, `PartMeta::detail`) instead of new
-  types.
-- `explode_offsets()` names nodes with the same collapsed
-  `{link}_{part_group}` rule used by the STEP writer, so multi-body library
-  gearsets count once per body for OCCT's occurrence matching. Examples whose
-  assembly contains OCCT-evaluated CSG bodies (01, 03, 04 loose boolean parts)
-  still fall back to the flat glTF in `START-HERE.html`: OCCT names the
-  evaluated product `evaluated`, which cannot be matched to declared offsets.
-  This is a pre-existing limitation of the GLB explode-metadata path, not a
-  build failure; the exploded STEP and plan are unaffected.

@@ -352,7 +352,7 @@ pub fn Component::link_design(
     if link.name == link_name {
       let mut design = @step_cad.Design::new(name=link.name)
       for body in link.bodies {
-        design = design.add(body.node)
+        design = design.add(rename_imported_products(body.node, body.node.name))
       }
       return Some(design)
     }
@@ -467,7 +467,7 @@ pub fn Component::to_urdf_bundle(
     if link.bodies.length() > 0 {
       let mut design = @step_cad.Design::new(name=link.name)
       for body in link.bodies {
-        design = design.add(body.node)
+        design = design.add(rename_imported_products(body.node, body.node.name))
       }
       bundle = bundle.add_mesh_text(
         "meshes/\{link.name}.gltf",

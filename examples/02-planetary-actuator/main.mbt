@@ -989,7 +989,9 @@ async fn main {
           declared.to_json(),
           Some(dir + "/explode-offsets.json"),
         )
-        let _ = @process.run("python3", ["scripts/derive_explode_plan.py", dir])
+        if !@common.derive_explode_plan(dir) {
+          abort("")
+        }
         if output.check_explode {
           let code = @process.run("python3", ["scripts/check_explode.py", dir])
           if code != 0 {

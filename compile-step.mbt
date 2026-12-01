@@ -425,6 +425,34 @@ fn design_node_name(link_name : String, body : BodyPart) -> String {
 }
 
 ///|
+/// Rewrites the product names embedded in an ImportedStep shape to `name`.
+///
+/// The flat STEP writer seeds its repository with the imported products
+/// unchanged, so a vendor file (or an OCCT-evaluated solid, whose products are
+/// all named `evaluated`) would otherwise leak its own product names into the
+/// written assembly. The glTF explode metadata matches leaves against the
+/// declared `explode-offsets.json`, which uses design node names; renaming the
+/// import here keeps the two in lockstep. Non-import shapes pass through.
+fn rename_imported_products(
+  node : @step_cad.SceneNode,
+  name : String,
+) -> @step_cad.SceneNode {
+  match node.shape {
+    @step_cad.Shape::ImportedStep(imported) =>
+      imported
+      .renamed(name)
+      .as_shape()
+      .with_name(name)
+      .with_color(node.color)
+      .rotate_x(node.rx)
+      .rotate_y(node.ry)
+      .rotate_z(node.rz)
+      .translate(x=node.tx, y=node.ty, z=node.tz)
+    _ => node
+  }
+}
+
+///|
 /// Ranks the detail levels for cap comparisons: Simplified < Detailed < FullyModeled.
 fn detail_level_rank(level : @step_common.DetailLevel) -> Int32 {
   match level {
@@ -484,9 +512,11 @@ pub fn Component::to_design(
       if !body_passes_detail_cap(body, cap) {
         continue
       }
-      let placed_node = transform_scene_node_urdf(body.node, world_xform).with_name(
-        design_node_name(link.name, body),
-      )
+      let node_name = design_node_name(link.name, body)
+      let placed_node = rename_imported_products(
+        transform_scene_node_urdf(body.node, world_xform),
+        node_name,
+      ).with_name(node_name)
       design = design.add(placed_node)
     }
   }
@@ -811,9 +841,11 @@ pub fn Component::to_exploded_design(
       if !body_passes_detail_cap(body, cap) {
         continue
       }
-      let placed = transform_scene_node_urdf(body.node, world).with_name(
-        "\{link.name}_\{body.name}",
-      )
+      let node_name = design_node_name(link.name, body)
+      let placed = rename_imported_products(
+        transform_scene_node_urdf(body.node, world),
+        node_name,
+      ).with_name(node_name)
       let colored = if explode_is_default_color(placed.color) {
         placed.with_color(explode_role_color(link.name, body.name))
       } else {

@@ -1,0 +1,7 @@
+import {
+  "moonbitlang/async/fs",
+  "moonbitlang/core/env",
+  "gmlewis/cad",
+}
+
+pkgtype(kind: "executable")

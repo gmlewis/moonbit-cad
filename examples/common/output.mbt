@@ -754,8 +754,67 @@ pub async fn load_supplier_links(
 }
 
 ///|
+/// Derives `explode-plan.json` and `explode-plan.md` for a build package from
+/// the declared `explode-offsets.json`, and refreshes the "Exploded view"
+/// section in `START-HERE.md`. Returns false when the offsets are missing or
+/// invalid; callers decide whether that is fatal (the package build wants
+/// it to be).
+pub async fn derive_explode_plan(dir : String) -> Bool {
+  let offsets_path = dir + "/explode-offsets.json"
+  let text = @fs.read_file(offsets_path).text() catch {
+    err => {
+      @cli.eprintln("error: cannot read \{offsets_path}: \{err}")
+      return false
+    }
+  }
+  let doc = @cad.parse_explode_offsets(text) catch {
+    @cad.ExplodeError(msg) => {
+      @cli.eprintln("error: invalid explode-offsets.json in \{dir}:\n\{msg}")
+      return false
+    }
+  }
+  let trimmed = if dir.has_suffix("/") { dir[:dir.length() - 1] } else { dir }
+  let parts = trimmed.split("/").collect()
+  let example = match parts.last() {
+    Some(part) => part.to_owned()
+    None => dir
+  }
+  let plan = @cad.build_explode_plan(doc, example~) catch {
+    @cad.ExplodeError(msg) => {
+      @cli.eprintln("error: invalid explode-offsets.json in \{dir}:\n\{msg}")
+      return false
+    }
+  }
+  @fs.write_file(dir + "/explode-plan.json", plan.stringify(indent=2)) catch {
+    err => {
+      @cli.eprintln("error: cannot write \{dir}/explode-plan.json: \{err}")
+      return false
+    }
+  }
+  let plan_md = @cad.explode_plan_markdown(plan)
+  @fs.write_file(dir + "/explode-plan.md", plan_md) catch {
+    err => {
+      @cli.eprintln("error: cannot write \{dir}/explode-plan.md: \{err}")
+      return false
+    }
+  }
+  let guide_path = dir + "/START-HERE.md"
+  let guide = @fs.read_file(guide_path).text() catch { _ => return true }
+  let embedded = @cad.embed_explode_plan_section(guide, plan_md)
+  if embedded != guide {
+    @fs.write_file(guide_path, embedded) catch {
+      err => {
+        @cli.eprintln("error: cannot write \{guide_path}: \{err}")
+        return false
+      }
+    }
+  }
+  true
+}
+
+///|
 /// Serializes explicit explode offsets into the canonical JSON contract
-/// (`scripts/explode_offsets.py`). Written by the joint-tree mechanism so its
+/// (`explode-offsets.json`). Written by the joint-tree mechanism so its
 /// plan comes from declared offsets rather than STEP reconstruction.
 fn explode_offsets_json(
   offsets : Array[(String, (Double, Double, Double))],
@@ -1272,14 +1331,16 @@ pub async fn write_output(
     }
   }
   // Derive a validated explode plan for every package from the declared
-  // canonical offsets, then honour `--check-explode` here.
-  // `derive_explode_plan.py` keeps any stack-authored plan (labels, hosts,
-  // reasons) written by the example.
+  // canonical offsets, then honour `--check-explode` here. Examples that
+  // write their exploded STEP after this function returns re-derive with
+  // the same helper.
   match output.build_package {
     Some(dir) =>
       if @fs.exists(dir + "/exploded.step") &&
         @fs.exists(dir + "/explode-offsets.json") {
-        let _ = @process.run("python3", ["scripts/derive_explode_plan.py", dir])
+        if !derive_explode_plan(dir) {
+          abort("")
+        }
         if output.check_explode {
           let code = @process.run("python3", ["scripts/check_explode.py", dir])
           if code != 0 {

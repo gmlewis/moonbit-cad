@@ -20,15 +20,14 @@ REPO = Path(__file__).resolve().parent.parent
 
 
 class PlanOutputsTest(unittest.TestCase):
-    def test_step_to_glb_delegates_plan_writing(self):
-        text = (REPO / "scripts" / "step_to_glb.py").read_text(encoding="utf-8")
-        self.assertIn("build_plan", text)
+    def test_build_part_derives_the_plan(self):
+        text = (REPO / "build-part.sh").read_text(encoding="utf-8")
+        self.assertIn("explode_plan", text)
         self.assertIn("explode-plan.json", text)
-        self.assertIn("explode-offsets.json", text)
 
     def test_shared_writer_emits_the_plan(self):
         text = (REPO / "examples" / "common" / "output.mbt").read_text(encoding="utf-8")
-        self.assertIn("derive_explode_plan.py", text)
+        self.assertIn("derive_explode_plan", text)
         self.assertIn("check_explode.py", text)
         self.assertIn("explode-offsets.json", text)
 
@@ -38,9 +37,9 @@ class PlanOutputsTest(unittest.TestCase):
         self.assertNotIn("derived", text)
 
     def test_reconstruction_is_not_used(self):
-        text = (REPO / "scripts" / "explode_offsets.py").read_text(encoding="utf-8")
-        self.assertNotIn("from_explode_json", text)
-        self.assertNotIn('"derived"', text)
+        text = (REPO / "explode-plan.mbt").read_text(encoding="utf-8")
+        self.assertNotIn("exploded.step", text)
+        self.assertNotIn("explode.json", text)
 
     def test_all_examples_with_exploded_step_have_a_plan(self):
         plan_files = sorted((REPO / "build").glob("*/explode-plan.json"))

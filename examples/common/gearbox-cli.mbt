@@ -808,7 +808,9 @@ pub async fn run_gearbox_cli(defaults : GearboxConfig) -> Unit {
         )
         // The exploded view is written after the shared writer returns, so
         // derive the plan here, once the declared offsets exist.
-        let _ = @process.run("python3", ["scripts/derive_explode_plan.py", dir])
+        if !derive_explode_plan(dir) {
+          abort("")
+        }
         if output.check_explode {
           let code = @process.run("python3", ["scripts/check_explode.py", dir])
           if code != 0 {
