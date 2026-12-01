@@ -58,12 +58,9 @@ def check_plan(plan, plan_path):
     # One validation path for every plan. `layout` is semantic: a coaxial
     # stack must clear its declared inter-layer gap, while a freeform layout
     # (radial tiers, mate-axis explosions) may legitimately overlap in Z and
-    # is checked only for classification, inverted spans and ordering.
-    # `derived` is a deprecated provenance flag, used only as a fallback for
-    # plans written before `layout` existed.
-    layout = plan.get("layout")
-    if layout is None:
-        layout = "freeform" if plan.get("derived") else "coaxial"
+    # is checked only for classification, inverted spans and ordering. Plans
+    # predating `layout` fall back to the strict coaxial rules.
+    layout = plan.get("layout", "coaxial")
     if layout not in ("coaxial", "freeform"):
         problems.append(f"unexpected layout {layout!r}")
         layout = "freeform"

@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
-"""TDD tests for the canonical explode-offset contract (prototype A).
+"""TDD tests for the canonical explode-offset contract.
 
-Every explode mechanism should emit one value; one plan builder and one checker
-path should consume it, with geometry rules selected by `layout` rather than by
-how the plan was produced.
+All three explode mechanisms declare explicit offsets; one plan builder and one
+checker path consume them. Nothing is reconstructed from exploded geometry.
 """
 
 from __future__ import annotations
@@ -18,10 +17,10 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "scripts"))
 
+import explode_offsets  # noqa: E402
 from explode_offsets import (  # noqa: E402
     SCHEMA,
     build_plan,
-    from_explode_json,
     to_plan,
     validate,
 )
@@ -76,23 +75,6 @@ class CanonicalOffsetsTest(unittest.TestCase):
         ])
         self.assertEqual(validate(doc), [])
 
-    def test_from_explode_json_adapts_reconstructed_offsets(self):
-        meta = {"parts": {
-            "wheel": [{
-                "offset": [0.0, 0.0, 0.12],
-                "center": [0.0, 0.0, 0.05],
-                "color": [0.1, 0.2, 0.3],
-            }],
-            "base": [{"offset": [0.0, 0.0, 0.0], "center": [0, 0, 0]}],
-        }}
-        doc = from_explode_json(meta)
-        self.assertEqual(doc["schema"], SCHEMA)
-        self.assertEqual(doc["source"], "reconstructed")
-        by_name = {n["name"]: n for n in doc["nodes"]}
-        self.assertEqual(by_name["wheel"]["offset_mm"], [0.0, 0.0, 120.0])
-        self.assertEqual(by_name["wheel"]["color"], [0.1, 0.2, 0.3])
-        self.assertEqual(validate(doc), [])
-
     def test_to_plan_is_one_schema_with_explicit_layout(self):
         doc = declared([
             {"name": "a", "offset_mm": [0, 0, 0],
@@ -110,7 +92,7 @@ class CanonicalOffsetsTest(unittest.TestCase):
         code, out = self._check(plan)
         self.assertEqual(code, 0, out)
 
-    def test_declared_offsets_take_precedence_over_reconstruction(self):
+    def test_declared_offsets_take_precedence(self):
         with tempfile.TemporaryDirectory() as tmp:
             pkg = Path(tmp)
             (pkg / "explode-offsets.json").write_text(json.dumps(declared([
@@ -123,20 +105,8 @@ class CanonicalOffsetsTest(unittest.TestCase):
             self.assertTrue(build_plan(pkg))
             plan = json.loads((pkg / "explode-plan.json").read_text())
             self.assertEqual(plan["source"], "declared")
-            self.assertFalse(plan["derived"])
             offsets = [l["offset_mm"] for l in plan["layers"]]
             self.assertIn([0.0, 0.0, 77.0], offsets)
-
-    def test_reconstructed_plan_is_marked_derived(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            pkg = Path(tmp)
-            (pkg / "explode.json").write_text(json.dumps({"parts": {
-                "a": [{"offset": [0, 0, 0.01], "center": [0, 0, 0.05]}],
-            }}))
-            self.assertTrue(build_plan(pkg))
-            plan = json.loads((pkg / "explode-plan.json").read_text())
-            self.assertEqual(plan["source"], "reconstructed")
-            self.assertTrue(plan["derived"])
 
     def test_gap_rules_follow_layout_not_provenance(self):
         doc = declared([
@@ -146,7 +116,6 @@ class CanonicalOffsetsTest(unittest.TestCase):
         plan = to_plan(doc, example="demo")
         code, out = self._check(plan)
         self.assertEqual(code, 0, out)
-        # Same geometry declared coaxial with an impossible gap must fail.
         plan["layout"] = "coaxial"
         for layer in plan["layers"]:
             layer["declared_gap_mm"] = 999.0
@@ -155,7 +124,6 @@ class CanonicalOffsetsTest(unittest.TestCase):
         self.assertIn("gap too small", out)
 
     def test_a_radial_fixed_tier_layout_flows_through(self):
-        # Mechanism 2's shape: absolute tiers plus per-node radial fan-out.
         doc = declared([
             {"name": "casing", "offset_mm": [0, 0, 0]},
             {"name": "set_screw_1", "offset_mm": [24.0, 0.0, 475.0]},
@@ -167,10 +135,35 @@ class CanonicalOffsetsTest(unittest.TestCase):
         code, out = self._check(plan)
         self.assertEqual(code, 0, out)
 
-    def test_legacy_derived_plan_still_passes(self):
+    # --- (2): reconstruction is gone -------------------------------------
+
+    def test_reconstruction_adapter_is_gone(self):
+        self.assertFalse(hasattr(explode_offsets, "from_explode_json"))
+
+    def test_build_plan_requires_declared_offsets(self):
+        # A package with only the glTF animation metadata must not produce a
+        # plan: offsets are never recovered from exploded geometry any more.
+        with tempfile.TemporaryDirectory() as tmp:
+            pkg = Path(tmp)
+            (pkg / "explode.json").write_text(json.dumps({"parts": {
+                "a": [{"offset": [0, 0, 0.01], "center": [0, 0, 0.05]}],
+            }}))
+            self.assertFalse(build_plan(pkg))
+            self.assertFalse((pkg / "explode-plan.json").exists())
+
+    def test_new_plans_have_no_derived_flag(self):
+        plan = to_plan(declared([
+            {"name": "a", "offset_mm": [0, 0, 0]},
+        ]), example="demo")
+        self.assertNotIn("derived", plan)
+        self.assertEqual(plan["layout"], "freeform")
+        self.assertEqual(plan["source"], "declared")
+
+    def test_missing_layout_defaults_to_strict_coaxial_rules(self):
+        # A plan that omits `layout` must still be held to the strict rules,
+        # so overlapping layers cannot sneak through as "freeform".
         plan = {
             "schema": "gmlewis/cad/explode-plan@1",
-            "derived": True,
             "layers": [
                 {"matched_names": ["a"], "final_span_mm": [0.0, 10.0],
                  "declared_gap_mm": 0.0, "label": "a"},
@@ -179,7 +172,8 @@ class CanonicalOffsetsTest(unittest.TestCase):
             ],
         }
         code, out = self._check(plan)
-        self.assertEqual(code, 0, out)
+        self.assertNotEqual(code, 0)
+        self.assertIn("overlap", out)
 
 
 if __name__ == "__main__":

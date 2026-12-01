@@ -987,6 +987,13 @@ async fn main {
           "# Exploded view\n\n" + stack.describe(design),
           Some(dir + "/explode-plan.md"),
         )
+        let declared = stack.to_offsets(design) catch {
+          @cad.ExplodeError(msg) => abort(msg)
+        }
+        @step_cad.write_text_file(
+          declared.to_json(),
+          Some(dir + "/explode-offsets.json"),
+        )
         if output.check_explode {
           let code = @process.run("python3", ["scripts/check_explode.py", dir])
           if code != 0 {

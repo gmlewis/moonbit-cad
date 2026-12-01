@@ -743,8 +743,9 @@ pub async fn run_gearbox_cli(defaults : GearboxConfig) -> Unit {
       }
   }
   if exploded_target is Some(_) || explode {
+    let design = assembly.to_design(joint_positions=positions)
     let exploded = gearbox_exploded_design(
-      assembly.to_design(joint_positions=positions),
+      design,
       name="\{defaults.prog}-exploded",
     )
     let text = exploded.to_step_file()
@@ -757,6 +758,25 @@ pub async fn run_gearbox_cli(defaults : GearboxConfig) -> Unit {
         Some(path) => @step_cad.write_text_file(text, Some(path))
         None => ()
       }
+    }
+    match output.build_package {
+      Some(dir) => {
+        @step_cad.write_text_file(
+          gearbox_explode_offsets(design).to_json(),
+          Some(dir + "/explode-offsets.json"),
+        )
+        // The exploded view is written after the shared writer returns, so
+        // derive the plan here, once the declared offsets exist.
+        let _ = @process.run("python3", ["scripts/derive_explode_plan.py", dir])
+        if output.check_explode {
+          let code = @process.run("python3", ["scripts/check_explode.py", dir])
+          if code != 0 {
+            @cli.eprintln("error: explode plan validation failed")
+            abort("")
+          }
+        }
+      }
+      None => ()
     }
   }
 }

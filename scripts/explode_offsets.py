@@ -1,15 +1,12 @@
 #!/usr/bin/env python3
 """One canonical explode-offset contract, shared by all three mechanisms.
 
-`explode-offsets.json` is the authored form: any mechanism can emit it
-explicitly. `explode.json` (reconstructed from `assembly.step` vs
-`exploded.step` by `step_to_glb.py`) is adapted into the same value by
-`from_explode_json`, so packages that have not been migrated still flow through
-one plan builder and one checker path.
+`explode-offsets.json` is the sole input: every mechanism declares explicit
+per-node offsets, and one plan builder consumes them. Nothing is reconstructed
+by comparing `assembly.step` against `exploded.step`. (`explode.json` is still
+written by `step_to_glb.py`, but only for the glTF animation viewer.)
 
 The plan's `layout` field ("coaxial" | "freeform") selects geometric rules.
-`derived` is retained only as a deprecated provenance flag for back-compat;
-it no longer changes how a plan is validated.
 """
 
 from __future__ import annotations
@@ -73,37 +70,6 @@ def validate(doc: Any) -> list[str]:
     return problems
 
 
-def from_explode_json(meta: Any) -> dict[str, Any]:
-    """Adapt a reconstructed `explode.json` into the canonical value.
-
-    glTF-frame metres become millimetres. Multiple instances of one part name
-    get a `#i` suffix so canonical node names are unique.
-    """
-    nodes: list[dict[str, Any]] = []
-    parts = (meta or {}).get("parts", {}) if isinstance(meta, dict) else {}
-    for name, entries in parts.items():
-        for i, entry in enumerate(entries):
-            off = entry.get("offset") or [0.0, 0.0, 0.0]
-            center = entry.get("center") or [0.0, 0.0, 0.0]
-            unique = name if len(entries) == 1 else f"{name}#{i}"
-            node: dict[str, Any] = {
-                "name": unique,
-                "offset_mm": [round(float(v) * 1000.0, 1) for v in off[:3]],
-                "assembled_center_mm": [
-                    round(float(v) * 1000.0, 2) for v in center[:3]
-                ],
-            }
-            if entry.get("color") is not None:
-                node["color"] = entry["color"]
-            nodes.append(node)
-    return {
-        "schema": SCHEMA,
-        "layout": "freeform",
-        "source": "reconstructed",
-        "nodes": nodes,
-    }
-
-
 def to_plan(doc: dict[str, Any], example: str = "") -> dict[str, Any]:
     """Build the single `explode-plan.json` schema from canonical offsets."""
     layout = doc.get("layout", "freeform")
@@ -148,9 +114,6 @@ def to_plan(doc: dict[str, Any], example: str = "") -> dict[str, Any]:
         "axis": "z",
         "layout": layout,
         "source": doc.get("source", "declared"),
-        # Deprecated provenance flag; kept so older tooling keeps working, but
-        # only reconstructed plans are genuinely "derived".
-        "derived": doc.get("source", "declared") == "reconstructed",
         "gap_mm": 0.0,
         "anchor_names": [],
         "anchor_assembled_span_mm": [0.0, 0.0],
@@ -192,17 +155,15 @@ def load(package: Path | str) -> dict[str, Any] | None:
 
 
 def build_plan(package: Path | str) -> bool:
-    """Write the canonical plan, preferring authored offsets over reconstruction."""
+    """Write the canonical plan from declared offsets only.
+
+    There is no fallback to `explode.json`: offsets are never recovered by
+    comparing an assembled STEP against an exploded STEP.
+    """
     package = Path(package)
     doc = load(package)
     if doc is None:
-        src = package / "explode.json"
-        if not src.is_file():
-            return False
-        try:
-            doc = from_explode_json(json.loads(src.read_text(encoding="utf-8")))
-        except (OSError, ValueError):
-            return False
+        return False
     problems = validate(doc)
     if problems:
         print(

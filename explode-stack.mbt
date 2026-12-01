@@ -1033,6 +1033,8 @@ pub fn ExplodeStack::plan_json(
     ("schema", @json.Json::string("gmlewis/cad/explode-plan@1")),
     ("example", @json.Json::string(example)),
     ("axis", @json.Json::string("z")),
+    ("layout", @json.Json::string("coaxial")),
+    ("source", @json.Json::string("stack")),
     ("gap_mm", @json.Json::number(self.default_gap_mm)),
     ("anchor_names", json_strings(comp.anchor_names)),
     ("anchor_assembled_span_mm", json_span((comp.anchor_min, comp.anchor_max))),
@@ -1128,4 +1130,39 @@ pub fn ExplodeStack::apply(
     out = out.add(node.translate(x=vector.0, y=vector.1, z=vector.2))
   }
   out
+}
+
+///|
+/// Canonical declared offsets for this stack. One entry per design node with
+/// its exact offset, role colour and assembled centre; `coaxial` because
+/// `offsets()` spaces layers collision-free along Z. Strict like `offsets()`.
+pub fn ExplodeStack::to_offsets(
+  self : ExplodeStack,
+  design : @step_cad.Design,
+) -> ExplodeOffsets raise ExplodeError {
+  let comp = self.compute(design)
+  let offsets = self.offsets(design)
+  let nodes = design.nodes()
+  let out : Array[ExplodeOffsetNode] = []
+  for i in 0..<nodes.length() {
+    let bucket = comp.buckets[i]
+    let color = if bucket > 0 {
+      comp.above[bucket - 1].layer.color
+    } else if bucket < 0 {
+      comp.below[-bucket - 1].layer.color
+    } else {
+      None
+    }
+    let (x0, x1, y0, y1, z0, z1) = nodes[i].bounding_box()
+    let center = ((x0 + x1) / 2.0, (y0 + y1) / 2.0, (z0 + z1) / 2.0)
+    out.push(
+      ExplodeOffsetNode::new(
+        name=nodes[i].name,
+        offset_mm=offsets[i].1,
+        assembled_center_mm=Some(center),
+        color~,
+      ),
+    )
+  }
+  ExplodeOffsets::coaxial(out)
 }

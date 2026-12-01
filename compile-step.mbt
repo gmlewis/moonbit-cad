@@ -793,11 +793,11 @@ pub(all) struct ExplodeTreeDiagnostics {
 }
 
 ///|
+/// Only definite errors fail a build. A decreasing `order` can be intentional
+/// (it scales separation), and a spec on a rigidly merged child is ignored by
+/// design, so those two fields are advisory and never make `is_ok()` false.
 pub fn ExplodeTreeDiagnostics::is_ok(self : ExplodeTreeDiagnostics) -> Bool {
-  self.ineffective_specs.length() == 0 &&
-  self.non_finite.length() == 0 &&
-  self.duplicate_links.length() == 0 &&
-  self.order_regressions.length() == 0
+  self.non_finite.length() == 0 && self.duplicate_links.length() == 0
 }
 
 ///|

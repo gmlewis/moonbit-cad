@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
-"""Derive `explode-plan.json` / `explode-plan.md` for packages without a
-MoonBit-side `@cad.ExplodeStack` plan.
+"""Derive `explode-plan.json` / `explode-plan.md` from declared offsets.
 
-Prefers an authored `explode-offsets.json` (the canonical contract) and falls
-back to adapting the per-part displacements reconstructed into `explode.json`
-by `step_to_glb.py`. No STEP re-read or tessellation required.
+Every package writes `explode-offsets.json` (the canonical contract). Stack-
+authored plans, which carry labels, hosts and reasons, are kept. No STEP
+re-read, reconstruction or tessellation required.
 
 Usage:
     python3 scripts/derive_explode_plan.py build/05 [build/06 ...]
@@ -24,12 +23,12 @@ from step_to_glb import derive_explode_plan, embed_explode_plan  # noqa: E402
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("packages", nargs="*", help="Build package dirs")
-    parser.add_argument("--all", action="store_true", help="All build/* dirs with explode.json")
+    parser.add_argument("--all", action="store_true", help="All build/* dirs with explode-offsets.json")
     args = parser.parse_args(argv)
 
     if args.all:
         packages = sorted(
-            p.parent for p in Path("build").glob("*/explode.json")
+            p.parent for p in Path("build").glob("*/explode-offsets.json")
         )
     else:
         packages = [Path(p) for p in args.packages]
@@ -41,24 +40,24 @@ def main(argv: list[str]) -> int:
     for package in packages:
         # Stack-authored plans carry labels, hosts and reasons; do not replace.
         plan = package / "explode-plan.json"
-        if plan.is_file() and not _is_derived(plan):
+        if plan.is_file() and _is_stack_authored(plan):
             print(f"  keep {plan} (stack-authored)")
             continue
         if derive_explode_plan(package):
             embed_explode_plan(package)
             count += 1
-            print(f"  derived {package / 'explode-plan.json'}")
-    print(f"derived {count} explode plan(s)")
+            print(f"  wrote {package / 'explode-plan.json'}")
+    print(f"wrote {count} explode plan(s)")
     return 0
 
 
-def _is_derived(plan: Path) -> bool:
+def _is_stack_authored(plan: Path) -> bool:
     import json
 
     try:
-        return bool(json.loads(plan.read_text(encoding="utf-8")).get("derived"))
+        return json.loads(plan.read_text(encoding="utf-8")).get("source") == "stack"
     except (OSError, ValueError):
-        return True
+        return False
 
 
 if __name__ == "__main__":

@@ -502,11 +502,11 @@ def main(argv: list[str]) -> int:
 def derive_explode_plan(package: Path | str) -> bool:
     """Write the canonical `explode-plan.json` and `explode-plan.md`.
 
-    Delegates to `explode_offsets.build_plan`, which prefers an authored
-    `explode-offsets.json` and otherwise adapts the reconstructed, derived
-    `explode.json` emitted by this script. All three explode mechanisms therefore
-    feed one plan builder; `layout` (not the deprecated `derived` provenance
-    flag) tells `check_explode.py` which geometric rules apply.
+    Delegates to `explode_offsets.build_plan`, which reads the declared
+    `explode-offsets.json`. `explode.json` remains a derived glTF-animation
+    artifact only; nothing is reconstructed from it for the plan. All three
+    explode mechanisms feed one plan builder, and `layout` tells
+    `check_explode.py` which geometric rules apply.
 
     Returns True when a plan was written.
     """

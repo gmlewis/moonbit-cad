@@ -17,6 +17,8 @@ pub async fn eval_boolean_component(@gmlewis/cad.Component) -> @gmlewis/cad.Comp
 
 pub async fn eval_boolean_component_cached(@gmlewis/cad.Component, Map[String, @gmlewis/step/cad.ImportedStep]) -> @gmlewis/cad.Component
 
+pub fn gearbox_explode_offsets(@gmlewis/step/cad.Design) -> @gmlewis/cad.ExplodeOffsets
+
 pub fn gearbox_exploded_design(@gmlewis/step/cad.Design, name~ : String) -> @gmlewis/step/cad.Design
 
 pub async fn load_supplier_links(String) -> Array[@gmlewis/cad.SupplierLink]

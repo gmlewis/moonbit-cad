@@ -608,6 +608,30 @@ fn trace_sticks(
 }
 
 ///|
+/// Declares the canonical offsets for the hand-tuned radial explode. The same
+/// classifier that places bodies in `gearbox_exploded_design()` writes
+/// `explode-offsets.json`, so the plan is authored rather than reconstructed
+/// from the exploded STEP.
+pub fn gearbox_explode_offsets(
+  design : @step_cad.Design,
+) -> @cad.ExplodeOffsets {
+  let nodes : Array[@cad.ExplodeOffsetNode] = []
+  for node in design.nodes() {
+    let (x0, x1, y0, y1, z0, z1) = node.bounding_box()
+    let center = ((x0 + x1) / 2.0, (y0 + y1) / 2.0, (z0 + z1) / 2.0)
+    nodes.push(
+      @cad.ExplodeOffsetNode::new(
+        name=node.name,
+        offset_mm=gearbox_explode_offset(node),
+        assembled_center_mm=Some(center),
+        color=Some(gearbox_explode_color(node.name)),
+      ),
+    )
+  }
+  @cad.ExplodeOffsets::freeform(nodes)
+}
+
+///|
 /// Builds a display-only exploded design for any gearbox assembly.
 ///
 /// This family (examples 01/03/04) deliberately uses a hand-tuned radial

@@ -87,8 +87,9 @@ test "explode_diagnostics flags a spec with no effect" {
   )
   let diag = comp.explode_diagnostics()
   assert_true(diag.ineffective_specs.length() > 0)
-  assert_true(!diag.is_ok())
   assert_true(diag.message().contains("no effect"))
+  // Advisory only: a dead spec is worth reporting but must not fail a build.
+  assert_true(diag.is_ok())
 }
 
 ///|
@@ -99,5 +100,6 @@ test "explode_diagnostics flags a decreasing assembly order" {
   )
   let diag = comp.explode_diagnostics()
   assert_true(diag.order_regressions.length() > 0)
-  assert_true(!diag.is_ok())
+  // Advisory only: a lower child order is a legitimate separation scale.
+  assert_true(diag.is_ok())
 }
