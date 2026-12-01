@@ -639,7 +639,10 @@ fn explode_name_matches(name : String, needles : Array[String]) -> Bool {
 
 ///|
 /// Deterministic role-based color for an exploded-view body.
-fn explode_role_color(link_name : String, body_name : String) -> @step_cad.Rgb {
+pub fn explode_role_color(
+  link_name : String,
+  body_name : String,
+) -> @step_cad.Rgb {
   let name = (link_name + "/" + body_name).to_lower()
   if explode_name_matches(name, [
       "gear", "planet", "ring", "sun", "pinion", "herringbone",

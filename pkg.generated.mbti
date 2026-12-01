@@ -25,6 +25,8 @@ pub fn detail_level_name(@common.DetailLevel) -> String
 
 pub fn detail_level_with_threads(@common.DetailLevel, @common.ThreadRepresentation?) -> @common.DetailLevel
 
+pub fn explode_role_color(String, String) -> @gmlewis/step/cad.Rgb
+
 pub fn fea_load_cases_to_json(Array[FeaLoadCase]) -> String
 
 pub fn get_version() -> String

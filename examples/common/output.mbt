@@ -658,6 +658,7 @@ fn explode_offsets_json(
         name~,
         offset_mm=offset,
         assembled_center_mm=centers.get(name),
+        color=Some(@cad.explode_role_color(name, "")),
       ),
     )
   }

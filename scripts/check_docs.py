@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Lint committed Markdown for values that drift and agent-only instructions.
 
-Checks (per ``EXPLODE-DX-PROPOSAL.md``, tool T4):
+Checks:
 
 * **Preserve**: the top-level ``README.md`` must state the theoretical project
   status and keep the machine-maintained ``## Status`` / ``$ moon version

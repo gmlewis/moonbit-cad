@@ -221,17 +221,43 @@ def _read_glb_json(glb_path: Path) -> dict[str, Any]:
     return json.loads(data[20 : 20 + chunk_len].decode("utf-8"))
 
 
+def _read_declared_offsets(path: Path) -> dict[str, list[dict[str, Any]]] | None:
+    """Load declared explode offsets (mm) grouped by node name.
+
+    Returns None when the package declares no offsets, so the caller falls back
+    to the legacy STEP-centroid path. Entries keep declaration order, which is
+    the occurrence order used for duplicate names in assembly.step.
+    """
+    if not path.is_file():
+        return None
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    if doc.get("schema") != "gmlewis/cad/explode-offsets@1":
+        return None
+    by_name: dict[str, list[dict[str, Any]]] = {}
+    for node in doc.get("nodes", []):
+        by_name.setdefault(node["name"], []).append({
+            "offset_mm": node["offset_mm"],
+            "color": node.get("color"),
+        })
+    return by_name
+
+
 def _build_explode_metadata(
     asm_leaves: list[dict[str, Any]],
     exp_leaves: list[dict[str, Any]],
     glb_json: dict[str, Any],
+    declared: dict[str, list[dict[str, Any]]] | None = None,
 ) -> dict[str, Any]:
-    """Match assembly leaves to exploded leaves 1-to-1 by exact name and emit
-    per-node explode vectors (in glTF metres, STEP Z-up frame) plus staged
-    animation windows [t0, t1] so outer parts separate first.
+    """Emit per-node explode vectors (in glTF metres, STEP Z-up frame) plus
+    staged animation windows [t0, t1] so outer parts separate first.
 
-    Raises ValueError on mismatched part counts, unmatched names (for example
-    assembly.step and exploded.step built at different --detail levels), or a
+    When `declared` is given (name -> per-occurrence entries from
+    `explode-offsets.json`), offsets and colors come from those declarations
+    and the exploded STEP is never read. Otherwise assembly leaves are matched
+    to exploded leaves 1-to-1 by exact name and displacements are recovered
+    from centroid differences.
+
+    Raises ValueError on mismatched part counts, unmatched names, or a
     multi-body component whose bodies received different displacements."""
     # Filter out synthetic dashed explode trace-line solids that are only
     # emitted in exploded.step (when trace_lines=true).
@@ -244,7 +270,7 @@ def _build_explode_metadata(
         )
     ]
 
-    if len(asm_leaves) != len(exp_leaves):
+    if declared is None and len(asm_leaves) != len(exp_leaves):
         raise ValueError(
             f"assembly.step ({len(asm_leaves)} parts) and exploded.step "
             f"({len(exp_leaves)} parts) do not match — rebuild both with the "
@@ -265,23 +291,34 @@ def _build_explode_metadata(
         occ = name_counts.get(nm, 0)
         name_counts[nm] = occ + 1
 
-        if nm not in exp_by_name or occ >= len(exp_by_name[nm]):
-            raise ValueError(
-                f"Part {nm!r} (occurrence {occ}) in assembly.step has no "
-                "matching part in exploded.step — rebuild both with the same "
-                "--detail level"
-            )
-        e_leaf = exp_by_name[nm][occ]
-
         dx = dy = dz = 0.0
         exp_color = None
-        if a_leaf["center_mm"] and e_leaf["center_mm"]:
-            ac = a_leaf["center_mm"]
-            ec = e_leaf["center_mm"]
-            dx = (ec[0] - ac[0]) / 1000.0
-            dy = (ec[1] - ac[1]) / 1000.0
-            dz = (ec[2] - ac[2]) / 1000.0
-            exp_color = e_leaf.get("color")
+        if declared is not None:
+            matches = declared.get(nm, [])
+            if occ >= len(matches):
+                raise ValueError(
+                    f"Part {nm!r} (occurrence {occ}) in assembly.step has no "
+                    "declared offset in explode-offsets.json"
+                )
+            entry = matches[occ]
+            ox, oy, oz = (float(v) for v in entry["offset_mm"])
+            dx, dy, dz = ox / 1000.0, oy / 1000.0, oz / 1000.0
+            exp_color = entry.get("color")
+        else:
+            if nm not in exp_by_name or occ >= len(exp_by_name[nm]):
+                raise ValueError(
+                    f"Part {nm!r} (occurrence {occ}) in assembly.step has no "
+                    "matching part in exploded.step — rebuild both with the same "
+                    "--detail level"
+                )
+            e_leaf = exp_by_name[nm][occ]
+            if a_leaf["center_mm"] and e_leaf["center_mm"]:
+                ac = a_leaf["center_mm"]
+                ec = e_leaf["center_mm"]
+                dx = (ec[0] - ac[0]) / 1000.0
+                dy = (ec[1] - ac[1]) / 1000.0
+                dz = (ec[2] - ac[2]) / 1000.0
+                exp_color = e_leaf.get("color")
 
         dist = math.sqrt(dx * dx + dy * dy + dz * dz)
         if dist > max_dist:
@@ -444,10 +481,19 @@ def export_step_to_glb(
     part_count = 0
     if exploded_step is not None and exploded_step.exists() and explode_json is not None:
         asm_leaves = _collect_leaf_instances(asm_doc)
-        exp_doc = _read_step_doc(exploded_step)
-        exp_leaves = _collect_leaf_instances(exp_doc)
+        declared = _read_declared_offsets(
+            explode_json.parent / "explode-offsets.json"
+        )
+        if declared is None:
+            exp_doc = _read_step_doc(exploded_step)
+            exp_leaves = _collect_leaf_instances(exp_doc)
+        else:
+            # Declared offsets are exact; the exploded STEP is never re-read.
+            exp_leaves = []
         glb_json = _read_glb_json(out_glb)
-        meta = _build_explode_metadata(asm_leaves, exp_leaves, glb_json)
+        meta = _build_explode_metadata(
+            asm_leaves, exp_leaves, glb_json, declared=declared
+        )
         part_count = meta["leaf_count"]
         explode_json.write_text(json.dumps(meta, separators=(",", ":")), encoding="utf-8")
 
