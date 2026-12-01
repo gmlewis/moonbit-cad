@@ -80,6 +80,47 @@ class DevUxTest(unittest.TestCase):
         text = (REPO / "test-all.sh").read_text(encoding="utf-8")
         self.assertIn("check_doc_coverage.py", text)
 
+    # P3.3 ---------------------------------------------------------------
+    def test_p3_3_shared_writer_emits_tree_diagnostics(self):
+        text = (REPO / "examples" / "common" / "output.mbt").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("explode-diagnostics.json", text)
+        self.assertIn("diag.to_json()", text)
+
+    # P1.8 — the gate belongs in all three sibling repos -----------------
+    @staticmethod
+    def siblings():
+        return [
+            REPO.parent / "moonbit-17-step",
+            REPO.parent / "moonbit-18-urdf",
+            REPO,
+        ]
+
+    def test_p1_8_all_repos_run_moon_check_and_moon_doc(self):
+        for repo in self.siblings():
+            text = (repo / "test-all.sh").read_text(encoding="utf-8")
+            self.assertIn("moon check", text, repo.name)
+            self.assertIn("moon doc", text, repo.name)
+
+    def test_p1_8_all_repos_have_the_checker_script(self):
+        for repo in self.siblings():
+            self.assertTrue(
+                (repo / "scripts" / "check_doc_coverage.py").is_file(),
+                repo.name,
+            )
+
+    def test_p1_8_all_repos_wire_a_scoped_doc_coverage_gate(self):
+        for repo in self.siblings():
+            text = (repo / "test-all.sh").read_text(encoding="utf-8")
+            self.assertIn("check_doc_coverage.py", text, repo.name)
+            # The gate must name files, otherwise it scans nothing/ everything.
+            line = next(
+                (l for l in text.splitlines() if "check_doc_coverage.py" in l),
+                "",
+            )
+            self.assertTrue(line.rstrip().endswith(".mbt"), repo.name + ": " + line)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

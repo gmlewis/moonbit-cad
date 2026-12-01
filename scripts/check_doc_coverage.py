@@ -22,7 +22,7 @@ DECL = re.compile(r"^pub(?:\(all\))? (fn|struct|enum|suberror|type|trait)\b")
 PUB_ALL_STRUCT = re.compile(r"^pub\(all\) struct \w+")
 FIELD = re.compile(r"^\s+[a-z_][a-z0-9_]*\s*:")
 SKIP_PARTS = ("_build", "target", ".mooncakes", ".git", "node_modules")
-DEFAULT_PATHS = ("explode-offsets.mbt",)
+DEFAULT_PATHS: tuple[str, ...] = ()
 
 
 def _has_doc(lines: list[str], index: int) -> bool:
@@ -84,10 +84,19 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.all:
         paths = [Path(".")]
+    elif args.paths:
+        paths = [Path(p) for p in args.paths]
     else:
-        paths = [Path(p) for p in args.paths] or [Path(p) for p in DEFAULT_PATHS]
+        print(
+            "error: pass explicit .mbt paths (or --all); an unscoped gate is vacuous",
+            file=sys.stderr,
+        )
+        return 2
 
     files = collect(paths)
+    if not files:
+        print("error: no .mbt files matched the given paths", file=sys.stderr)
+        return 2
     findings: list[str] = []
     for file in files:
         text = file.read_text(encoding="utf-8", errors="replace")

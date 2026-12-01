@@ -103,3 +103,15 @@ test "explode_diagnostics flags a decreasing assembly order" {
   // Advisory only: a lower child order is a legitimate separation scale.
   assert_true(diag.is_ok())
 }
+
+///|
+test "explode tree diagnostics serialize advisories for build artifacts" {
+  let comp = two_spec_assembly(
+    @cad.ExplodeSpec::along_mate(distance_mm=0.0),
+    @cad.ExplodeSpec::along_mate(distance_mm=20.0),
+  )
+  let json = comp.explode_diagnostics().to_json()
+  assert_true(json.contains("ineffective_specs"))
+  assert_true(json.contains("no effect"))
+  assert_true(json.contains("is_ok"))
+}

@@ -267,6 +267,41 @@ test "describe emits layer labels and final spans as Markdown" {
 }
 
 ///|
+test "diagnostics explains a Contains pattern shadowing a longer name" {
+  let design = @step_cad.Design::new(name="es")
+    .add(@step_cad.Cylinder::new(10.0, 5.0).with_name("base").translate(z=0.0))
+    .add(@step_cad.Cylinder::new(4.0, 2.0).with_name("cap").translate(z=7.0))
+    .add(
+      @step_cad.Cylinder::new(4.0, 2.0).with_name("cap_cover").translate(z=10.0),
+    )
+  let stack = ExplodeStack::z_axis(anchor="base", gap_mm=10.0)
+    .group(ExplodeLayer::new(label="cap", patterns=["cap"]))
+    .group(ExplodeLayer::new(label="cap cover", patterns=["cap_cover"]))
+  let diag = stack.diagnostics(design)
+  assert_true(diag.prefix_collisions.length() > 0)
+  assert_true(diagnostics_message(diag).contains("prefix"))
+}
+
+///|
+test "diagnostics skips prefix collisions already handled by a predicate" {
+  let design = @step_cad.Design::new(name="es")
+    .add(@step_cad.Cylinder::new(10.0, 5.0).with_name("base").translate(z=0.0))
+    .add(@step_cad.Cylinder::new(4.0, 2.0).with_name("cap").translate(z=7.0))
+    .add(
+      @step_cad.Cylinder::new(4.0, 2.0).with_name("cap_cover").translate(z=10.0),
+    )
+  let stack = ExplodeStack::z_axis(anchor="base", gap_mm=10.0)
+    .group(
+      ExplodeLayer::new(label="cap", patterns=["cap"]).with_predicate(fn(n) {
+        !n.name.contains("cover")
+      }),
+    )
+    .group(ExplodeLayer::new(label="cap cover", patterns=["cap_cover"]))
+  let diag = stack.diagnostics(design)
+  assert_eq(diag.prefix_collisions.length(), 0)
+}
+
+///|
 test "describe names the Z axis in the generated table" {
   let md = ExplodeStack::z_axis(anchor="base", gap_mm=10.0)
     .group(ExplodeLayer::new(label="bearing", patterns=["bearing"]))

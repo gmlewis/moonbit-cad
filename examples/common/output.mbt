@@ -1009,6 +1009,10 @@ pub async fn write_output(
           abort("")
         }
         @step_cad.write_text_file(
+          diag.to_json(),
+          Some(dir + "/explode-diagnostics.json"),
+        )
+        @step_cad.write_text_file(
           explode_offsets_json(comp.explode_offsets(joint_positions~), design),
           Some(dir + "/explode-offsets.json"),
         )

@@ -825,6 +825,33 @@ pub fn ExplodeTreeDiagnostics::message(self : ExplodeTreeDiagnostics) -> String 
 }
 
 ///|
+/// Serializes diagnostics into `explode-diagnostics.json` for a build package.
+/// Advisory findings (ineffective specs, order regressions) are included even
+/// when `is_ok()` is true, so they are discoverable without calling the API.
+pub fn ExplodeTreeDiagnostics::to_json(self : ExplodeTreeDiagnostics) -> String {
+  json_object([
+    ("schema", @json.Json::string("gmlewis/cad/explode-diagnostics@1")),
+    ("is_ok", @json.Json::boolean(self.is_ok())),
+    ("message", @json.Json::string(self.message())),
+    ("ineffective_specs", json_strings(self.ineffective_specs)),
+    ("non_finite", json_strings(self.non_finite)),
+    ("duplicate_links", json_strings(self.duplicate_links)),
+    (
+      "order_regressions",
+      @json.Json::array(
+        self.order_regressions.map(fn(r) {
+          @json.Json::array([
+            @json.Json::string(r.0),
+            @json.Json::number(r.1.to_double()),
+            @json.Json::number(r.2.to_double()),
+          ])
+        }),
+      ),
+    ),
+  ]).stringify()
+}
+
+///|
 fn explode_spec_order(spec : ExplodeSpec) -> Int32 {
   match spec {
     AlongMate(_, order) => order

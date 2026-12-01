@@ -738,6 +738,9 @@ pub(all) struct ExplodeDiagnostics {
   out_of_order : Array[(Int32, Int32)]
   /// Layers that declare a slide but no label explaining the subassembly.
   slide_undeclared : Array[String]
+  /// Advisory: `(earlier layer, Contains pattern, later pattern)` where the
+  /// earlier pattern is a strict prefix of the later one and can shadow it.
+  prefix_collisions : Array[(String, String, String)]
 }
 
 ///|
@@ -759,6 +762,48 @@ fn layer_name(comp : LayerComputation) -> String {
   } else {
     "layer \{comp.index}"
   }
+}
+
+///|
+/// Finds `Contains` patterns that are a strict prefix of a later layer's
+/// pattern. Layers are matched in declaration order, so the earlier substring
+/// can swallow the later layer's nodes — the oldest exploded-view footgun. A
+/// `predicate~` on the earlier layer means the author already discriminates,
+/// so those layers are not reported.
+fn find_prefix_collisions(
+  above : Array[LayerComputation],
+  below : Array[LayerComputation],
+) -> Array[(String, String, String)] {
+  let ordered : Array[LayerComputation] = []
+  for c in above {
+    ordered.push(c)
+  }
+  for c in below {
+    ordered.push(c)
+  }
+  let out : Array[(String, String, String)] = []
+  for i in 0..<ordered.length() {
+    let a = ordered[i]
+    let has_pred = match a.layer.predicate {
+      Some(_) => true
+      None => false
+    }
+    if !has_pred {
+      if a.layer.match_mode is Contains {
+        for pa in a.layer.patterns {
+          for j in (i + 1)..<ordered.length() {
+            let b = ordered[j]
+            for pb in b.layer.patterns {
+              if pb != pa && pb.has_prefix(pa) {
+                out.push((layer_name(a), pa, pb))
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+  out
 }
 
 ///|
@@ -793,6 +838,7 @@ pub fn ExplodeStack::diagnostics(
 
   let empty_layers : Array[(Int32, String)] = []
   let slide_undeclared : Array[String] = []
+  let prefix_collisions = find_prefix_collisions(comp.above, comp.below)
   for c in comp.above {
     if !c.has {
       empty_layers.push((c.index, layer_name(c)))
@@ -924,6 +970,7 @@ pub fn ExplodeStack::diagnostics(
     overlapped_layers,
     out_of_order,
     slide_undeclared,
+    prefix_collisions,
   }
 }
 
@@ -959,6 +1006,16 @@ fn diagnostics_message(diag : ExplodeDiagnostics) -> String {
   }
   for label in diag.slide_undeclared {
     msg = msg + "\n  slide without a group label: " + label
+  }
+  for (layer, pattern, shadowed) in diag.prefix_collisions {
+    msg = msg +
+      "\n  prefix collision: '" +
+      layer +
+      "' pattern '" +
+      pattern +
+      "' can shadow '" +
+      shadowed +
+      "'; use exact()/glob() or declare the specific pattern first"
   }
   msg
 }
@@ -1130,6 +1187,18 @@ pub fn ExplodeStack::plan_json(
       ),
     ),
     ("slide_undeclared", json_strings(diag.slide_undeclared)),
+    (
+      "prefix_collisions",
+      @json.Json::array(
+        diag.prefix_collisions.map(fn(e) {
+          @json.Json::array([
+            @json.Json::string(e.0),
+            @json.Json::string(e.1),
+            @json.Json::string(e.2),
+          ])
+        }),
+      ),
+    ),
   ]).stringify()
 }
 

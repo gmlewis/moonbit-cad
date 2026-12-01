@@ -403,6 +403,7 @@ pub(all) struct ExplodeDiagnostics {
   overlapped_layers : Array[(Int32, Int32, Double)]
   out_of_order : Array[(Int32, Int32)]
   slide_undeclared : Array[String]
+  prefix_collisions : Array[(String, String, String)]
 }
 pub fn ExplodeDiagnostics::is_ok(Self) -> Bool
 
@@ -489,6 +490,7 @@ pub(all) struct ExplodeTreeDiagnostics {
 }
 pub fn ExplodeTreeDiagnostics::is_ok(Self) -> Bool
 pub fn ExplodeTreeDiagnostics::message(Self) -> String
+pub fn ExplodeTreeDiagnostics::to_json(Self) -> String
 
 pub(all) struct Fastener {
   name : String

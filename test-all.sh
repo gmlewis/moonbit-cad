@@ -15,6 +15,6 @@ python3 scripts/plan_files_test.py
 python3 scripts/plan_outputs_test.py
 python3 scripts/explode_offsets_test.py
 python3 scripts/dev_ux_test.py
-python3 scripts/check_doc_coverage.py
+python3 scripts/check_doc_coverage.py explode-offsets.mbt
 python3 scripts/check_docs.py
 python3 scripts/check_explode.py --all
