@@ -6,43 +6,81 @@
 /// Configuration for building an A12 planetary gearbox subassembly (with or
 /// without the 7-inch tire and with configurable reduction, bearings, and shroud).
 pub(all) struct GearboxConfig {
+  /// Program name used in CLI help/errors (e.g. `01-motorized-wheel`).
   prog : String
+  /// Short human-readable description shown in the CLI help text.
   description : String
+  /// Base node name for the gearbox component in the scene graph (e.g. `motorized_gearbox`).
   gearbox_name : String
+  /// Path to the supplier-links.txt file read for the fastener/parts sourcing check.
   links_path : String
+  /// Number of gear stages in the gearbox (1 or more).
   num_stages : Int32
+  /// Comma-separated per-stage stage types: planetary, cycloidal, harmonic, stepped, wolfrom, or flat-harmonic.
   stage_types : String
+  /// Comma-separated cycloidal lobe counts per cycloidal stage.
   cycloid_lobes : String
+  /// Comma-separated phased cycloidal disk counts per cycloidal stage (1, 2 at 180 deg, or 3 at 120 deg).
   cycloid_disks : String
+  /// Comma-separated cycloidal ring pin-circle radii per stage, in millimetres.
   cycloid_radius : String
+  /// Comma-separated cycloidal eccentricities per stage, in millimetres.
   cycloid_eccentricity : String
+  /// Comma-separated harmonic flexspline tooth counts per stage (even, >= 30).
   harmonic_teeth : String
+  /// Comma-separated harmonic gear modules per stage, in millimetres.
   harmonic_module : String
+  /// Comma-separated harmonic flexspline cup lengths per stage, in millimetres.
   harmonic_cup_length : String
+  /// BLDC preset name (`5010_360kv`, `5008_335kv`, `5208_180kv`, `5065_270kv`, `6354_190kv`); empty means use the configured motor source.
   preset : String
+  /// Motor geometry source: `a12` (measured A12 8318 100KV + housing), `preset` (compact preset), or `brushless`.
   motor_source : String
+  /// Comma-separated gear modules per stage, in millimetres.
   modules : String
+  /// Comma-separated sun gear tooth counts per stage.
   sun_teeth : String
+  /// Comma-separated planet gear tooth counts per stage.
   planet_teeth : String
+  /// Comma-separated planet gear counts per stage.
   num_planets : String
+  /// Comma-separated gear face widths per stage, in millimetres.
   gear_lengths : String
+  /// Comma-separated herringbone elbow (helix reversal) counts per stage; 0 means straight gears.
   num_elbows : String
+  /// Gear mesh tolerance (radial/flank printing clearance) in millimetres.
   tolerance_mm : Double
+  /// Comma-separated planet bearing designations per stage (e.g. `FR8-2RS`).
   planet_bearings : String
+  /// Minimum radial wall thickness of the casing at the integrated ring gear, in millimetres.
   casing_wall_mm : Double
+  /// Axial thickness of the bolted casing flanges, in millimetres.
   flange_thickness_mm : Double
+  /// Radial protrusion of the bolted casing flanges beyond the barrel, in millimetres.
   flange_extra_mm : Double
+  /// Planet carrier plate thickness, in millimetres.
   carrier_thickness_mm : Double
+  /// Intermediate carrier/sun coupling shaft diameter, in millimetres.
   coupling_shaft_mm : Double
+  /// Output bearing designation (e.g. `FR8-2RS`).
   output_bearing : String
+  /// Exposed output shaft length beyond the output hub, in millimetres (forced to 0 when the tire is fitted).
   output_free_length_mm : Double
+  /// Shaft collar width, in millimetres.
   collar_width_mm : Double
+  /// Shaft collar outside diameter, in millimetres.
   collar_outer_mm : Double
+  /// When true, omit the output bolt-circle hub.
   no_output_hub : Bool
+  /// When true, build the bare gearbox without the tier-1 tire (default for hip/knee joints).
   no_tire : Bool
+  /// When true, use twin spaced output bearings; when false, a single output bearing.
   dual_output_bearing : Bool
+  /// When true, recess the tire mount so it sits flush with the output hub face.
   tire_mount_flush : Bool
+  /// When true, add the protective rear shroud over the moteus C1 controller.
   moteus_shroud : Bool
+  /// Motor shaft angle in degrees.
   motor_deg : Double
 }
 
@@ -628,7 +666,7 @@ pub async fn run_gearbox_cli(defaults : GearboxConfig) -> Unit {
     return
   }
   let output = output_paths(args)
-  let detail = output.detail_level()
+  let detail = output.print_detail_level()
   let cfg : GearboxConfig = {
     ..defaults,
     num_stages: args.int("numStages"),
@@ -743,7 +781,10 @@ pub async fn run_gearbox_cli(defaults : GearboxConfig) -> Unit {
       }
   }
   if exploded_target is Some(_) || explode {
-    let design = assembly.to_design(joint_positions=positions)
+    let design = assembly.to_design(
+      joint_positions=positions,
+      cap=output.assembly_detail_level(),
+    )
     let exploded = gearbox_exploded_design(
       design,
       name="\{defaults.prog}-exploded",

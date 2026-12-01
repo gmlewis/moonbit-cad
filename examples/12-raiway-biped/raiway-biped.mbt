@@ -104,21 +104,37 @@ fn raiway_purchased(
 ///|
 /// Master parameter bundle for the RAIWAY large-wheeled bipedal robot.
 pub(all) struct RaiwayParams {
+  /// Overall standing height of the robot (wheel contact to top of torso), in millimetres.
   total_height_mm : Double
+  /// Height of the vertical torso electronics box, in millimetres.
   torso_height_mm : Double
+  /// Width of the torso electronics box across X, in millimetres.
   torso_width_mm : Double
+  /// Depth of the torso electronics box along Y, in millimetres.
   torso_depth_mm : Double
+  /// Thigh (upper leg) segment length, in millimetres.
   thigh_len_mm : Double
+  /// Shin (lower leg) segment length, in millimetres.
   shin_len_mm : Double
+  /// Wheel radius, in millimetres.
   wheel_radius_mm : Double
+  /// Wheel width (tire width), in millimetres.
   wheel_width_mm : Double
+  /// Track width between the outer faces of the left and right wheels, in millimetres.
   track_width_mm : Double
+  /// Gear module (tooth size) of the hip/knee actuator planetary gears, in millimetres.
   hip_gear_module_mm : Double
+  /// Gear face width (axial thickness) of the hip/knee actuator gears, in millimetres.
   hip_gear_length_mm : Double
+  /// Gear module (tooth size) of the wheel actuator planetary gears, in millimetres.
   wheel_gear_module_mm : Double
+  /// Gear face width (axial thickness) of the wheel actuator gears, in millimetres.
   wheel_gear_length_mm : Double
+  /// Number of herringbone "elbows" (helix reversals) in the print-in-place gear cartridges.
   num_elbows : Int32
+  /// Gear mesh tolerance for the print-in-place herringbone planetary gears, in millimetres.
   tolerance_mm : Double
+  /// Level of detail used when compiling gear and actuator geometry.
   detail : @step_common.DetailLevel
 }
 
@@ -216,9 +232,13 @@ pub fn wheel_actuator_params(
 /// Solved 2-link leg pitch angles (in radians) for a desired vertical drop `dz`
 /// from hip pivot to wheel axle.
 pub(all) struct LegIK {
+  /// Hip joint angle in radians; positive swings the thigh rearward (-X) from straight down.
   hip_rad : Double
+  /// Knee joint angle in radians; negative folds the shin forward (+X) relative to the thigh.
   knee_rad : Double
+  /// Vertical drop from the hip pivot to the wheel axle, in millimetres.
   vertical_drop_mm : Double
+  /// Horizontal offset of the knee joint from the hip pivot along X, in millimetres (negative = rearward).
   knee_offset_x_mm : Double
 }
 
@@ -697,6 +717,14 @@ fn build_shin(
     parent_mate="wheel_act_mount",
     wheel_act,
     child_mate="origin",
+    explode=Some(
+      @cad.ExplodeSpec::offset_mm(
+        dx=0.0,
+        dy=(if side == "left" { 1.0 } else { -1.0 }) * 30.0,
+        dz=-80.0,
+        order=3,
+      ),
+    ),
   )
 }
 
@@ -870,24 +898,36 @@ pub fn build_raiway(
       parent_mate="hip_act_l_m",
       hip_l_act,
       child_mate="origin",
+      explode=Some(
+        @cad.ExplodeSpec::offset_mm(dx=0.0, dy=40.0, dz=25.0, order=3),
+      ),
     )
     .attach(
       "knee_act_left",
       parent_mate="knee_act_l_m",
       knee_l_act,
       child_mate="origin",
+      explode=Some(
+        @cad.ExplodeSpec::offset_mm(dx=0.0, dy=55.0, dz=40.0, order=2),
+      ),
     )
     .attach(
       "hip_act_right",
       parent_mate="hip_act_r_m",
       hip_r_act,
       child_mate="origin",
+      explode=Some(
+        @cad.ExplodeSpec::offset_mm(dx=0.0, dy=-40.0, dz=25.0, order=3),
+      ),
     )
     .attach(
       "knee_act_right",
       parent_mate="knee_act_r_m",
       knee_r_act,
       child_mate="origin",
+      explode=Some(
+        @cad.ExplodeSpec::offset_mm(dx=0.0, dy=-55.0, dz=40.0, order=2),
+      ),
     )
 
   let shin_l_full = shin_l.attach(
@@ -896,6 +936,9 @@ pub fn build_raiway(
     wheel_l,
     child_mate="origin",
     spec=@cad.JointSpec::continuous(),
+    explode=Some(
+      @cad.ExplodeSpec::offset_mm(dx=0.0, dy=55.0, dz=-10.0, order=4),
+    ),
   )
   let leg_l = thigh_l.attach(
     "knee_left",
@@ -903,6 +946,9 @@ pub fn build_raiway(
     shin_l_full,
     child_mate="origin",
     spec=@cad.JointSpec::revolute(joint_limit_leg()),
+    explode=Some(
+      @cad.ExplodeSpec::offset_mm(dx=0.0, dy=25.0, dz=-35.0, order=2),
+    ),
   )
   let shin_r_full = shin_r.attach(
     "wheel_right",
@@ -910,6 +956,9 @@ pub fn build_raiway(
     wheel_r,
     child_mate="origin",
     spec=@cad.JointSpec::continuous(),
+    explode=Some(
+      @cad.ExplodeSpec::offset_mm(dx=0.0, dy=-55.0, dz=-10.0, order=4),
+    ),
   )
   let leg_r = thigh_r.attach(
     "knee_right",
@@ -917,6 +966,9 @@ pub fn build_raiway(
     shin_r_full,
     child_mate="origin",
     spec=@cad.JointSpec::revolute(joint_limit_leg()),
+    explode=Some(
+      @cad.ExplodeSpec::offset_mm(dx=0.0, dy=-25.0, dz=-35.0, order=2),
+    ),
   )
   let torso_full = torso_with_pods
     .attach(
@@ -925,6 +977,9 @@ pub fn build_raiway(
       leg_l,
       child_mate="origin",
       spec=@cad.JointSpec::revolute(joint_limit_leg()),
+      explode=Some(
+        @cad.ExplodeSpec::offset_mm(dx=0.0, dy=85.0, dz=-20.0, order=1),
+      ),
     )
     .attach(
       "hip_right",
@@ -932,6 +987,9 @@ pub fn build_raiway(
       leg_r,
       child_mate="origin",
       spec=@cad.JointSpec::revolute(joint_limit_leg()),
+      explode=Some(
+        @cad.ExplodeSpec::offset_mm(dx=0.0, dy=-85.0, dz=-20.0, order=1),
+      ),
     )
 
   @cad.Component::new("raiway_biped")
@@ -1058,7 +1116,7 @@ pub async fn run_cli() -> Unit {
     return
   }
   let output = @common.output_paths(args)
-  let detail = output.detail_level()
+  let detail = output.print_detail_level()
   let params = RaiwayParams::new(
     total_height_mm=args.double("totalHeight"),
     torso_height_mm=args.double("torsoHeight"),

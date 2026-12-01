@@ -204,6 +204,11 @@ generated artifacts are disposable.
 
 ## Documentation
 
+- `scripts/build_apidocs.sh` builds the static API-doc site (`moon doc` for
+  all three modules) into `_site/api/`; `scripts/build_gh_pages.py` expects
+  that directory to be produced by the former when the site should ship API
+  docs. Neither script publishes anything — copying `_site/` into the GitHub
+  Pages artifact is a separate, human-triggered step.
 - `README.md` and `examples/*/README.md` are user-facing documentation, not an
   agent handbook. Keep them concise, task-focused, and free of progress logs,
   dated change notes, first-person narratives, and any instructions addressed
@@ -268,6 +273,37 @@ generated artifacts are disposable.
 - User documentation lives in `README.md`, `ROADMAP.md`, and `docs/`.
 - Development-only reference material lives in the ignored scratch files and is
   not published.
+
+## Documentation & IDE
+
+- `moon doc` builds a static site from `///` doc comments into
+  `_build/doc/<module>/` (one HTML page per source file plus a sidebar and a
+  copy of `README.md`). It **never fails** on missing docs, so coverage is
+  enforced separately: `python3 scripts/check_doc_coverage.py --all` must
+  print 0 problems. Serve the site locally with `moon doc --serve` (e.g.
+  `moon doc --serve --bind 127.0.0.1 --port 3000`) and open the printed URL.
+- `moon ide doc` is the fastest way to inspect API docs from a terminal:
+  ```
+  moon ide doc ''                        # symbols in the current package
+  moon ide doc 'Component'               # a type and its methods
+  moon ide doc 'Component::add_body'     # one method
+  moon ide doc 'Component::*explode*'    # glob across a type's methods
+  ```
+  Also useful: `moon ide outline <file>`, `moon ide peek-def`,
+  `moon ide find-references`, `moon ide hover`. Prefer these over ad-hoc
+  grep for "where is/uses X".
+- `moon info` regenerates `pkg.generated.mbti`. Review its diff like an API
+  changelog; CI runs `moon info && git diff --exit-code`. Never hand-edit
+  `.mbti` files.
+- `README.mbt.md` is both Markdown and a black-box test file: fenced
+  ` ```mbt check ` blocks run under `moon test`. In this repo `README.mbt.md`
+  is a symlink to `README.md`; in the satellite repos the convention is
+  reversed (`README.md` is the symlink). Use `mbt nocheck` for snippets that
+  must not execute.
+- Every new `pub`/`pub(all)` declaration and every `pub(all)` field ships
+  with a real `///` doc: state the contract, units, and error behavior, not
+  a restatement of the name. New or non-obvious public APIs also get at
+  least one `mbt check` doc example.
 
 ## Error Handling
 

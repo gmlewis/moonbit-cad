@@ -17,29 +17,50 @@
 
 ///|
 pub(all) struct FoxBotParams {
+  /// Uniform dimension scale factor applied to the default chassis/leg sizes (unitless, clamped to >= 0.75).
   scale : Double
+  /// Chassis rail length along X in millimetres.
   chassis_len_mm : Double
+  /// Inner width between the 20x20 aluminium extrusion rails, in millimetres.
   inner_width_mm : Double
+  /// Height of the chassis rails above the ground plane, in millimetres.
   rail_z_mm : Double
+  /// Longitudinal offset of each hip axis from the chassis centre, in millimetres.
   hip_x_mm : Double
+  /// Crank arm length of the 4-bar pantograph suspension, in millimetres.
   crank_len_mm : Double
+  /// Coupler link length of the 4-bar suspension, in millimetres.
   coupler_len_mm : Double
+  /// Guide link length of the 4-bar suspension, in millimetres.
   guide_len_mm : Double
+  /// Calf (lower leg) segment length in millimetres.
   calf_len_mm : Double
+  /// Calf link rest angle in degrees (static design angle of the lower link).
   calf_beta_deg : Double
+  /// Gear module (tooth size) of the herringbone planetary gears, in millimetres.
   gear_module_mm : Double
+  /// Gear face width (axial thickness) of the planetary gears, in millimetres.
   gear_length_mm : Double
+  /// Number of herringbone "elbows" (helix reversals) in the print-in-place gear cartridge.
   num_elbows : Int32
+  /// Gear mesh tolerance for the print-in-place herringbone planetary gears, in millimetres.
   tolerance_mm : Double
+  /// Preset stance name: `mid` (default), `crouched`, `tall`, `roll`, `pitch`, `pounce`, or `ref` (calibration pose).
   pose : String
+  /// Differential body roll offset in degrees (-32..+32) applied on top of the pose preset.
   roll_deg : Double
+  /// Differential body pitch offset in degrees (-25..+25) applied on top of the pose preset.
   pitch_deg : Double
+  /// Normalized body height heave, from -1 (fully crouched) to +1 (fully tall).
   heave : Double
+  /// Wheel spin angle in degrees, applied to all four wheels for visualization.
   wheel_spin_deg : Double
+  /// Level of detail used when compiling gear and actuator geometry.
   detail : @step_common.DetailLevel
 }
 
 ///|
+/// Returns the default FOX_BOT parameter set (unscaled, `mid` stance).
 pub fn FoxBotParams::default() -> FoxBotParams {
   {
     scale: 1.0,
@@ -66,6 +87,7 @@ pub fn FoxBotParams::default() -> FoxBotParams {
 }
 
 ///|
+/// Returns the default parameters scaled to `scale` (clamped to >= 0.75), keeping the default stance.
 pub fn FoxBotParams::scaled(scale : Double) -> FoxBotParams {
   let base = FoxBotParams::default()
   let s = if scale < 0.75 { 0.75 } else { scale }
@@ -250,6 +272,8 @@ pub fn FoxBotParams::leg_angles_deg(
 }
 
 ///|
+/// Solves the four-bar suspension for one leg at `hip_deg` (hip angle in degrees) and
+/// returns the resulting joint angles; aborts if the linkage cannot be assembled.
 pub fn solve_fox_leg(
   params : FoxBotParams,
   hip_deg : Double,
@@ -1907,7 +1931,7 @@ pub async fn run_cli() -> Unit {
     pitch_deg: args.double("pitchDeg"),
     heave: args.double("heave"),
     wheel_spin_deg: args.double("wheelSpinDeg"),
-    detail: output.detail_level(),
+    detail: output.print_detail_level(),
   }
 
   let moteus_text : String? = Some(
@@ -1929,6 +1953,7 @@ pub async fn run_cli() -> Unit {
     let exp_design = robot.to_exploded_design(
       joint_positions~,
       trace_lines=true,
+      cap=output.assembly_detail_level(),
     )
     match output.step {
       Some(path) =>

@@ -243,6 +243,7 @@ pub(all) struct Component {
   loops : Array[@urdf.LoopConstraint]
   rl_task : RlTaskSpec?
   fea_load_cases : Array[FeaLoadCase]
+  analysis_poses : Array[(String, Map[String, Double])]
 }
 pub fn Component::add_bodies(Self, Array[BodyPart]) -> Self
 pub fn Component::add_body(Self, BodyPart) -> Self
@@ -256,6 +257,7 @@ pub fn Component::add_mate(Self, @common.MateConnector) -> Self
 pub fn Component::add_mate_mm_deg(Self, String, x? : Double, y? : Double, z? : Double, rx_deg? : Double, ry_deg? : Double, rz_deg? : Double, axis? : (Double, Double, Double)) -> Self
 pub fn Component::add_port(Self, Port) -> Self
 pub fn Component::add_wire_run(Self, WireRun) -> Self
+pub fn Component::analysis_poses(Self) -> Array[(String, Map[String, Double])]
 pub fn Component::assembly_checks(Self, bed? : PrintBedSpec) -> Array[String]
 pub fn Component::assembly_plan(Self) -> Array[AssemblyStep]
 pub fn Component::assembly_plan_text(Self) -> String
@@ -291,35 +293,39 @@ pub fn Component::get_mate(Self, String) -> @common.MateConnector?
 pub fn Component::harness_checks(Self) -> Array[String]
 pub fn Component::has_explode_spec(Self) -> Bool
 pub fn Component::inspect_json(Self, bed? : PrintBedSpec, joint_positions? : Map[String, Double]) -> String
+pub fn Component::is_gearset_layer(Self, String) -> Bool
 pub fn Component::link_design(Self, String) -> @gmlewis/step/cad.Design?
 pub fn Component::link_parts_csv(Self) -> String
 pub fn Component::lqr_model_python(Self, joint_positions? : Map[String, Double]) -> String
+pub fn Component::lqr_poses(Self, joint_positions? : Map[String, Double]) -> Array[LqrPose]
 pub fn Component::name_key_text(Self, name? : String) -> String
 pub fn Component::new(String, description? : String) -> Self
 pub fn Component::pcb_placements_csv(Self) -> String
 pub fn Component::placed_shapes(Self, joint_positions? : Map[String, Double]) -> Array[@collision.PlacedShape]
 pub fn Component::power_budget(Self) -> PowerBudget
 pub fn Component::print_list_csv(Self, bed? : PrintBedSpec) -> String
+pub fn Component::print_settings_line(Self, String, String) -> String?
 pub fn Component::printable_parts(Self) -> Array[PrintablePart]
 pub fn Component::report_text(Self) -> String
 pub fn Component::rl_task_checks(Self) -> Array[String]
 pub fn Component::rl_task_json(Self, joint_positions? : Map[String, Double]) -> String
 pub fn Component::sourcing_csv(Self) -> String
 pub fn Component::start_here_text(Self, name? : String, bed? : PrintBedSpec) -> String
-pub fn Component::to_assembly_step(Self, joint_positions? : Map[String, Double]) -> String
-pub fn Component::to_blender_python(Self, joint_positions? : Map[String, Double], segments? : Int32) -> String
+pub fn Component::to_assembly_step(Self, joint_positions? : Map[String, Double], cap? : @common.DetailLevel?) -> String
+pub fn Component::to_blender_python(Self, joint_positions? : Map[String, Double], segments? : Int32, cap? : @common.DetailLevel?) -> String
 pub fn Component::to_bom_csv(Self) -> String
-pub fn Component::to_design(Self, joint_positions? : Map[String, Double]) -> @gmlewis/step/cad.Design
-pub fn Component::to_exploded_design(Self, joint_positions? : Map[String, Double], scale? : Double, trace_lines? : Bool) -> @gmlewis/step/cad.Design
-pub fn Component::to_gltf(Self, joint_positions? : Map[String, Double]) -> String
+pub fn Component::to_design(Self, joint_positions? : Map[String, Double], cap? : @common.DetailLevel?) -> @gmlewis/step/cad.Design
+pub fn Component::to_exploded_design(Self, joint_positions? : Map[String, Double], scale? : Double, trace_lines? : Bool, cap? : @common.DetailLevel?) -> @gmlewis/step/cad.Design
+pub fn Component::to_gltf(Self, joint_positions? : Map[String, Double], cap? : @common.DetailLevel?) -> String
 pub fn Component::to_pin_map_csv(Self) -> String
 pub fn Component::to_robot(Self, package_name? : String?) -> @urdf.Robot
 pub fn Component::to_ros2_control_yaml(Self, controller_name? : String, update_rate_hz? : Double) -> String
-pub fn Component::to_step_file(Self, joint_positions? : Map[String, Double]) -> String
+pub fn Component::to_step_file(Self, joint_positions? : Map[String, Double], cap? : @common.DetailLevel?) -> String
 pub fn Component::to_urdf_bundle(Self, package_name? : String, include_step_parts? : Bool, joint_positions? : Map[String, Double]) -> @urdf.UrdfBundle
 pub fn Component::total_mass_kg(Self) -> Double
 pub fn Component::wiring_checks(Self) -> Array[String]
 pub fn Component::with_actuator(Self, ActuatorSpec) -> Self
+pub fn Component::with_analysis_poses(Self, Array[(String, Map[String, Double])]) -> Self
 pub fn Component::with_cable_route(Self, CableRoute) -> Self
 pub fn Component::with_collision_cylinder_mm(Self, radius_mm~ : Double, length_mm~ : Double, x_mm? : Double, y_mm? : Double, z_mm? : Double, rx_deg? : Double, ry_deg? : Double, rz_deg? : Double) -> Self
 pub fn Component::with_description(Self, String) -> Self
@@ -611,6 +617,16 @@ pub struct LayerPlacement {
   color : @gmlewis/step/cad.Rgb?
 }
 
+#derive(Eq, @debug.Debug)
+pub(all) struct LqrPose {
+  name : String
+  com_height_m : Double
+  a_theta : Double
+  b_torque : Double
+  k_theta : Double
+  k_theta_dot : Double
+}
+
 pub(all) enum MatchMode {
   Contains
   Exact
@@ -645,9 +661,11 @@ pub(all) struct PartMeta {
   print_bed_orient : PrintBedOrient
   single_body_print : Bool
   bom_quantity : Int32
+  detail : @common.DetailLevel?
 }
-pub fn PartMeta::new(String, description? : String, supplier? : String, supplier_url? : String, material? : String, process? : String, finish? : String, unit_cost_usd? : Double, notes? : String, print_bed_orient? : PrintBedOrient, single_body_print? : Bool, bom_quantity? : Int32) -> Self
+pub fn PartMeta::new(String, description? : String, supplier? : String, supplier_url? : String, material? : String, process? : String, finish? : String, unit_cost_usd? : Double, notes? : String, print_bed_orient? : PrintBedOrient, single_body_print? : Bool, bom_quantity? : Int32, detail? : @common.DetailLevel?) -> Self
 pub fn PartMeta::with_bom_quantity(Self, Int32) -> Self
+pub fn PartMeta::with_detail(Self, @common.DetailLevel) -> Self
 pub fn PartMeta::with_notes(Self, String) -> Self
 pub fn PartMeta::with_print_bed_orient(Self, PrintBedOrient) -> Self
 pub fn PartMeta::with_single_body_print(Self, Bool) -> Self

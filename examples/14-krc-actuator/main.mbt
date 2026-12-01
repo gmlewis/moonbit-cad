@@ -2031,18 +2031,27 @@ const EXPLODE_SLIDE_Y : Double = -135.0
 /// stack all read this table, so a host or insertion direction cannot drift
 /// between them.
 pub(all) struct ScrewGroup {
+  /// Canonical schedule key for this screw group; also used as the fastener name in the BOM.
   schedule_name : String
+  /// Part number of the purchased screw (e.g. ISO 4762 designation).
   part_number : String
+  /// Human-readable description of the screw (size, head type, drive).
   description : String
+  /// Glob prefix matched against scene-graph node names to find this group's instances (expanded with `_*`).
   node_pattern : String
   /// Fully qualified node name this group clamps.
   host : String
   /// Part the shank passes through before reaching the host.
   through : String
+  /// Number of screws in the group.
   quantity : Int32
+  /// Screw length under the head, in millimetres.
   length_mm : Double
+  /// Recommended tightening torque, in newton-metres.
   torque_nm : Double
+  /// Purchase price per screw, in US dollars.
   unit_cost_usd : Double
+  /// Assembly-guide reference keys listing where this screw group is used.
   references : Array[String]
   /// Why the group sits where it does in the exploded view.
   reason : String
@@ -3313,7 +3322,10 @@ async fn main {
       }
   }
   if exploded_target is Some(_) || explode {
-    let design = assembly.to_design(joint_positions=positions)
+    let design = assembly.to_design(
+      joint_positions=positions,
+      cap=output.assembly_detail_level(),
+    )
     let stack = krc_explode_stack()
     let exploded = exploded_design(design, name="14-krc-actuator-exploded")
     let text = exploded.to_instanced_step_string(

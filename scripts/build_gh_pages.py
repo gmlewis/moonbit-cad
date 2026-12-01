@@ -7,6 +7,13 @@ already exists), renders each example's `START-HERE.md` as
 `_site/examples/<dir>/index.html` (with HTTP-fetched `assembly.glb`,
 `explode.json`, `viewer.js`, and `views/*.png` — no base64 bloat), and writes
 a responsive catalog landing page at `_site/index.html`.
+
+The published site also carries `_site/api/`, the `moon doc` output for all
+three sibling modules (`api/cad`, `api/step`, `api/urdf`). It is built
+separately by `scripts/build_apidocs.sh`, which runs `moon doc` in each repo
+and drops the HTML under `_site/api/`; run it before this script if the site
+should ship fresh API docs. Nothing here builds or publishes `api/`; both
+scripts only write files under `_site/`.
 """
 
 from __future__ import annotations

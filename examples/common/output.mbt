@@ -7,36 +7,69 @@
 
 ///|
 pub(all) struct OutputPaths {
+  /// Destination path for the flat (non-hierarchical) STEP file (`-o`/`--out`); `Some("-")` writes to stdout.
   step : String?
+  /// Destination path for the hierarchical assembly STEP file (`--assembly`).
   assembly : String?
+  /// Destination path for the deduplicated, instanced hierarchical assembly STEP file (`--assembly-instanced`).
   assembly_instanced : String?
+  /// Destination path for the OCCT boolean-evaluated STEP file (`--eval`).
   eval : String?
+  /// Destination path for the posed Z-up glTF 2.0 file (`--gltf`).
   gltf : String?
+  /// Destination path for the generated Blender 5.0 Python script (`--bpy`).
   bpy : String?
+  /// Destination path for the generated Blender 5.0 Python script (`--blender`); alias of `bpy`.
   blender : String?
+  /// Destination path for the `.blend` file created via the Blender CLI (`--blend`).
   blend : String?
+  /// Destination path for the URDF XML file (`--urdf` / `-u`); `Some("-")` writes to stdout.
   urdf : String?
+  /// Destination directory for the ROS 2 URDF bundle with .gltf, .step and printable parts (`--bundle` / `-b`).
   bundle : String?
+  /// Destination path for the bill-of-materials CSV (`--bom`); `Some("-")` writes to stdout.
   bom : String?
+  /// Destination path for the ordered assembly plan (`--plan`); `Some("-")` writes to stdout.
   plan : String?
+  /// Destination path for the power/IO/wiring report (`--report`); `Some("-")` writes to stdout.
   report : String?
+  /// Destination path for the ros2_control YAML file (`--control`); `Some("-")` writes to stdout.
   control : String?
+  /// Destination path for the firmware pin-map CSV (`--pins`); `Some("-")` writes to stdout.
   pins : String?
+  /// Destination directory for the complete build package (BOM, sourcing, printable STEP parts, control, URDF bundle) (`--package`).
   build_package : String?
+  /// Destination directory for the standalone 3D-printable STEP parts and print-list.csv (`--print-parts`).
   print_parts : String?
+  /// Destination directory for the world-posed per-link STEP files used for interference analysis (`--posed-parts`).
   posed_parts : String?
+  /// Geometry detail level: `simplified`, `detailed`, or `fully-modeled` (`--detail`, default `simplified`).
   detail : String
+  /// Assembly/exploded STEP detail cap (`--assembly-detail`); empty means uncapped (default).
+  assembly_detail : String
+  /// Manufacturing process for DFM features: `fdm`, `sls`, `cnc`, or `nominal` (`--process`; defaults to `fdm` for `--package`/`--print-parts`, else `nominal`).
   process : String
+  /// True when `--fdm` was passed; shortcut for `--process fdm` (enables support-free FDM DFM features such as 45-degree teardrop horizontal bores).
   fdm : Bool
+  /// Thread mode override: `none`, `cosmetic`, or `helical` (`--threads`); empty string keeps the default.
   threads : String
+  /// Print bed size `WxDxH` in millimetres used for the fit check (`--bedSize`, default `220x220x250`); empty string keeps the default.
   bed_size : String
+  /// True when `--check` was passed; print assembly/hardware warnings to stderr.
   check : Bool
+  /// True when `--analyze` was passed; print statics, CoM, inertia, and joint torque margins.
   analyze : Bool
+  /// True when `--inspect-json` was passed; print a JSON summary of mass, pose, torque margins, printable parts, and interference.
   inspect_json : Bool
+  /// True when `--rl-task` was passed; print the component's RL observation/action/reward contract as JSON.
   rl_task : Bool
+  /// True when `--collisions` was passed; analyze placed parts for unintended overlaps.
   collisions : Bool
+  /// True when `--validate` was passed; run scripts/validate_step.py --no-mesh and validate_urdf.py on the generated outputs.
   validate : Bool
+  /// True when `--validate-meshes` was passed; with `--validate`, also check the URDF bundle meshes (requires `--bundle`).
   validate_meshes : Bool
+  /// False when `--no-check-explode` was passed; otherwise true, running scripts/check_explode.py on the generated build package.
   check_explode : Bool
 }
 
@@ -179,25 +212,56 @@ async fn write_print_part(
   design : @step_cad.Design,
   path : String,
   bottom_chamfer_mm~ : Double = @cad.DEFAULT_ELEPHANT_FOOT_CHAMFER_MM,
+  print_settings~ : String? = None,
 ) -> Unit {
   if design_has_boolean(design) {
     let evaluated = Some(design.to_step_evaluated()) catch { _ => None }
     match evaluated {
-      Some(text) => {
-        @step_cad.write_text_file(text, Some(path))
-        apply_bottom_chamfer(path, chamfer_mm=bottom_chamfer_mm)
-        return
-      }
-      None =>
+      Some(text) => @step_cad.write_text_file(text, Some(path))
+      None => {
         @cli.eprintln(
           "warning: OCCT evaluation failed for " +
           path +
           "; writing the nominal boolean instead",
         )
+        @step_cad.write_text_file(design.to_step_file(), Some(path))
+      }
+    }
+  } else {
+    @step_cad.write_text_file(design.to_step_file(), Some(path))
+  }
+  apply_bottom_chamfer(path, chamfer_mm=bottom_chamfer_mm)
+  ensure_print_settings_comment(path, print_settings)
+}
+
+///|
+/// Ensures the printable STEP file at `path` carries the one-line
+/// `layer_height_mm=...` print metadata in its STEP header comment. Used
+/// after OCCT rewrites the file, which drops the original documentation.
+async fn ensure_print_settings_comment(
+  path : String,
+  settings : String?,
+) -> Unit {
+  match settings {
+    None => ()
+    Some(line) => {
+      let text = @fs.read_file(path).text() catch { _ => return }
+      if text.contains("layer_height_mm=") {
+        return
+      }
+      match text.find("HEADER;") {
+        Some(idx) => {
+          let head = text[:idx + 7].to_owned()
+          let tail = text[idx + 7:].to_owned()
+          @step_cad.write_text_file(
+            head + "\n/* " + line + " */\n" + tail,
+            Some(path),
+          )
+        }
+        None => ()
+      }
     }
   }
-  @step_cad.write_text_file(design.to_step_file(), Some(path))
-  apply_bottom_chamfer(path, chamfer_mm=bottom_chamfer_mm)
 }
 
 ///|
@@ -301,6 +365,12 @@ pub fn with_output_args(spec : Map[String, @cli.Arg]) -> Map[String, @cli.Arg] {
     ),
   )
   spec.set(
+    "assembly-detail",
+    @cli.opt_string(
+      help="Cap the detail level of the assembly/exploded STEP exports: simplified, detailed, or fully-modeled (default: same as --detail). Bodies tagged above the cap are omitted from assembly exports; printable parts are unaffected",
+    ),
+  )
+  spec.set(
     "process",
     @cli.opt_string(
       help="Manufacturing process for DFM features: fdm, sls, cnc, or nominal (default: fdm for --package/--print-parts, nominal otherwise)",
@@ -394,6 +464,7 @@ pub fn output_paths(args : @cli.Args) -> OutputPaths {
     print_parts: args.string_opt("print-parts"),
     posed_parts: args.string_opt("posed-parts"),
     detail: args.string_opt("detail").unwrap_or("simplified"),
+    assembly_detail: args.string_opt("assembly-detail").unwrap_or(""),
     process: args.string_opt("process").unwrap_or(""),
     fdm: args.flag("fdm"),
     threads: args.string_opt("threads").unwrap_or(""),
@@ -422,6 +493,46 @@ pub fn OutputPaths::detail_level(
         self.detail +
         "' (expected simplified, detailed, or fully-modeled)",
       )
+  }
+}
+
+///|
+/// Parses `--assembly-detail`; `None` when the flag was not given (assembly
+/// STEP keeps every body). Aborts on an invalid value.
+pub fn OutputPaths::assembly_detail_level(
+  self : OutputPaths,
+) -> @step_common.DetailLevel? {
+  if self.assembly_detail == "" {
+    return None
+  }
+  match @cad.parse_detail_level(self.assembly_detail) {
+    Some(level) => Some(level)
+    None =>
+      abort(
+        "error: invalid --assembly-detail '" +
+        self.assembly_detail +
+        "' (expected simplified, detailed, or fully-modeled)",
+      )
+  }
+}
+
+///|
+/// Detail level to build printable artifacts at. When `--assembly-detail` is
+/// set, printables always build at `max(--detail, detailed)` so the printed
+/// part never silently inherits the coarsened assembly detail; otherwise
+/// this is just `--detail`.
+pub fn OutputPaths::print_detail_level(
+  self : OutputPaths,
+) -> @step_common.DetailLevel {
+  let requested = self.detail_level()
+  match self.assembly_detail_level() {
+    Some(_) =>
+      match requested {
+        @step_common.DetailLevel::Simplified =>
+          @step_common.DetailLevel::Detailed
+        other => other
+      }
+    None => requested
   }
 }
 
@@ -686,6 +797,7 @@ pub async fn write_output(
   joint_positions~ : Map[String, Double] = Map([]),
   example_dir~ : String = "",
 ) -> Unit {
+  let assembly_cap = output.assembly_detail_level()
   let comp = if example_dir == "" {
     comp
   } else {
@@ -820,10 +932,10 @@ pub async fn write_output(
     if output.check {
       return
     }
-    comp.to_design(joint_positions~).write_step_file(None)
+    comp.to_design(joint_positions~, cap=assembly_cap).write_step_file(None)
     return
   }
-  let raw_design = comp.to_design(joint_positions~)
+  let raw_design = comp.to_design(joint_positions~, cap=assembly_cap)
   let design = raw_design.with_documentation(
     build_step_documentation(comp, raw_design.documentation),
   )
@@ -932,13 +1044,29 @@ pub async fn write_output(
   match output.print_parts {
     Some(dir) => {
       @fs.mkdir(dir, recursive=true, allow_exist=true)
+      let mut skipped_layers = 0
       for part in comp.printable_parts() {
+        if comp.is_gearset_layer(part.part_number) {
+          // Printed as one job via the print-in-place cartridge (see
+          // print-list.csv); loose gearset layers are not standalone parts.
+          skipped_layers += 1
+          continue
+        }
         let part_design = part.design.with_documentation(
           build_step_documentation(comp, part.design.documentation),
         )
         write_print_part(
           part_design,
           dir + "/" + @cad.sanitize_part_number(part.part_number) + ".step",
+          print_settings=comp.print_settings_line(
+            part.part_number,
+            part.meta.process,
+          ),
+        )
+      }
+      if skipped_layers > 0 {
+        @cli.eprintln(
+          "note: skipped \{skipped_layers} print-in-place gearset layer(s); the cartridge ships in the --package output (print-list.csv lists it)",
         )
       }
       @step_cad.write_text_file(
@@ -977,10 +1105,19 @@ pub async fn write_output(
           @cad.sanitize_part_number(part.part_number) +
           ".step"
         if written.contains(rel) {
+          let settings = comp.print_settings_line(
+            part.part_number,
+            part.meta.process,
+          )
           if design_has_boolean(part.design) {
-            write_print_part(part.design, dir + "/" + rel)
+            write_print_part(
+              part.design,
+              dir + "/" + rel,
+              print_settings=settings,
+            )
           } else {
             apply_bottom_chamfer(dir + "/" + rel)
+            ensure_print_settings_comment(dir + "/" + rel, settings)
           }
         }
       }
@@ -1030,6 +1167,7 @@ pub async fn write_output(
         let raw_exp = comp.to_exploded_design(
           joint_positions~,
           trace_lines=true,
+          cap=assembly_cap,
         )
         let exp_design = raw_exp.with_documentation(
           build_step_documentation(comp, raw_exp.documentation),

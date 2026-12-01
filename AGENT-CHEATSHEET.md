@@ -84,15 +84,33 @@ Every example accepts the shared flags (see `examples/common/output.mbt`):
 | `--bom`, `--plan`, `--report`, `--control`, `--pins` | CSV/YAML/text outputs |
 | `--print-parts <dir>`, `--posed-parts <dir>` | printable and world-posed STEP |
 | `--detail simplified\|detailed\|fully-modeled` | geometry detail |
+| `--assembly-detail simplified\|detailed\|fully-modeled` | cap assembly/exploded STEP exports to bodies at or below that detail (bodies tagged above the cap via `PartMeta::with_detail` are omitted); printables are unaffected and always build at `max(--detail, detailed)` |
 | `--check` | assembly/control/harness/wiring warnings |
 | `--analyze` | mass, CoM, inertia, static torque margins |
-| `--inspect-json` | JSON summary on stdout (also `inspect.json` in a package) |
+| `--inspect-json` | JSON summary on stdout (also `inspect.json` in a package). `interference_summary` carries `pairs` (worst `{a, b, volume_mm3}` overlaps, cap 25, sorted desc) and `min_clearance_mm` (smallest positive separation, `null` when none); `views` lists view names and `view_files` the matching `views/*.png` paths |
 | `--collisions` | conservative OBB/AABB overlap audit |
 
 Key package files: `control_params.h` (mass/CoM/inertia, commandable joint
-limits, gear ratios, CAN IDs), `lqr_model.py` (same constants plus
-`inverted_pendulum_AB()`), `inspect.json` (deterministic machine summary),
+limits, gear ratios, CAN IDs, pose table), `lqr_model.py` (same constants plus
+`inverted_pendulum_AB()` and a height-scheduled LQR gain table with
+`k_at_height(com_height_m)` interpolated between the analysis poses),
+`inspect.json` (deterministic machine summary),
 `START-HERE.html` (print/buy/assemble guide with an interactive 3D viewer).
+
+Printable parts embed their FDM settings (`maker`, `layer_height_mm`,
+`infill_pct`, `support`, `nozzle_mm`) as a `maker=...` comment line in the STEP
+header (`Component::print_settings_line`). `./build-part.sh <n> --3mf` /
+`scripts/export_printable_meshes.py` parse it and embed it as `CadMaker` /
+`CadLayerHeightMm` / `CadInfillPct` / `CadSupport` / `CadNozzleMm` 3MF metadata
+and a `print_settings` object in `Metadata/provenance.json`. Verify with
+`python3 scripts/export_printable_meshes.py --inspect <part.3mf>`.
+
+Poses for analysis and LQR scheduling come from `Component::analysis_poses()`
+/ `.with_analysis_poses([("standing", pose_map), ...])`; the default is a
+single `"default"` zero pose. Example 08 declares `crouched`/`standing`/
+`tall` at the same hip angles as `--pose`. `control_params.h` gains additive
+`ROBOT_LQR_POSE_COUNT` / `ROBOT_LQR_POSE_NAMES` / `ROBOT_LQR_POSE_COM_HEIGHTS_M`
+declarations; C consumers see no struct changes.
 
 Useful commands:
 
@@ -121,6 +139,22 @@ scripts/render_views.py build/08
 `solidcraft-cli snapshot`/`eval` and `mcp__solidcraft__*` run headless. Never
 open or activate the SolidCraft GUI from an agent.
 
+## API docs & IDE
+
+- `moon doc` → static site in `_build/doc/<module>/`; `moon doc --serve`
+  serves it locally. It never fails on missing docs — the gate is
+  `python3 scripts/check_doc_coverage.py --all` (must print 0 problems).
+- `moon ide doc 'Component::add_body'` / `moon ide doc 'Component'` /
+  `moon ide doc ''` (current package) — hover-grade docs in the terminal.
+  Globs work: `moon ide doc 'Component::*explode*'`. Also:
+  `moon ide outline <file>`, `peek-def`, `find-references`, `hover`.
+- `moon info` regenerates `pkg.generated.mbti`; review the diff, never edit it.
+- `README.md` → symlink to `README.mbt.md`; ` ```mbt check ` fences run
+  under `moon test`.
+- New `pub`/`pub(all)` items and `pub(all)` fields ship with a real `///`
+  doc (contract, not name-restatement); non-obvious APIs get a checked
+  `mbt check` example.
+
 ## RL / MuJoCo
 
 Examples with an `RlTaskSpec` write `rl_task.json` and a sim-clean
@@ -134,7 +168,17 @@ python3 scripts/train_rl_test.py
 python3 scripts/train_rl.py --example 09 --eval-only
 ./watch-rl.sh 09                       # interactive 3D MuJoCo viewer (uses mjpython)
 ./watch-rl.sh 09 --zero --speed 0.5    # hold home pose in slow motion
+./scripts/simulate.sh 09               # open-loop MuJoCo rollout of the built MJCF
+./scripts/simulate.sh 08 --steps 300 --traj /tmp/08-traj.csv
 ```
+
+`./scripts/simulate.sh <example>` steps the built MJCF under gravity and, by
+default, fails (exit 1) unless every keyframe stays above 80% of its initial
+base height with |pitch| <= 25 deg; `--no-check-balance` reports without
+failing, `--traj <file.csv>` dumps per-step `t,com_*,roll_deg,pitch_deg,qpos*`.
+It holds the keyframe pose open-loop, so unstable robots (e.g. 08 on its own)
+will fail the check — that is the check working. `python3 scripts/simulate_test.py`
+covers the checker itself.
 
 - `scripts/rl_env.py` → `CadRlEnv(build_dir)`: Gym-style `reset()`/`step()`,
   normalized observations, domain randomization, task-driven rewards.
@@ -165,3 +209,31 @@ python3 scripts/train_rl.py --example 09 --eval-only
 - Keep source and Markdown files newline-terminated; use `///|` blocks and
   functional style; sort imports and dependencies lexicographically.
 - CLI errors: `@cli.eprintln(...)` then `abort("")` (never `println`).
+
+## Field notes (2026-12 hardening)
+
+- `--assembly-detail <level>` caps only bodies whose `PartMeta` carries
+  `detail = Some(...)` above the cap; nothing in-tree tags bodies yet, so the
+  default is a no-op. Tag printables with `PartMeta::with_detail(...)` to opt
+  in; printables always build at `max(--detail, detailed)`.
+- Gearbox-family examples (01, 03, 04) get exploded views from the hand-tuned
+  `gearbox_exploded_design()` in `examples/common/occt-eval.mbt`; 12-raiway-biped
+  uses declarative `ExplodeSpec`s on its attachments. Do not migrate 01/03/04
+  to specs without a golden-test first (see `gearbox-explode_wbtest.mbt`).
+- `./scripts/simulate.sh` fails its balance check on 08 by design (open-loop
+  biped); 09 passes. Use `--no-check-balance` only to inspect, not to ship.
+- `control_params.h` (not stdout) carries `ROBOT_LQR_POSE_*`; `--control`
+  itself prints the ros2_control YAML only.
+- `check_doc_coverage.py` skips `#`-attribute lines between `///` docs and the
+  declaration (it previously misreported documented `#derive(...)` types).
+- `.mbti` diffs from the audit are purely additive; `pub(all)` structs gained
+  fields (`Component::analysis_poses`, `PartMeta::detail`) instead of new
+  types.
+- `explode_offsets()` names nodes with the same collapsed
+  `{link}_{part_group}` rule used by the STEP writer, so multi-body library
+  gearsets count once per body for OCCT's occurrence matching. Examples whose
+  assembly contains OCCT-evaluated CSG bodies (01, 03, 04 loose boolean parts)
+  still fall back to the flat glTF in `START-HERE.html`: OCCT names the
+  evaluated product `evaluated`, which cannot be matched to declared offsets.
+  This is a pre-existing limitation of the GLB explode-metadata path, not a
+  build failure; the exploded STEP and plan are unaffected.

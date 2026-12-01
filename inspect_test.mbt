@@ -64,11 +64,18 @@ test "inspect json exposes the statics summary" {
   assert_false(jbool(jfield(margins[0], "ok")))
   let interference = jfield(json, "interference_summary")
   assert_eq(jnum(jfield(interference, "collisions")), 0.0)
+  let pairs = jarr(jfield(interference, "pairs"))
+  assert_eq(pairs.length(), 0)
+  assert_true(jfield(interference, "min_clearance_mm") is @json.Json::Null)
   let views = jarr(jfield(json, "views"))
   let has_iso = views.fold(init=false, fn(acc, view) {
     acc || view is @json.Json::String("iso")
   })
   assert_true(has_iso)
+  let view_files = jarr(jfield(json, "view_files"))
+  assert_eq(view_files.length(), 5)
+  assert_true(view_files[0] is @json.Json::String("views/iso.png"))
+  assert_true(view_files[4] is @json.Json::String("views/exploded.png"))
 }
 
 ///|
@@ -82,4 +89,39 @@ test "inspect json lists printable parts with bed fit and mass" {
   assert_true(jbool(jfield(plate, "fits_bed")))
   assert_true(jnum(jfield(plate, "est_mass_g")) > 0.0)
   assert_true(jnum(jfield(jfield(json, "bom"), "lines")) > 0.0)
+}
+
+///|
+test "inspect json reports overlapping pairs with volumes" {
+  let a = @cad.Component::new("part_a").add_body(
+    @cad.BodyPart::box_mm("a", 20.0, 20.0, 20.0),
+  )
+  let b = @cad.Component::new("part_b").add_body(
+    @cad.BodyPart::box_mm("b", 20.0, 20.0, 20.0, x_mm=5.0),
+  )
+  let comp = @cad.Component::new("overlap")
+    .attach(
+      "a",
+      parent_mate="origin",
+      a,
+      child_mate="origin",
+      spec=@cad.JointSpec::fixed(),
+    )
+    .attach(
+      "b",
+      parent_mate="origin",
+      b,
+      child_mate="origin",
+      spec=@cad.JointSpec::fixed(),
+    )
+  let json = @json.parse(comp.inspect_json(joint_positions=Map([])))
+  let interference = jfield(json, "interference_summary")
+  assert_eq(jnum(jfield(interference, "collisions")), 1.0)
+  let pairs = jarr(jfield(interference, "pairs"))
+  assert_eq(pairs.length(), 1)
+  let pair = pairs[0]
+  let names = [jstr(jfield(pair, "a")), jstr(jfield(pair, "b"))]
+  names.sort()
+  assert_eq(names, ["part_a", "part_b"])
+  assert_true((jnum(jfield(pair, "volume_mm3")) - 6000.0).abs() < 1.0e-9)
 }

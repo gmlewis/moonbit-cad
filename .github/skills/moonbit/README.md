@@ -1,42 +1,21 @@
 # MoonBit Agent Skill
 
-An [Agent Skill](https://agentskills.io/home) that teaches AI coding agents the
-MoonBit programming language and its toolchain.
+This directory intentionally does **not** vendor a copy of the MoonBit
+agent skill. The upstream, maintained skill lives at
+[moonbitlang/skills — `skills/moonbit-agent-guide`](https://github.com/moonbitlang/skills/tree/main/skills/moonbit-agent-guide).
 
-## Integrate the skill into your agent
+A vendored snapshot here drifted out of date, so it was removed; install
+from upstream instead:
 
-### Codex CLI
-
-```shell
-mkdir -p ~/.codex/skills/
-git clone https://github.com/moonbitlang/moonbit-agent-guide ~/.codex/skills/moonbit
+```sh
+git clone https://github.com/moonbitlang/skills
+# then expose the skills you want to your agent, e.g.:
+mkdir -p ~/.claude/skills
+ln -s "$PWD/skills/moonbit-agent-guide" ~/.claude/skills/moonbit-agent-guide
 ```
 
-Documentation: https://developers.openai.com/codex/skills
-
-### Claude Code
-
-```shell
-mkdir -p ~/.claude/skills/
-git clone https://github.com/moonbitlang/moonbit-agent-guide ~/.claude/skills/moonbit
-```
-
-Documentation: https://code.claude.com/docs/en/skills
-
-### GitHub Copilot for VS Code
-
-```shell
-mkdir -p ./.github/skills/
-git clone https://github.com/moonbitlang/moonbit-agent-guide ./.github/skills/moonbit
-```
-
-Enable the `chat.useAgentSkills` setting. See
-[Use Agent Skills in VS Code](https://code.visualstudio.com/docs/copilot/customization/agent-skills).
-
-### Cursor & Cursor CLI
-
-Documentation: https://cursor.com/cn/docs/context/skills
-
-### Gemini CLI
-
-Documentation: https://github.com/google-gemini/gemini-cli
+For VS Code Copilot, copy or symlink `skills/moonbit-agent-guide` into
+`.github/skills/` and enable `chat.useAgentSkills`. See the
+[skills repository](https://github.com/moonbitlang/skills) for agent-specific
+instructions. The related `moonbit-spec-test-development` and
+`moonbit-refactoring` skills are also useful for this codebase.

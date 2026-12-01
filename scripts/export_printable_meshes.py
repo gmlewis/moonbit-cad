@@ -155,6 +155,22 @@ def _parse_step_header(step_path: Path) -> dict[str, object]:
             if not stripped:
                 continue
             raw_lines.append(stripped)
+            if stripped.startswith("maker="):
+                # Print-settings line emitted for printable parts:
+                #   maker=<name>; layer_height_mm=0.20; infill_pct=20; support=...; nozzle_mm=0.4
+                settings: dict[str, str] = {}
+                for part in stripped.split(";"):
+                    kv = part.strip()
+                    if "=" in kv:
+                        key, value = kv.split("=", 1)
+                        key = key.strip()
+                        value = value.strip()
+                        if key and value:
+                            settings[key] = value
+                if settings:
+                    meta["print_settings"] = settings
+                    params.update(settings)
+                continue
             if stripped == "Parameters:":
                 in_params = True
                 continue
@@ -209,8 +225,12 @@ def build_provenance(
     if isinstance(step_meta.get("parameters"), dict):
         merged_params.update(step_meta["parameters"])
     for k, v in step_meta.items():
+        if k == "print_settings":
+            continue  # handled below, kept as its own object
         if k != "parameters" and v not in (None, "", []):
             prov[k] = v
+    if isinstance(step_meta.get("print_settings"), dict):
+        prov["print_settings"] = step_meta["print_settings"]
 
     # Load build-level provenance.json written by MoonBit if present.
     candidates: list[Path] = []
@@ -345,6 +365,19 @@ def _splice_3dmodel_xml(
         entries.append(
             ("MoonBit:Parameters", json.dumps(prov["parameters"], sort_keys=True))
         )
+    settings = prov.get("print_settings")
+    if isinstance(settings, dict) and settings:
+        cad_map = (
+            ("maker", "CadMaker"),
+            ("layer_height_mm", "CadLayerHeightMm"),
+            ("infill_pct", "CadInfillPct"),
+            ("support", "CadSupport"),
+            ("nozzle_mm", "CadNozzleMm"),
+        )
+        for source_key, tag in cad_map:
+            value = settings.get(source_key)
+            if value not in (None, ""):
+                entries.append((tag, str(value)))
     if isinstance(git_info, dict) and git_info.get("commit"):
         dirty = " (dirty)" if git_info.get("dirty") else ""
         entries.append(("MoonBit:GitCommit", f"{git_info['commit']}{dirty}"))

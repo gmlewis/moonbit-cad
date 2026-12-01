@@ -6,10 +6,15 @@
 /// geometry feeds both the STEP exporter and the robot simulator. Collisions
 /// are cheap analytical primitives in the same local frame.
 pub(all) struct BodyPart {
+  /// Identifier for this solid within the component; used in generated STEP/URDF product names and collision reports.
   name : String
+  /// The placed CAD solid (millimeters/degrees); this is the geometry that reaches the STEP exporter.
   node : @step_cad.SceneNode
+  /// Bulk density used for mass properties when no explicit inertial is set.
   density : @urdf.Density
+  /// Mass, center of mass, and inertia tensor in meters/radians for this body.
   inertial : @urdf.Inertial
+  /// Cheap analytical collision primitives in the body's local frame.
   collisions : Array[@urdf.Collision]
   /// Purchasing/manufacturing metadata for this solid.
   part : PartMeta?
@@ -420,10 +425,15 @@ pub(all) enum ConnectionKind {
 /// limits, dynamics, mimic, and transmission reduction.
 #derive(Debug)
 pub(all) struct JointSpec {
+  /// Kinematic kind of the joint (fixed, revolute/continuous/prismatic with limits, or rigid merge).
   kind : ConnectionKind
+  /// Shared mate pair: parent/child connector names, offset, twist, flip, and fit.
   pair : @step_common.MatePair
+  /// Optional joint dynamics (damping, friction) exported to URDF/MJCF.
   dynamics : @urdf.JointDynamics?
+  /// Optional mimic relationship to another joint.
   mimic : @urdf.JointMimic?
+  /// Optional transmission reduction ratio between the joint and its actuator.
   transmission_reduction : Double?
 }
 
@@ -569,7 +579,9 @@ pub fn JointSpec::prismatic(
 ///|
 /// A child component snapped onto one of its parent's mates.
 pub(all) struct Attachment {
+  /// Name of the joint emitted for this attachment (or the merged pair's tag).
   joint_name : String
+  /// The attached child component.
   child : Component
   /// The resolved relationship: parent/child connector names, offset, twist,
   /// flip, and fit all live in the shared pair inside `spec`.
@@ -587,11 +599,17 @@ pub(all) struct Attachment {
 /// Bodies provide B-Rep geometry and mass properties; mates are named frames
 /// other components snap onto; attachments hold the child `Component` tree.
 pub(all) struct Component {
+  /// Component name; also used as the root link name unless `robot_name` overrides it.
   name : String
+  /// Free-form human description of the component.
   description : String
+  /// User-set key/value parameters (e.g. `print_in_place_gearset`), read by exporters and builders.
   parameters : Map[String, String]
+  /// Solid bodies making up this component's geometry.
   bodies : Array[BodyPart]
+  /// Named mate connectors other components can attach to, keyed by connector name.
   mates : Map[String, @step_common.MateConnector]
+  /// Child components attached to this component, in declaration order.
   attachments : Array[Attachment]
   /// Optional name for the exported robot/design when the root link name
   /// differs from the assembly name (e.g. `base_link` inside a Galileo robot).
@@ -623,6 +641,9 @@ pub(all) struct Component {
   rl_task : RlTaskSpec?
   /// Opt-in structural FEA load cases for this component's printed parts.
   fea_load_cases : Array[FeaLoadCase]
+  /// Named poses for static analysis and control-constant generation. Empty
+  /// means "use the zero pose"; see `Component::analysis_poses`.
+  analysis_poses : Array[(String, Map[String, Double])]
 }
 
 ///|
@@ -651,6 +672,7 @@ pub fn Component::new(name : String, description~ : String = "") -> Component {
     loops: [],
     rl_task: None,
     fea_load_cases: [],
+    analysis_poses: [],
   }
 }
 
@@ -928,4 +950,29 @@ pub fn Component::fea_load_cases(self : Component) -> Array[FeaLoadCase] {
     }
   }
   cases
+}
+
+///|
+/// Declares the named poses used for statics and control-constant generation.
+/// Each pose is joint positions in radians keyed by joint name, evaluated with
+/// the same FK used by `--analyze`. Overrides the default single zero pose.
+pub fn Component::with_analysis_poses(
+  self : Component,
+  poses : Array[(String, Map[String, Double])],
+) -> Component {
+  { ..self, analysis_poses: poses, }
+}
+
+///|
+/// The poses used for statics and control constants: the poses declared with
+/// `with_analysis_poses`, or a single zero pose named `"default"` when none
+/// were declared.
+pub fn Component::analysis_poses(
+  self : Component,
+) -> Array[(String, Map[String, Double])] {
+  if self.analysis_poses.length() == 0 {
+    [("default", Map([]))]
+  } else {
+    self.analysis_poses
+  }
 }

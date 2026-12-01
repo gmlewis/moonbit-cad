@@ -6,21 +6,29 @@
 /// One routed cable bundle.  Points are in the owning component's local frame,
 /// in millimeters.
 pub(all) struct CableRoute {
+  /// Name of the bundle; must be unique within the component tree.
   name : String
+  /// Polyline waypoints in the owning component's local frame, in millimeters; at least two points are required for a usable route.
   points : Array[(Double, Double, Double)]
+  /// Outer diameter of the cable jacket in millimeters; must be > 0.
   jacket_diameter_mm : Double
   /// Wire runs carried by this bundle.
   wire_names : Array[String]
+  /// Jacket material/color identifier, e.g. `"PVC black"` or `"silicone red"`; free-form.
   material : String
   /// Component and port at the source connector (empty when not modeled).
   from_component : String
+  /// Source connector's port name on `from_component`; empty when not modeled.
   from_port : String
   /// Component and port at the destination connector.
   to_component : String
+  /// Destination connector's port name on `to_component`; empty when not modeled.
   to_port : String
 }
 
 ///|
+/// Creates a cable route; omitted arguments default to an empty polyline,
+/// 0 mm jacket diameter, no wires, no material, and unmodeled endpoints.
 pub fn CableRoute::new(
   name : String,
   points~ : Array[(Double, Double, Double)] = [],

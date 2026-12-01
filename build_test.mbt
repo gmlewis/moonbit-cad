@@ -369,6 +369,12 @@ test "printable parts export standalone step files in the package" {
     if file.path == "printable/PLATE-1.step" {
       assert_true(file.content.contains("ISO-10303-21;"))
       assert_true(file.content.contains("CARTESIAN_POINT"))
+      // Print settings ride along in the STEP header comment.
+      assert_true(file.content.contains("layer_height_mm=0.20"))
+      assert_true(file.content.contains("infill_pct=20"))
+      assert_true(file.content.contains("nozzle_mm=0.4"))
+      assert_true(file.content.contains("support=tree"))
+      assert_true(file.content.contains("maker="))
     }
   }
   assert_true(names.contains("printable/PLATE-1.step"))

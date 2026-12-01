@@ -518,20 +518,35 @@ pub fn hub_motor_assembly(
 /// pole count and smooth low-speed torque, well matched to a printed planetary
 /// reduction.
 pub(all) struct BldcPreset {
+  /// Preset identifier used by `bldc_preset` lookups (e.g. `"5010_360kv"`).
   name : String
+  /// Stator stack outer diameter, in millimeters.
   diameter_mm : Double
+  /// Axial length of the motor body, in millimeters.
   body_length_mm : Double
+  /// Velocity constant in rpm per volt.
   kv : Double
+  /// Number of magnet pole pairs (half the magnet count).
   pole_pairs : Int32
+  /// Rated operating voltage, in volts.
   voltage_v : Double
+  /// Continuous rated current, in amperes.
   current_rated_a : Double
+  /// Short-term peak (burst) current, in amperes.
   current_peak_a : Double
+  /// Output shaft diameter, in millimeters.
   shaft_diameter_mm : Double
+  /// Output shaft length projecting from the front face, in millimeters.
   shaft_length_mm : Double
+  /// Motor mass, in grams.
   mass_g : Double
+  /// Approximate unit cost, in US dollars.
   cost_usd : Double
+  /// Bolt-circle diameter of the face-mount bolt pattern, in millimeters.
   bolt_circle_mm : Double
+  /// Diameter of each face-mount bolt clearance hole, in millimeters.
   mount_hole_mm : Double
+  /// Designation of the shaft bearing (e.g. `"624"`).
   bearing_designation : String
 }
 

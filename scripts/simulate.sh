@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
-# simulate.sh — step an example's generated MuJoCo MJCF model under gravity.
+# simulate.sh — step an example's generated MuJoCo MJCF model under gravity,
+# with an optional balance check and trajectory dump.
 #
 # Usage:
-#   ./scripts/simulate.sh <example> [--steps N] [--headless]
+#   ./scripts/simulate.sh <example> [--steps N] [--traj FILE.csv]
+#                                 [--check-balance | --no-check-balance] [--headless]
 #
 # Requires Python MuJoCo (`python3 -m pip install mujoco`). The build package
 # must already exist (`./build-part.sh <example>`).
@@ -13,14 +15,34 @@ usage() {
 simulate.sh — load and step a build package's MuJoCo MJCF model.
 
 Usage:
-  ./scripts/simulate.sh <example> [--steps N] [--headless]
+  ./scripts/simulate.sh <example> [--steps N] [--traj FILE.csv]
+                                  [--check-balance | --no-check-balance]
+                                  [--headless]
+
+Options:
+  --steps N           Steps to simulate (default: 500).
+  --traj FILE.csv     Write a per-step trajectory CSV (t, com_x, com_y,
+                      com_z, roll_deg, pitch_deg, qpos_0..N). With several
+                      keyframes the poses are rolled out in order and each
+                      pose restarts t at one timestep.
+  --check-balance     Fail (exit 1) unless every pose keeps the base body
+                      above 80% of its initial height and |pitch| <= 25 deg
+                      for the whole rollout. This is the default.
+  --no-check-balance  Only report; always exit 0 unless the model cannot be
+                      loaded or stepped.
+  --headless          Accepted for symmetry with the other scripts; no
+                      window is ever opened.
+  -h, --help          Show this help.
 
 Examples:
   ./scripts/simulate.sh 08
-  ./scripts/simulate.sh 08-wbr-biped --steps 1000
+  ./scripts/simulate.sh 08 --steps 300 --traj /tmp/08-traj.csv
 
-The model is read from build/<example>/bundle/mjcf/*.xml. --headless is
-accepted for symmetry with the other scripts; no window is ever opened.
+The model is read from build/<example>/bundle/mjcf/*.xml. The balance check
+holds the model at its keyframe(s) (position actuators track their current
+joint target, wheel/velocity actuators are driven with 0), mirroring
+scripts/verify_mjcf_test.py — it verifies the model stands under gravity, not
+that a controller works. Exit code is 1 when the balance check fails.
 Requires Python MuJoCo:  python3 -m pip install mujoco
 EOF
 }
@@ -34,6 +56,8 @@ EXAMPLE="$1"
 shift
 
 STEPS=500
+TRAJ=""
+CHECK=1
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --steps)
@@ -46,6 +70,26 @@ while [[ $# -gt 0 ]]; do
       ;;
     --steps=*)
       STEPS="${1#*=}"
+      shift
+      ;;
+    --traj)
+      if [[ $# -lt 2 ]]; then
+        echo "error: --traj needs a value" >&2
+        exit 2
+      fi
+      TRAJ="$2"
+      shift 2
+      ;;
+    --traj=*)
+      TRAJ="${1#*=}"
+      shift
+      ;;
+    --check-balance)
+      CHECK=1
+      shift
+      ;;
+    --no-check-balance)
+      CHECK=0
       shift
       ;;
     --headless)
@@ -68,7 +112,6 @@ if [[ ! -d examples ]]; then
   exit 2
 fi
 
-# Resolve the example directory the same way build-part.sh does.
 resolve_example_dir() {
   local arg="$1" num match
   if [[ "$arg" =~ ^[0-9]+$ ]]; then
@@ -122,46 +165,16 @@ EOF
   exit 0
 fi
 
-python3 - "${XML}" "${STEPS}" <<'PY'
-import os
-import sys
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-import mujoco
+if [[ "${CHECK}" -eq 1 ]]; then
+  CHECK_ARG="--check-balance"
+else
+  CHECK_ARG="--no-check-balance"
+fi
 
-xml_path = sys.argv[1]
-steps = int(sys.argv[2])
-
-model = mujoco.MjModel.from_xml_path(xml_path)
-data = mujoco.MjData(model)
-mujoco.mj_forward(model, data)
-
-
-def vec(v):
-    return "(" + ", ".join(f"{x:.4f}" for x in v) + ")"
-
-
-mass = float(sum(model.body_mass))
-com0 = [float(x) for x in data.subtree_com[0]]
-qpos0 = [float(x) for x in data.qpos]
-
-print(f"Model:       {os.path.basename(xml_path)}")
-print(f"Bodies:      {model.nbody}")
-print(f"DOF:         {model.nv}")
-print(f"Total mass:  {mass:.4f} kg")
-print(f"CoM (t=0):   {vec(com0)} m")
-print(f"qpos (t=0):  {vec(qpos0)}")
-print()
-
-for _ in range(max(steps, 0)):
-    mujoco.mj_step(model, data)
-
-mujoco.mj_forward(model, data)
-com1 = [float(x) for x in data.subtree_com[0]]
-qpos1 = [float(x) for x in data.qpos]
-print(f"After {steps} step(s) at dt={model.opt.timestep:g} s:")
-print(f"CoM:         {vec(com1)} m")
-print(f"qpos:        {vec(qpos1)}")
-print(f"Contacts:    {data.ncon}")
-if model.nu:
-    print(f"Controls:    {vec([float(x) for x in data.ctrl])}")
-PY
+if [[ -n "${TRAJ}" ]]; then
+  python3 "${SCRIPT_DIR}/simulate_mjcf.py" "${XML}" --steps "${STEPS}" --traj "${TRAJ}" "${CHECK_ARG}"
+else
+  python3 "${SCRIPT_DIR}/simulate_mjcf.py" "${XML}" --steps "${STEPS}" "${CHECK_ARG}"
+fi

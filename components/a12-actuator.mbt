@@ -7,26 +7,43 @@
 /// tooth clearance, so a PETG (`0.042`) and a PLA (`0.25`) build share one
 /// mechanical interface.
 pub(all) struct A12ActuatorParams {
+  /// Gear module (tooth size) in millimeters.
   gear_module_mm : Double
+  /// Face width of the gears, in millimeters.
   gear_length_mm : Double
+  /// Herringbone sweep elbows of the printed gears; `0` selects straight teeth.
   num_elbows : Int32
+  /// Radial tooth-flank printing clearance in millimeters (e.g. `0.042` for PETG, `0.25` for PLA).
   tolerance_mm : Double
+  /// Axial distance from the output cap face to the outboard face of the output hub, in millimeters.
   hub_offset_mm : Double
+  /// Angular phase of the first output-cap flange bolt hole, in degrees (the six holes are spaced 60° apart).
   flange_start_deg : Double
+  /// Tessellation detail level for the generated gear and housing geometry.
   detail : @step_common.DetailLevel
+  /// Sun gear tooth count.
   sun_teeth : Int32
+  /// Planet gear tooth count.
   planet_teeth : Int32
+  /// Number of planet gears carried by the carrier.
   planet_count : Int32
+  /// Component name prefix used for the generated component, parts, and mates.
   name : String
   /// Optional three-hole tire-mount interface on the output hub face.
   /// Set to `55.85` to match `TIRE-MOUNT-86.3`; `0.0` disables it.
   tire_mount_bcd_mm : Double
+  /// Number of bolts in the tire-mount bolt circle.
   tire_mount_bolt_count : Int32
+  /// Angular phase of the first tire-mount bolt hole, in degrees.
   tire_mount_phase_deg : Double
+  /// Tire-mount bolt clearance hole diameter, in millimeters.
   tire_mount_hole_diam_mm : Double
 }
 
 ///|
+/// Builds the A12 actuator parameter set, defaulting to the reference
+/// 12/20-tooth, four-planet 8318-based configuration; pass `name=` and
+/// overrides to specialize it.
 pub fn A12ActuatorParams::new(
   gear_module_mm~ : Double = 2.0,
   gear_length_mm~ : Double = 12.0,
@@ -145,6 +162,7 @@ pub fn A12ActuatorParams::layout(
 }
 
 ///|
+/// Sun-to-planet center distance of the planetary layout, in millimeters.
 pub fn A12ActuatorParams::center_distance_mm(
   self : A12ActuatorParams,
 ) -> Double {

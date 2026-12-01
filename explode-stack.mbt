@@ -736,6 +736,9 @@ pub struct ExplodeDiagnostics {
 }
 
 ///|
+/// True when no errors were found: no unmatched nodes, empty layers, host
+/// violations, overlapping or out-of-order layers, or undeclared slides.
+/// Prefix collisions are advisory and do not affect the result.
 pub fn ExplodeDiagnostics::is_ok(self : ExplodeDiagnostics) -> Bool {
   self.unmatched.length() == 0 &&
   self.empty_layers.length() == 0 &&

@@ -425,11 +425,50 @@ fn design_node_name(link_name : String, body : BodyPart) -> String {
 }
 
 ///|
+/// Ranks the detail levels for cap comparisons: Simplified < Detailed < FullyModeled.
+fn detail_level_rank(level : @step_common.DetailLevel) -> Int32 {
+  match level {
+    @step_common.DetailLevel::Simplified => 0
+    @step_common.DetailLevel::Detailed => 1
+    @step_common.DetailLevel::FullyModeled => 2
+  }
+}
+
+///|
+/// Whether a body may appear in a design exported at detail `cap`. A `None`
+/// cap keeps everything; a body tagged with a level above the cap is dropped.
+/// Untagged bodies are always kept.
+fn body_passes_detail_cap(
+  body : BodyPart,
+  cap : @step_common.DetailLevel?,
+) -> Bool {
+  match cap {
+    None => true
+    Some(cap_level) =>
+      match body.part {
+        None => true
+        Some(part) =>
+          match part.detail {
+            None => true
+            Some(level) =>
+              detail_level_rank(level) <= detail_level_rank(cap_level)
+          }
+      }
+  }
+}
+
+///|
 /// Produces a posed design with every link's bodies in world coordinates
 /// (millimeters and degrees) for the given joint positions.
+///
+/// When `cap` is set, bodies whose `PartMeta::detail` exceeds the cap are
+/// omitted from the design (bodies without a tag are always included). Use
+/// this to keep assembly/exploded STEP free of expensive high-detail bodies
+/// such as helical threads; printable exports should call it with `None`.
 pub fn Component::to_design(
   self : Component,
   joint_positions~ : Map[String, Double] = Map([]),
+  cap~ : @step_common.DetailLevel? = None,
 ) -> @step_cad.Design {
   let (links, _, _) = self.compile_links()
   let robot = self.to_robot()
@@ -442,6 +481,9 @@ pub fn Component::to_design(
   for link in links {
     let world_xform = fk.get(link.name).unwrap_or(@urdf.Transform::identity())
     for body in link.bodies {
+      if !body_passes_detail_cap(body, cap) {
+        continue
+      }
       let placed_node = transform_scene_node_urdf(body.node, world_xform).with_name(
         design_node_name(link.name, body),
       )
@@ -456,8 +498,9 @@ pub fn Component::to_design(
 pub fn Component::to_step_file(
   self : Component,
   joint_positions~ : Map[String, Double] = Map([]),
+  cap~ : @step_common.DetailLevel? = None,
 ) -> String {
-  self.to_design(joint_positions~).to_step_file()
+  self.to_design(joint_positions~, cap~).to_step_file()
 }
 
 ///|
@@ -465,9 +508,10 @@ pub fn Component::to_step_file(
 pub fn Component::to_assembly_step(
   self : Component,
   joint_positions~ : Map[String, Double] = Map([]),
+  cap~ : @step_common.DetailLevel? = None,
 ) -> String {
   self
-  .to_design(joint_positions~)
+  .to_design(joint_positions~, cap~)
   .to_assembly_step(assembly_name=self.display_name())
 }
 
@@ -476,8 +520,9 @@ pub fn Component::to_assembly_step(
 pub fn Component::to_gltf(
   self : Component,
   joint_positions~ : Map[String, Double] = Map([]),
+  cap~ : @step_common.DetailLevel? = None,
 ) -> String {
-  gltf_safe_design(self.to_design(joint_positions~)).to_gltf()
+  gltf_safe_design(self.to_design(joint_positions~, cap~)).to_gltf()
 }
 
 ///|
@@ -486,8 +531,9 @@ pub fn Component::to_blender_python(
   self : Component,
   joint_positions~ : Map[String, Double] = Map([]),
   segments~ : Int32 = 36,
+  cap~ : @step_common.DetailLevel? = None,
 ) -> String {
-  self.to_design(joint_positions~).to_blender_python(segments~)
+  self.to_design(joint_positions~, cap~).to_blender_python(segments~)
 }
 
 ///|
@@ -740,6 +786,7 @@ pub fn Component::to_exploded_design(
   joint_positions~ : Map[String, Double] = Map([]),
   scale~ : Double = 1.0,
   trace_lines~ : Bool = false,
+  cap~ : @step_common.DetailLevel? = None,
 ) -> @step_cad.Design {
   let (links, _, _) = self.compile_links()
   let robot = self.to_robot()
@@ -761,6 +808,9 @@ pub fn Component::to_exploded_design(
     let world = fk.get(link.name).unwrap_or(@urdf.Transform::identity())
     let offset = offsets.get(link.name).unwrap_or((0.0, 0.0, 0.0))
     for body in link.bodies {
+      if !body_passes_detail_cap(body, cap) {
+        continue
+      }
       let placed = transform_scene_node_urdf(body.node, world).with_name(
         "\{link.name}_\{body.name}",
       )
@@ -804,6 +854,9 @@ pub fn ExplodeTreeDiagnostics::is_ok(self : ExplodeTreeDiagnostics) -> Bool {
 }
 
 ///|
+/// Multi-line, human-readable summary of the diagnostics; prefixes every entry
+/// with its category (ineffective spec, non-finite offset, duplicate link, or
+/// order regression).
 pub fn ExplodeTreeDiagnostics::message(self : ExplodeTreeDiagnostics) -> String {
   let mut msg = "explode tree diagnostics:"
   for name in self.ineffective_specs {
@@ -955,6 +1008,9 @@ fn Component::explode_offset_map(
 ///|
 /// Explicit per-node explode offsets — the canonical output contract shared by
 /// all three mechanisms. One entry per exploded design node, in node order.
+/// Node names match `to_design` (imported multi-body bodies collapse to their
+/// shared `part_group`), so the offsets line up with the products in the
+/// written STEP/GLB — collapsing bodies share a link, hence share an offset.
 pub fn Component::explode_offsets(
   self : Component,
   joint_positions~ : Map[String, Double] = Map([]),
@@ -966,7 +1022,7 @@ pub fn Component::explode_offsets(
   for link in links {
     let offset = offsets.get(link.name).unwrap_or((0.0, 0.0, 0.0))
     for body in link.bodies {
-      out.push(("\{link.name}_\{body.name}", offset))
+      out.push((design_node_name(link.name, body), offset))
     }
   }
   out

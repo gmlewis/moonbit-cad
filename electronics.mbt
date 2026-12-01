@@ -17,12 +17,19 @@ pub(all) enum ActuatorKind {
 ///|
 /// Electrical and mechanical ratings for one actuator.
 pub(all) struct ActuatorSpec {
+  /// Actuator family.
   kind : ActuatorKind
+  /// Manufacturer/part number of the actuator.
   model : String
+  /// Rated supply voltage in volts.
   voltage_v : Double
+  /// Continuous rated current in amperes.
   current_rated_a : Double
+  /// Stall (peak) current in amperes; should be >= `current_rated_a`.
   current_stall_a : Double
+  /// Rated output torque in newton-meters.
   torque_rated_nm : Double
+  /// Driver or controller part number or type driving this actuator.
   driver : String
   /// Control interface, e.g. `"STEP/DIR"`, `"CAN"`, `"PWM"`.
   interface : String
@@ -31,6 +38,8 @@ pub(all) struct ActuatorSpec {
 }
 
 ///|
+/// Creates an actuator spec; unspecified electrical fields default to 0 and
+/// text fields to empty strings.
 pub fn ActuatorSpec::new(
   kind : ActuatorKind,
   model~ : String = "",
@@ -68,17 +77,24 @@ pub(all) enum SensorKind {
 ///|
 /// Electrical and measuring characteristics for one sensor.
 pub(all) struct SensorSpec {
+  /// Sensor family.
   kind : SensorKind
+  /// Manufacturer/part number of the sensor.
   model : String
   /// Electrical interface, e.g. `"GPIO"`, `"I2C"`, `"SPI"`, `"USB"`.
   interface : String
+  /// Supply voltage in volts.
   voltage_v : Double
+  /// Current draw in milliamperes.
   current_ma : Double
+  /// Measuring range as free text, e.g. `"0-10 bar"`.
   range : String
+  /// Resolution as free text, e.g. `"12-bit"` or `"0.01 mm"`.
   resolution : String
 }
 
 ///|
+/// Creates a sensor spec; unspecified fields default to 0 / empty strings.
 pub fn SensorSpec::new(
   kind : SensorKind,
   model~ : String = "",
@@ -94,16 +110,24 @@ pub fn SensorSpec::new(
 ///|
 /// One component placement from a KiCad position file or equivalent.
 pub(all) struct PcbPlacement {
+  /// Designator from the placement file, e.g. `"U1"`.
   reference : String
+  /// Populated value, e.g. `"10k"` or `"STM32F405"`.
   value : String
+  /// Footprint identifier, e.g. `"QFN-48"`.
   footprint : String
+  /// Placement X in millimeters, in the board frame.
   x_mm : Double
+  /// Placement Y in millimeters, in the board frame.
   y_mm : Double
+  /// Placement rotation in degrees, counterclockwise.
   rotation_deg : Double
+  /// Board side the part is mounted on, e.g. `"top"` or `"bottom"`.
   side : String
 }
 
 ///|
+/// Creates a placement entry; defaults are an empty reference at the origin on an unspecified side.
 pub fn PcbPlacement::new(
   reference~ : String = "",
   value~ : String = "",
@@ -120,18 +144,29 @@ pub fn PcbPlacement::new(
 /// A PCB envelope: outline, thickness, mounting holes, height limit, and the
 /// connectors that must be reachable.
 pub(all) struct PcbSpec {
+  /// Board or assembly name this envelope describes.
   model : String
+  /// Outline length (X) in millimeters.
   length_mm : Double
+  /// Outline width (Y) in millimeters.
   width_mm : Double
+  /// Board thickness in millimeters; `new` defaults to 1.6 mm.
   thickness_mm : Double
+  /// Number of mounting holes.
   mounting_holes : Int32
+  /// Mounting hole diameter in millimeters; `new` defaults to 2.7 mm.
   mounting_hole_diam_mm : Double
+  /// Tallest allowed component height above the board in millimeters; 0 means unspecified.
   max_component_height_mm : Double
+  /// Connector designators that must remain accessible after assembly.
   connectors : Array[String]
+  /// Per-part placements from the position file.
   placements : Array[PcbPlacement]
 }
 
 ///|
+/// Creates a PCB envelope; defaults model a 1.6 mm board with four 2.7 mm
+/// mounting holes and no height limit or placements.
 pub fn PcbSpec::new(
   model~ : String = "",
   length_mm~ : Double = 0.0,
@@ -159,17 +194,26 @@ pub fn PcbSpec::new(
 ///|
 /// One point-to-point cable run.
 pub(all) struct WireRun {
+  /// Wire or run identifier, unique within the owning component.
   name : String
+  /// Component name at the source end.
   from_component : String
+  /// Port on the source component the wire lands on.
   from_port : String
+  /// Component name at the destination end.
   to_component : String
+  /// Port on the destination component the wire lands on.
   to_port : String
+  /// Conductor gauge in AWG; the electronics checks require 10-30.
   gauge_awg : Int32
+  /// Routed wire length in millimeters.
   length_mm : Double
+  /// Free-form notes, e.g. color code or shielding.
   notes : String
 }
 
 ///|
+/// Creates a point-to-point wire run; `gauge_awg` defaults to 24 and `length_mm` to 0.
 pub fn WireRun::new(
   name : String,
   from_component~ : String,
@@ -195,51 +239,69 @@ pub fn WireRun::new(
 ///|
 /// One actuator line in the power budget.
 pub(all) struct ActuatorLine {
+  /// Slash-separated path of the component carrying this actuator.
   path : String
+  /// Actuator ratings collected for that component.
   spec : ActuatorSpec
 }
 
 ///|
 /// One sensor line in the power budget.
 pub(all) struct SensorLine {
+  /// Slash-separated path of the component carrying this sensor.
   path : String
+  /// Sensor characteristics collected for that component.
   spec : SensorSpec
 }
 
 ///|
 /// One port line in the IO map.
 pub(all) struct PortLine {
+  /// Slash-separated path of the component carrying this port.
   path : String
+  /// Port name on that component.
   name : String
+  /// Port kind, lowercased (e.g. `"power"`, `"signal"`); see `PortKind`.
   kind : String
+  /// Free-form port specification carried over from the component.
   spec : String
 }
 
 ///|
 /// One wire line in the harness report.
 pub(all) struct WireLine {
+  /// Slash-separated path of the component declaring this wire run.
   path : String
+  /// The wire run itself.
   run : WireRun
 }
 
 ///|
 /// One routed cable bundle in the harness report.
 pub(all) struct RouteLine {
+  /// Slash-separated path of the component declaring this route.
   path : String
+  /// The routed cable bundle (jacket, wires, and polyline).
   route : CableRoute
 }
 
 ///|
 /// The electrical budget for a component tree.
 pub(all) struct PowerBudget {
+  /// One line per actuator found in the tree, in pre-order walk order.
   actuators : Array[ActuatorLine]
+  /// One line per sensor found in the tree, in pre-order walk order.
   sensors : Array[SensorLine]
+  /// One line per port across all components, in pre-order walk order.
   ports : Array[PortLine]
+  /// One line per declared wire run, in pre-order walk order.
   wires : Array[WireLine]
+  /// One line per declared cable route, in pre-order walk order.
   routes : Array[RouteLine]
 }
 
 ///|
+/// Creates an empty power budget.
 pub fn PowerBudget::new() -> PowerBudget {
   { actuators: [], sensors: [], ports: [], wires: [], routes: [], }
 }

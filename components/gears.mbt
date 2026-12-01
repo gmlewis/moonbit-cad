@@ -11,14 +11,23 @@
 ///|
 /// Parameters of a planetary gearbox.
 pub(all) struct PlanetaryGearboxParams {
+  /// Gear module (tooth size) in millimeters.
   gear_module : Double
+  /// Face width of the gears, in millimeters.
   gear_length_mm : Double
+  /// Helix angle of the herringbone tooth sweep, in degrees (clamped to 0-45).
   helix_angle_deg : Double
+  /// Sun gear tooth count.
   sun_teeth : Int32
+  /// Planet gear tooth count.
   planet_teeth : Int32
+  /// Number of planet gears carried by the carrier.
   num_planets : Int32
+  /// Involute pressure angle in degrees.
   pressure_angle_deg : Double
+  /// Herringbone sweep elbows; `0` selects straight, glTF-safe gears.
   num_elbows : Int32
+  /// Tooth-outline tessellation resolution; raised to at least the detail-level minimum.
   resolution : Int32
   /// Sun central bore radius (the input shaft bore).
   bore_radius_mm : Double
@@ -36,8 +45,11 @@ pub(all) struct PlanetaryGearboxParams {
   carrier_thickness_mm : Double
   /// Carrier output shaft length above the plate.
   output_shaft_length_mm : Double
+  /// Radial tooth-flank printing clearance in millimeters (e.g. `0.042` for PETG, `0.25` for PLA).
   tolerance_mm : Double
+  /// Radial wall thickness added outside the ring gear root, in millimeters.
   outer_thickness_mm : Double
+  /// When true, build the carrier plate, output shaft, and planet pins in addition to the gear set.
   include_carrier : Bool
 }
 

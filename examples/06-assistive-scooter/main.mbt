@@ -52,7 +52,7 @@ async fn main {
     return
   }
   let output = @common.output_paths(args)
-  let detail = output.detail_level()
+  let detail = output.print_detail_level()
   let layout = args.string_opt("layout").unwrap_or("wheelchair")
   let wheelbase = args.double("wheelbase")
   let track_width = args.double("trackWidth")

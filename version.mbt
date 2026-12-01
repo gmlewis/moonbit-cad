@@ -3,6 +3,8 @@
 let version = "0.2.36"
 
 ///|
+/// Returns the package version string (synced from `moon.mod` by the release
+/// tooling); used to stamp generated STEP/3MF files.
 pub fn get_version() -> String {
   version
 }

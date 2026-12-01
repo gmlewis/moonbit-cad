@@ -19,13 +19,21 @@ pub(all) enum GearboxStageKind {
 ///
 /// Defaults to a 10.2:1 backdrivable stepped planetary stage (`12/24/10/46` teeth).
 pub(all) struct SteppedStageSpec {
+  /// Gear module shared by both tiers, in millimeters.
   module_mm : Double
+  /// Input sun gear tooth count (`Z_s`).
   sun_teeth : Int32
+  /// Large planet tier tooth count, meshing with the sun (`Z_p1`).
   planet_sun_teeth : Int32
+  /// Small planet tier tooth count, meshing with the fixed ring (`Z_p2`).
   planet_ring_teeth : Int32
+  /// Number of equally spaced stepped planets.
   planet_count : Int32
+  /// Axial face width of tier 1 (sun and large planet tier), in millimeters.
   tier1_length_mm : Double
+  /// Axial face width of tier 2 (small planet tier and fixed ring), in millimeters.
   tier2_length_mm : Double
+  /// Axial clearance gap between tier 1 and tier 2, in millimeters.
   tier_gap_mm : Double
 }
 
@@ -34,13 +42,21 @@ pub(all) struct SteppedStageSpec {
 ///
 /// Defaults to an 85:1 100%-rigid 3K planetary stage (`12/18/48/51` teeth).
 pub(all) struct WolfromStageSpec {
+  /// Gear module shared by sun, planets, and both rings, in millimeters.
   module_mm : Double
+  /// Sun gear tooth count (`Z_s`).
   sun_teeth : Int32
+  /// Full-width planet tooth count (`Z_p`).
   planet_teeth : Int32
+  /// Tooth difference between the output ring and the fixed ring (`Z_r2 - Z_r1`); non-zero and divisible by `planet_count`.
   ring_tooth_diff : Int32
+  /// Number of equally spaced planets.
   planet_count : Int32
+  /// Axial face width of the fixed (casing-bolted) ring zone, in millimeters.
   fixed_ring_length_mm : Double
+  /// Axial face width of the rotating output ring zone, in millimeters.
   output_ring_length_mm : Double
+  /// Axial clearance gap between the fixed and output rings, in millimeters.
   ring_gap_mm : Double
 }
 
@@ -48,12 +64,19 @@ pub(all) struct WolfromStageSpec {
 /// Parameters for a flat / pancake (split-ring) harmonic stage inside
 /// `motorized_gearbox`.
 pub(all) struct FlatHarmonicStageSpec {
+  /// Gear module of the flex-ring and both splines, in millimeters.
   module_mm : Double
+  /// Flexspline external tooth count (`Z_f`); even and `>= 30`.
   flexspline_teeth : Int32
+  /// Tooth difference between the fixed circular spline and the flexspline (`Z_c - Z_f`); even and `>= 2`.
   tooth_diff : Int32
+  /// Axial width of each circular spline ring; the flex-ring spans `2 * ring_length_mm + ring_gap_mm`, in millimeters.
   ring_length_mm : Double
+  /// Axial gap between the fixed circular spline and the output dynamic spline, in millimeters.
   ring_gap_mm : Double
+  /// Radial wall thickness of the flex-ring below the tooth root, in millimeters.
   flex_wall_mm : Double
+  /// `true` models the flex-ring deformed onto the elliptical wave generator (assembled state); `false` keeps it circular (as printed).
   deformed : Bool
 }
 
@@ -63,16 +86,27 @@ pub(all) struct FlatHarmonicStageSpec {
 /// Defaults to an 11:1 dual-disk (180° phase-opposed) cycloidal stage whose
 /// two opposing eccentric disks cancel radial vibration.
 pub(all) struct CycloidalStageSpec {
+  /// Number of lobes on each cycloidal disk; the fixed ring carries `num_lobes + 1` pins.
   num_lobes : Int32
+  /// Pitch radius of the fixed outer ring pin circle, in millimeters.
   pin_circle_radius_mm : Double
+  /// Radius of each fixed outer ring pin, in millimeters.
   ring_pin_radius_mm : Double
+  /// Input cam eccentricity (disk bore offset from the rotation axis), in millimeters.
   eccentricity_mm : Double
+  /// Number of phase-opposed cycloidal disks (default 2 at 180 degrees to cancel radial vibration).
   num_disks : Int32
+  /// Axial thickness of each cycloidal disk, in millimeters.
   disk_thickness_mm : Double
+  /// Axial gap between adjacent phased disks, in millimeters.
   disk_gap_mm : Double
+  /// Number of output carrier drive pins.
   output_pin_count : Int32
+  /// Pitch radius of the output carrier pin circle, in millimeters.
   output_pin_circle_radius_mm : Double
+  /// Radius of each output carrier drive pin, in millimeters.
   output_pin_radius_mm : Double
+  /// Outer radius of the eccentric bearing pressed into each disk bore, in millimeters.
   eccentric_bearing_outer_radius_mm : Double
 }
 
@@ -82,12 +116,19 @@ pub(all) struct CycloidalStageSpec {
 /// Defaults to a 30:1 (`60`/`62`-tooth) cup-style harmonic drive whose
 /// symmetric 2-lobe elliptical wave generator is inherently radially balanced.
 pub(all) struct HarmonicStageSpec {
+  /// Gear module of the flexspline and circular spline, in millimeters.
   module_mm : Double
+  /// Flexspline external tooth count (`Z_f`); even and `>= 30`.
   flexspline_teeth : Int32
+  /// Tooth difference between the circular spline and the flexspline (`Z_c - Z_f`); even and `>= 2`.
   tooth_diff : Int32
+  /// Axial tooth engagement width of the flexspline band, in millimeters.
   gear_length_mm : Double
+  /// Total axial length of the flexspline cup including its diaphragm, in millimeters.
   cup_length_mm : Double
+  /// Radial wall thickness of the flexspline below the tooth root, in millimeters.
   flex_wall_mm : Double
+  /// `true` models the flexspline deformed onto the elliptical wave generator (assembled state); `false` keeps it circular (as printed).
   deformed : Bool
 }
 

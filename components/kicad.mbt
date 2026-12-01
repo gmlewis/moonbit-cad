@@ -11,16 +11,24 @@
 /// One footprint from a KiCad position file.  Positions are in KiCad board
 /// coordinates (millimeters, Y down).
 pub(all) struct KiCadFootprint {
+  /// Reference designator of the placed part (e.g. `R12`, `U3`).
   reference : String
+  /// Component value or part identifier (e.g. `10k`, `STM32F4`).
   value : String
+  /// Footprint (land pattern) name from the KiCad library.
   footprint : String
+  /// X position of the footprint origin, in millimeters, in board coordinates.
   x_mm : Double
+  /// Y position of the footprint origin, in millimeters, in board coordinates (Y down).
   y_mm : Double
+  /// Placement rotation of the footprint, in degrees.
   rotation_deg : Double
+  /// Board side the footprint is placed on (`top` or `bottom`), as written in the position file.
   side : String
 }
 
 ///|
+/// Builds a footprint placement record with the given KiCad position-file values.
 pub fn KiCadFootprint::new(
   reference~ : String = "",
   value~ : String = "",

@@ -221,16 +221,16 @@ class ToolingTest(unittest.TestCase):
                 repo.name,
             )
 
-    def test_all_repos_wire_a_scoped_doc_coverage_gate(self):
+    def test_all_repos_wire_a_repo_wide_doc_coverage_gate(self):
         for repo in self.siblings():
             text = (repo / "test-all.sh").read_text(encoding="utf-8")
             self.assertIn("check_doc_coverage.py", text, repo.name)
-            # An unscoped gate is rejected, so each repo must pass explicit files.
+            # The gate scans the whole repository and must report zero problems.
             line = next(
                 (l for l in text.splitlines() if "check_doc_coverage.py" in l),
                 "",
             )
-            self.assertTrue(line.rstrip().endswith(".mbt"), repo.name + ": " + line)
+            self.assertIn("--all", line, repo.name + ": " + line)
 
 
 if __name__ == "__main__":

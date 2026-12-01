@@ -11,6 +11,8 @@ import {
 }
 
 // Values
+pub fn a12_motor_mount(name~ : String, casing_outer~ : Double, flange_outer_radius~ : Double, casing_bolt_radius~ : Double, frame_bolt_circle_mm~ : Double, housing_part~ : @gmlewis/cad.PartMeta, heat_set_inserts? : Bool, moteus_shroud? : Bool, detail? : @common.DetailLevel) -> @gmlewis/cad.Component
+
 pub fn a12_planetary_actuator(A12ActuatorParams) -> @gmlewis/cad.Component
 
 pub fn actuator_pod_geometry(String, preset? : String, ring_outer_mm? : Double, gear_length_mm? : Double, detail? : @common.DetailLevel) -> @gmlewis/cad.Component
@@ -137,6 +139,10 @@ pub fn moteus_c1_board(String, name? : String, source? : String) -> @gmlewis/cad
 
 pub fn moteus_position_sensor(name? : String, board_len_mm? : Double, board_w_mm? : Double, thickness_mm? : Double, mounting_hole_diam_mm? : Double, hole_inset_mm? : Double, chip_size_mm? : Double, chip_height_mm? : Double, voltage_v? : Double, current_ma? : Double, detail? : @common.DetailLevel) -> @gmlewis/cad.Component
 
+pub fn moteus_rear_mount(@gmlewis/cad.Component, name~ : String, pcb_standoff_z~ : Double, heat_set_inserts? : Bool, shroud? : Bool, detail? : @common.DetailLevel, housing_color~ : @gmlewis/step/cad.Rgb) -> @gmlewis/cad.Component
+
+pub fn moteus_rear_mount_cutters(Bool) -> Array[@gmlewis/step/cad.SceneNode]
+
 pub fn motorized_gearbox(name? : String, preset? : String, stages~ : Array[MotorizedStageSpec], casing_wall_mm? : Double, flange_thickness_mm? : Double, flange_extra_mm? : Double, carrier_thickness_mm? : Double, carrier_margin_mm? : Double, casing_radial_clearance_mm? : Double, min_smooth_wall_mm? : Double, top_gap_mm? : Double, coupling_shaft_mm? : Double, tolerance_mm? : Double, output_bearing? : String, output_free_length_mm? : Double, output_collar_width_mm? : Double, output_collar_outer_diam_mm? : Double, output_hub? : Bool, output_hub_diam_mm? : Double, output_hub_thickness_mm? : Double, output_bolt_circle_mm? : Double, tire_mount_bolt_circle_mm? : Double, tire_mount_bolt_count? : Int32, tire_mount_bolt_phase_deg? : Double, tire_mount_bolt_hole_mm? : Double, frame_bolt_circle_mm? : Double, heat_set_inserts? : Bool, dual_output_bearing? : Bool, tire_mount_flush? : Bool, moteus_shroud? : Bool, detail? : @common.DetailLevel, motor_source? : String, joint_name? : String, add_binding? : Bool) -> @gmlewis/cad.Component
 
 pub fn motorized_stage_cartridge(name? : String, preset? : String, stages~ : Array[MotorizedStageSpec], stage_index? : Int32, casing_wall_mm? : Double, flange_thickness_mm? : Double, flange_extra_mm? : Double, carrier_thickness_mm? : Double, carrier_margin_mm? : Double, casing_radial_clearance_mm? : Double, min_smooth_wall_mm? : Double, top_gap_mm? : Double, coupling_shaft_mm? : Double, tolerance_mm? : Double, motor_source? : String, detail? : @common.DetailLevel) -> @gmlewis/cad.Component
@@ -146,6 +152,8 @@ pub fn nema_frame_dims(String) -> (Double, Double, Double, Double)
 pub fn nema_mount_plate_part(name? : String, designation? : String, width_mm? : Double, height_mm? : Double, thickness_mm? : Double, detail? : @common.DetailLevel) -> @gmlewis/cad.Component
 
 pub fn nema_stepper(name? : String, frame_size_mm? : Double, body_length_mm? : Double, boss_diam_mm? : Double, boss_height_mm? : Double, shaft_diam_mm? : Double, shaft_length_mm? : Double, max_effort_nm? : Double, max_vel_rad_s? : Double, detail? : @common.DetailLevel, threads? : @common.ThreadRepresentation, designation? : String, mount_plate? : Bool) -> @gmlewis/cad.Component
+
+pub fn output_flange_hub(name~ : String, output_shaft_diam_mm~ : Double, hub_diam_mm? : Double, hub_thickness_mm? : Double, bolt_circle_mm? : Double, collar_width_mm? : Double, collar_outer_diam_mm? : Double, collar_between_mm? : Double, tire_mount_bolt_circle_mm? : Double, tire_mount_bolt_count? : Int32, tire_mount_bolt_phase_deg? : Double, tire_mount_bolt_hole_mm? : Double, tire_mount_flush? : Bool, dual_output_bearing? : Bool, detail? : @common.DetailLevel) -> @gmlewis/cad.Component
 
 pub fn parallel_gripper(name? : String, opening_mm? : Double, travel_mm? : Double, finger_len_mm? : Double, finger_width_mm? : Double, finger_thick_mm? : Double, base_thick_mm? : Double, finger_overlap_mm? : Double, effort_n? : Double, velocity_mps? : Double, density? : @urdf.Density, color? : @gmlewis/step/cad.Rgb) -> @gmlewis/cad.Component
 

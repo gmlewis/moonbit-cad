@@ -2,12 +2,17 @@
 /// Static gravity torque and actuator margin at one joint.
 #derive(Debug, Eq)
 pub(all) struct JointTorque {
+  /// Joint name from the compiled robot.
   joint : String
+  /// Magnitude of the static gravity torque about the joint axis, in N·m.
   tau_static_nm : Double
+  /// Actuator effort (torque) limit from the joint's URDF limit, in N·m; 0.0 when unspecified.
   tau_rated_nm : Double
+  /// Rated torque divided by the static torque; 0.0 for passive joints (no actuator).
   safety_factor : Double
   /// True when the joint has no actuator effort limit (a passive linkage).
   passive : Bool
+  /// True when the joint is passive or its safety factor is >= 1.5.
   ok : Bool
 }
 
@@ -15,7 +20,9 @@ pub(all) struct JointTorque {
 /// Minimum world Z of one wheel or foot contact link.
 #derive(Debug, Eq)
 pub(all) struct ContactAlignment {
+  /// Name of the contact link.
   name : String
+  /// Lowest world-frame Z of the link's bodies, in metres.
   min_z_m : Double
 }
 
@@ -23,11 +30,17 @@ pub(all) struct ContactAlignment {
 /// Whole-robot statics at one pose.
 #derive(Debug, Eq)
 pub(all) struct PoseAnalysis {
+  /// Pose label supplied by the caller (or `"default"` for the zero pose).
   name : String
+  /// Combined mass of all links, in kilograms.
   total_mass_kg : Double
+  /// World-frame center of mass `(x, y, z)` in metres.
   com_m : (Double, Double, Double)
+  /// Combined rotational inertia of the whole robot about the combined center of mass.
   inertia : @urdf.Inertia
+  /// Per-revolute/continuous-joint gravity torque balance.
   joints : Array[JointTorque]
+  /// Per-wheel/foot contact-link minimum heights.
   contacts : Array[ContactAlignment]
   /// Largest left/right contact-link Z difference in metres.
   contact_misalignment_m : Double
@@ -37,8 +50,11 @@ pub(all) struct PoseAnalysis {
 /// Statics across every requested pose.
 #derive(Debug, Eq)
 pub(all) struct RobotAnalysis {
+  /// Combined robot mass in kilograms (identical across poses).
   total_mass_kg : Double
+  /// One entry per requested pose, in request order.
   poses : Array[PoseAnalysis]
+  /// Warnings for joints with safety factor < 1.5 and for contact misalignment > 1 mm.
   warnings : Array[String]
 }
 
@@ -423,7 +439,9 @@ fn analyze_pose(
 /// CoM, static gravity torque at each revolute/continuous joint versus the
 /// URDF effort limit, safety margins, and wheel/foot ground-contact alignment.
 ///
-/// An empty `poses` array analyzes the zero pose under the name `"default"`.
+/// An empty `poses` array analyzes the poses declared with
+/// `Component::with_analysis_poses`, or the zero pose under the name
+/// `"default"` when none were declared.
 pub fn analyze_robot(
   component : Component,
   poses : Array[(String, Map[String, Double])],
@@ -431,7 +449,7 @@ pub fn analyze_robot(
   let robot = component.to_robot()
   let (links, _, _) = component.compile_links()
   let requested = if poses.length() == 0 {
-    [("default", Map([]))]
+    component.analysis_poses()
   } else {
     poses
   }

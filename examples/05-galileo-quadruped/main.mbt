@@ -1181,7 +1181,7 @@ async fn main {
     return
   }
   let output = @common.output_paths(args)
-  let detail = output.detail_level()
+  let detail = output.print_detail_level()
   let body_len = args.double("bodyLength")
   let body_width = args.double("bodyWidth")
   let body_height = args.double("bodyHeight")

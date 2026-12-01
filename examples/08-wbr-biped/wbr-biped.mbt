@@ -98,23 +98,41 @@ fn wbr_purchased(
 ///|
 /// Master parameter bundle for sizing and tuning the 4-bar WBR.
 pub(all) struct WbrParams {
+  /// Uniform dimension scale factor applied to the default body/link sizes (clamped to 0.65-2.0; unitless).
   scale : Double
+  /// Main chassis body length along X in millimetres.
   body_len_mm : Double
+  /// Main chassis body width along Y in millimetres.
   body_width_mm : Double
+  /// Main chassis body height along Z in millimetres.
   body_height_mm : Double
+  /// Crank arm length of the 4-bar leg linkage, in millimetres.
   crank_len_mm : Double
+  /// Coupler link length of the 4-bar leg linkage, in millimetres.
   coupler_len_mm : Double
+  /// Guide link length of the 4-bar leg linkage, in millimetres.
   guide_len_mm : Double
+  /// Calf (lower leg) segment length in millimetres.
   calf_len_mm : Double
+  /// Wheel diameter in millimetres.
   wheel_diam_mm : Double
+  /// Wheel width (tire width) in millimetres.
   wheel_width_mm : Double
+  /// Gear module (tooth size) of the herringbone planetary gears, in millimetres.
   gear_module_mm : Double
+  /// Gear face width (axial thickness) of the planetary gears, in millimetres.
   gear_length_mm : Double
+  /// Number of teeth on the sun gear.
   sun_teeth : Int32
+  /// Number of teeth on each planet gear.
   planet_teeth : Int32
+  /// Number of planet gears evenly spaced around the sun gear.
   planet_count : Int32
+  /// Number of herringbone "elbows" (helix reversals) in the print-in-place gear cartridge.
   num_elbows : Int32
+  /// Gear mesh tolerance for the print-in-place herringbone planetary gears, in millimetres.
   tolerance_mm : Double
+  /// Level of detail used when tessellating/compiling gear features.
   detail : @step_common.DetailLevel
 }
 
@@ -1869,7 +1887,7 @@ pub async fn run_cli() -> Unit {
     return
   }
   let output = @common.output_paths(args)
-  let detail = output.detail_level()
+  let detail = output.print_detail_level()
   let params = WbrParams::new(
     scale=args.double("scale"),
     body_len_mm=args.double("bodyLength"),
@@ -1894,9 +1912,13 @@ pub async fn run_cli() -> Unit {
   let links_text = @fs.read_file("examples/08-wbr-biped/supplier-links.txt").text() catch {
     _ => ""
   }
-  let robot = build_wbr(params~, board_text~).with_supplier_links(
-    @cad.parse_supplier_links(links_text),
-  )
+  let robot = build_wbr(params~, board_text~)
+    .with_supplier_links(@cad.parse_supplier_links(links_text))
+    .with_analysis_poses([
+      ("crouched", pose_positions(params, pose="crouched")),
+      ("standing", pose_positions(params, pose="standing")),
+      ("tall", pose_positions(params, pose="tall")),
+    ])
   let pose = args.string_opt("pose").unwrap_or("standing")
   let raw_hip = args.double("hipDeg")
   let hip_deg : Double? = if raw_hip > -900.0 { Some(raw_hip) } else { None }
@@ -1928,6 +1950,7 @@ pub async fn run_cli() -> Unit {
     let exploded = robot.to_exploded_design(
       joint_positions=positions,
       trace_lines=true,
+      cap=output.assembly_detail_level(),
     )
     let target = output.step.unwrap_or("/tmp/08-wbr-biped-exploded.step")
     @step_cad.write_text_file(exploded.to_step_file(), Some(target))

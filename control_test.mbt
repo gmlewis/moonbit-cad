@@ -182,3 +182,84 @@ test "control constants list only commandable joints" {
   assert_true(header.contains("#define ROBOT_JOINT_COUNT 0"))
   assert_true(!header.contains("arm_joint"))
 }
+
+///|
+fn lqr_fixture() -> @cad.Component {
+  // Pitch about Y so the tip height (and CoM height) changes with joint angle.
+  let arm_body = @cad.BodyPart::custom(
+    "arm_body",
+    @step_cad.Cuboid::new(1.0, 0.1, 0.1).with_name("arm_body"),
+    @urdf.Inertial::from_box(
+      1.0,
+      0.1,
+      0.1,
+      mass=2.0,
+      origin=@urdf.Origin::new(xyz=(0.5, 0.0, 0.0)),
+    ),
+  )
+  let base = @cad.Component::new("lqr_base").add_mate_mm_deg(
+    "joint",
+    axis=(0.0, 1.0, 0.0),
+  )
+  let arm = @cad.Component::new("lqr_arm").add_body(arm_body)
+  base
+  .attach(
+    "arm_joint",
+    parent_mate="joint",
+    arm,
+    child_mate="origin",
+    spec=@cad.JointSpec::revolute(make_joint_limit()),
+  )
+  .with_analysis_poses([
+    ("high", Map([("arm_joint", -1.5707963267948966)])),
+    ("low", Map([("arm_joint", 0.0)])),
+  ])
+}
+
+///|
+test "control params header carries the LQR pose table" {
+  let header = lqr_fixture().control_params_header()
+  assert_true(header.contains("ROBOT_LQR_POSE_COUNT 2"))
+  assert_true(header.contains("ROBOT_LQR_POSE_NAMES"))
+  assert_true(header.contains("ROBOT_LQR_POSE_COM_HEIGHTS_M"))
+  // Sorted by height: low before high.
+  let low_at = header.find("\"low\"").unwrap()
+  let high_at = header.find("\"high\"").unwrap()
+  assert_true(low_at < high_at)
+  // Existing ABI is untouched.
+  assert_true(header.contains("#define ROBOT_JOINT_COUNT"))
+}
+
+///|
+test "lqr model embeds a pose table and k_at_height" {
+  let py = lqr_fixture().lqr_model_python()
+  assert_true(py.contains("POSES = ("))
+  assert_true(py.contains("(\"low\","))
+  assert_true(py.contains("(\"high\","))
+  assert_true(py.contains("def k_at_height(com_height_m):"))
+  assert_true(py.contains("if len(POSES) == 1:"))
+  // Generated module is deterministic for the same input.
+  assert_eq(py, lqr_fixture().lqr_model_python())
+}
+
+///|
+test "lqr poses are sorted by height and carry finite gains" {
+  let poses = lqr_fixture().lqr_poses()
+  assert_eq(poses.length(), 2)
+  assert_true(poses[0].com_height_m <= poses[1].com_height_m)
+  assert_eq(poses[0].name, "low")
+  assert_eq(poses[1].name, "high")
+  for pose in poses {
+    assert_true(pose.k_theta > 0.0)
+    assert_true(pose.k_theta_dot > 0.0)
+  }
+}
+
+///|
+test "default component emits a single-pose fallback" {
+  let header = analysis_arm(30.0).control_params_header()
+  assert_true(header.contains("ROBOT_LQR_POSE_COUNT 1"))
+  let py = analysis_arm(30.0).lqr_model_python()
+  assert_true(py.contains("POSES = ("))
+  assert_true(py.contains("(\"default\","))
+}

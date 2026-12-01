@@ -172,11 +172,57 @@ pub fn Component::inspect_json(
       @step_collision.CollisionKind::Clearance => ()
     }
   }
+  // Worst overlapping pairs by volume (any kind with a positive AABB
+  // overlap), capped at 25 entries.
+  let overlapping = reports.filter(fn(report) {
+    report.overlap_volume_mm3 > 0.0
+  })
+  overlapping.sort_by(fn(a, b) {
+    if a.overlap_volume_mm3 > b.overlap_volume_mm3 {
+      -1
+    } else if a.overlap_volume_mm3 < b.overlap_volume_mm3 {
+      1
+    } else {
+      0
+    }
+  })
+  let pair_entries : Array[@json.Json] = []
+  let pair_cap = if overlapping.length() > 25 {
+    25
+  } else {
+    overlapping.length()
+  }
+  for i in 0..<pair_cap {
+    let report = overlapping[i]
+    pair_entries.push(
+      inspect_object([
+        ("a", @json.Json::string(report.instance_a)),
+        ("b", @json.Json::string(report.instance_b)),
+        ("volume_mm3", @json.Json::number(report.overlap_volume_mm3)),
+      ]),
+    )
+  }
+  // Best-effort minimum clearance: smallest positive separation seen among
+  // non-touching pairs. `None` when nothing measurable was found.
+  let mut min_clearance : Double? = None
+  for report in reports {
+    if report.separation_mm > 0.0 {
+      match min_clearance {
+        None => min_clearance = Some(report.separation_mm)
+        Some(current) =>
+          if report.separation_mm < current {
+            min_clearance = Some(report.separation_mm)
+          }
+      }
+    }
+  }
   let interference = inspect_object([
     ("collisions", @json.Json::number(collisions.to_double())),
     ("contacts", @json.Json::number(contacts.to_double())),
     ("fits", @json.Json::number(fits.to_double())),
     ("indeterminate", @json.Json::number(indeterminate.to_double())),
+    ("pairs", @json.Json::array(pair_entries)),
+    ("min_clearance_mm", inspect_opt_number(min_clearance)),
   ])
 
   inspect_object([
@@ -213,6 +259,16 @@ pub fn Component::inspect_json(
         @json.Json::string("left"),
         @json.Json::string("top"),
         @json.Json::string("exploded"),
+      ]),
+    ),
+    (
+      "view_files",
+      @json.Json::array([
+        @json.Json::string("views/iso.png"),
+        @json.Json::string("views/front.png"),
+        @json.Json::string("views/left.png"),
+        @json.Json::string("views/top.png"),
+        @json.Json::string("views/exploded.png"),
       ]),
     ),
   ]).stringify()

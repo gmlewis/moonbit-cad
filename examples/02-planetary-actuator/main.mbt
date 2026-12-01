@@ -243,7 +243,7 @@ async fn main {
     return
   }
   let output = @common.output_paths(args)
-  let detail = output.detail_level()
+  let detail = output.print_detail_level()
   let mfg_process = output.mfg_process()
   let use_fdm_teardrops = mfg_process.needs_fdm_teardrops()
   let explode = args.flag("explode")
@@ -960,7 +960,10 @@ async fn main {
       }
   }
   if exploded_target is Some(_) || explode {
-    let design = comp.to_design(joint_positions=positions)
+    let design = comp.to_design(
+      joint_positions=positions,
+      cap=output.assembly_detail_level(),
+    )
     let stack = planetary_explode_stack()
     let exploded = exploded_design(
       design,

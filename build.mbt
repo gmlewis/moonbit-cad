@@ -9,7 +9,9 @@
 ///|
 /// One file in a generated build package.
 pub(all) struct BuildFile {
+  /// Output path relative to the package root, using forward slashes.
   path : String
+  /// Full text content written to `path`.
   content : String
 }
 
@@ -17,8 +19,11 @@ pub(all) struct BuildFile {
 /// A standalone fabricated/3D-printable part: its own design in its local
 /// datum frame, without purchased motors, fasteners, bearings, or PCBs.
 pub(all) struct PrintablePart {
+  /// Part number used for file names and BOM cross-references.
   part_number : String
+  /// Name of the component this part was extracted from.
   component_name : String
+  /// Purchasing/manufacturing metadata (process, material, supplier lines) for the part.
   meta : PartMeta
   /// The print-ready design: oriented, lifted to `z = 0`, and centered in XY.
   design : @step_cad.Design
@@ -216,6 +221,7 @@ pub const DEFAULT_ELEPHANT_FOOT_CHAMFER_MM : Double = 0.35
 const PRINT_MIN_PER_GRAM : Double = 1.2
 
 ///|
+/// Bounding-box dimensions `(width, depth, height)` in millimeters of the printable design, or `None` when it has no bodies.
 pub fn PrintablePart::bbox_mm(
   self : PrintablePart,
 ) -> (Double, Double, Double)? {
@@ -226,6 +232,7 @@ pub fn PrintablePart::bbox_mm(
 }
 
 ///|
+/// `WxDxH` millimeter label with one decimal, or "" when the part has no bounding box.
 pub fn PrintablePart::bbox_label(self : PrintablePart) -> String {
   match self.bbox_mm() {
     Some(bbox) => bbox_label(bbox)
@@ -234,6 +241,7 @@ pub fn PrintablePart::bbox_label(self : PrintablePart) -> String {
 }
 
 ///|
+/// True when the part's bounding box fits within `bed`'s usable width, depth, and height (no reorientation).
 pub fn PrintablePart::fits_bed(
   self : PrintablePart,
   bed : PrintBedSpec,
@@ -362,14 +370,8 @@ fn Component::collect_printable_parts(
         self.bodies.length() > 0 &&
         !seen.contains(meta.part_number) {
         seen.push(meta.part_number)
-        out.push(
-          make_printable_part(
-            self.name,
-            self.format_documentation(),
-            self.bodies,
-            meta,
-          ),
-        )
+        let doc = print_settings_doc(self, meta, self.format_documentation())
+        out.push(make_printable_part(self.name, doc, self.bodies, meta))
       }
     None => ()
   }
@@ -378,14 +380,8 @@ fn Component::collect_printable_parts(
       Some(meta) =>
         if is_fabricated_part(meta) && !seen.contains(meta.part_number) {
           seen.push(meta.part_number)
-          out.push(
-            make_printable_part(
-              self.name,
-              self.format_documentation(),
-              self.bodies,
-              meta,
-            ),
-          )
+          let doc = print_settings_doc(self, meta, self.format_documentation())
+          out.push(make_printable_part(self.name, doc, self.bodies, meta))
         }
       None => ()
     }
@@ -396,6 +392,7 @@ fn Component::collect_printable_parts(
 }
 
 ///|
+/// Creates a build-package file entry with the given package-relative `path` and full text `content`.
 pub fn BuildFile::new(path : String, content : String) -> BuildFile {
   { path, content, }
 }
@@ -567,6 +564,52 @@ fn manufacturing_notes(line : BomLine) -> String {
   } else {
     ""
   }
+}
+
+///|
+/// Appends the `print_settings_line` to a printable part's documentation so
+/// the settings survive the STEP header comment.
+fn print_settings_doc(
+  comp : Component,
+  meta : PartMeta,
+  documentation : String,
+) -> String {
+  match comp.print_settings_line(meta.part_number, meta.process) {
+    Some(line) => documentation + "\n" + line
+    None => documentation
+  }
+}
+
+///|
+/// The one-line `key=value` print metadata embedded in the STEP header of
+/// printable parts: `maker=<component>; layer_height_mm=...; infill_pct=...;
+/// support=...; nozzle_mm=0.4`. Consumed by `scripts/step_to_3mf.py` and
+/// `scripts/export_printable_meshes.py` to embed the settings into 3MF
+/// metadata (`CadLayerHeightMm` et al. and `print_settings` in
+/// `Metadata/provenance.json`). `None` when `process` is not a print process.
+pub fn Component::print_settings_line(
+  self : Component,
+  part_number : String,
+  process : String,
+) -> String? {
+  if !process.contains("print") {
+    return None
+  }
+  let mut bom_line : BomLine? = None
+  for line in self.bom().lines {
+    if line.part_number == part_number {
+      bom_line = Some(line)
+      break
+    }
+  }
+  let (layer_height, infill, support) = match bom_line {
+    Some(line) =>
+      (print_layer_height(line), print_infill(line), print_support(line))
+    None => ("0.20", "20", "tree if overhang > 45 deg")
+  }
+  Some(
+    "maker=\{self.display_name()}; layer_height_mm=\{layer_height}; infill_pct=\{infill}; support=\{support}; nozzle_mm=0.4",
+  )
 }
 
 ///|
@@ -960,6 +1003,22 @@ fn is_gearset_layer_for(
     }
   }
   false
+}
+
+///|
+/// True when `part_number` is one of the layer parts that merge into a
+/// print-in-place cartridge declared via the `print_in_place_gearset`
+/// parameter (e.g. `PGB-SUN` when the set declares `PGB-CARTRIDGE`). Layers
+/// are not printed separately; the cartridge ships as a single STEP. Used by
+/// the printable-parts exporters so the files match `print-list.csv`.
+pub fn Component::is_gearset_layer(
+  self : Component,
+  part_number : String,
+) -> Bool {
+  let cartridges = parse_cartridges(
+    self.parameters.get("print_in_place_gearset").unwrap_or(""),
+  )
+  is_gearset_layer_for(part_number, cartridges)
 }
 
 ///|
@@ -1372,6 +1431,10 @@ fn Component::embedded_part_labels_html(self : Component) -> String {
 }
 
 ///|
+/// Renders the `START-HERE.md` onboarding document for the build package: ordered
+/// print/assemble/test steps, an interactive viewer embed, and per-part print
+/// settings. `name` overrides the package name (defaults to the component's
+/// display name); `bed` selects the reference print bed used for the fit check.
 pub fn Component::start_here_text(
   self : Component,
   name~ : String = "",

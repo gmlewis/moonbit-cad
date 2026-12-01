@@ -1,16 +1,116 @@
 // Generated using `moon info`, DON'T EDIT IT
 package "gmlewis/cad/mechanisms"
 
+import {
+  "gmlewis/cad",
+  "moonbitlang/core/debug",
+  "moonbitlang/core/json",
+}
+
 // Values
+pub fn ackermann_turn(AckermannParams, Double) -> Result[AckermannSolution, AckermannError]
+
+pub fn belt_drive(name? : String, driver_teeth? : Int32, driven_teeth? : Int32, belt_width_mm? : Double, center_distance_mm? : Double, bore_mm? : Double, bearing? : String) -> Result[@cad.Component, String]
+
+pub fn five_bar_loop_closure_residual(FiveBarParams, FiveBarSolution) -> Double
+
+pub fn five_bar_reachable(FiveBarParams, Double, Double) -> Bool
+
+pub fn five_bar_workspace(FiveBarParams, steps? : Int32) -> WorkspaceReport
+
+pub fn four_bar_workspace(FourBarParams, steps? : Int32) -> WorkspaceReport
+
+pub fn lead_screw_stage(name? : String, screw_diameter_mm? : Double, screw_length_mm? : Double, lead_mm? : Double, nut_length_mm? : Double, nut_outer_diameter_mm? : Double, anti_backlash? : Bool, bearing? : String) -> Result[@cad.Component, String]
+
 pub fn loop_closure_residual(FourBarParams, FourBarSolution) -> Double
 
+pub fn solve_five_bar(FiveBarParams, Double, Double) -> Result[FiveBarSolution, FiveBarError]
+
 pub fn solve_four_bar(FourBarParams, Double) -> Result[FourBarSolution, FourBarError]
+
+pub fn sweep_five_bar(FiveBarParams, crank2_deg~ : Double, start_deg~ : Double, end_deg~ : Double, steps? : Int32) -> FiveBarSweep
 
 pub fn sweep_four_bar(FourBarParams, start_deg~ : Double, end_deg~ : Double, steps? : Int32) -> FourBarSweep
 
 // Errors
 
 // Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) enum AckermannError {
+  InvalidGeometry(String)
+  TurnTooTight(String)
+}
+pub fn AckermannError::message(Self) -> String
+pub impl Show for AckermannError
+
+pub(all) struct AckermannParams {
+  wheelbase_mm : Double
+  track_mm : Double
+  arm_length_mm : Double
+  arm_angle_deg : Double
+}
+pub fn AckermannParams::ackermann_arm_angle_deg(Self, Double) -> Result[Double, AckermannError]
+pub fn AckermannParams::new(wheelbase_mm~ : Double, track_mm~ : Double, arm_length_mm~ : Double, arm_angle_deg? : Double) -> Self
+pub fn AckermannParams::rack_travel_mm(Self, Double) -> Result[Double, AckermannError]
+
+pub(all) struct AckermannSolution {
+  inner_deg : Double
+  outer_deg : Double
+  rack_mm : Double
+}
+
+pub(all) struct DeadZone {
+  start_deg : Double
+  end_deg : Double
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum FiveBarError {
+  Unreachable(String)
+  InvalidGeometry(String)
+}
+pub fn FiveBarError::message(Self) -> String
+pub impl Show for FiveBarError
+
+pub(all) struct FiveBarParams {
+  ax : Double
+  az : Double
+  ex : Double
+  ez : Double
+  crank1_len_mm : Double
+  crank2_len_mm : Double
+  coupler1_len_mm : Double
+  coupler2_len_mm : Double
+  upper_branch : Bool
+}
+pub fn FiveBarParams::new(ax~ : Double, az~ : Double, ex~ : Double, ez~ : Double, crank1_len_mm~ : Double, crank2_len_mm~ : Double, coupler1_len_mm~ : Double, coupler2_len_mm~ : Double, upper_branch? : Bool) -> Self
+
+pub(all) struct FiveBarSolution {
+  ax : Double
+  az : Double
+  ex : Double
+  ez : Double
+  bx : Double
+  bz : Double
+  dx : Double
+  dz : Double
+  px : Double
+  pz : Double
+  crank1_deg : Double
+  crank2_deg : Double
+  transmission_deg : Double
+}
+
+pub(all) struct FiveBarSweep {
+  solutions : Array[FiveBarSolution]
+  errors : Array[String]
+  failed_angles_deg : Array[Double]
+  min_transmission_deg : Double
+  max_transmission_deg : Double
+  warnings : Array[String]
+}
+pub fn FiveBarSweep::has_warnings(Self) -> Bool
+
 pub(all) enum FourBarError {
   DeadPoint(String)
   OutOfReach(String)
@@ -59,6 +159,17 @@ pub(all) struct FourBarSweep {
   warnings : Array[String]
 }
 pub fn FourBarSweep::has_warnings(Self) -> Bool
+
+pub(all) struct WorkspaceReport {
+  samples : Int32
+  solved : Int32
+  min_reach_mm : Double
+  max_reach_mm : Double
+  dead_zones : Array[DeadZone]
+  min_transmission_deg : Double
+}
+pub fn WorkspaceReport::to_json(Self) -> @json.Json
+pub impl Show for WorkspaceReport
 
 // Type aliases
 

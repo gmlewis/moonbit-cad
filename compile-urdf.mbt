@@ -15,8 +15,11 @@ pub(all) enum VisualMode {
 ///|
 /// A URDF link plus the CAD bodies that produced it.
 pub(all) struct CompiledLink {
+  /// Link name in the compiled robot (unique across the tree).
   name : String
+  /// CAD bodies merged into this link, in declaration order.
   bodies : Array[BodyPart]
+  /// The emitted URDF link with inertial, visuals, and collisions populated.
   urdf_link : @urdf.Link
 }
 

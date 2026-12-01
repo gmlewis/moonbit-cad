@@ -86,12 +86,17 @@ pub(all) enum PrintBedOrient {
 /// The printer's usable build volume in millimeters.
 #derive(Debug, Eq)
 pub(all) struct PrintBedSpec {
+  /// Usable bed width (X) in millimeters.
   width_mm : Double
+  /// Usable bed depth (Y) in millimeters.
   depth_mm : Double
+  /// Usable build height (Z) in millimeters.
   height_mm : Double
 }
 
 ///|
+/// Creates a print bed spec; defaults to the common 220 x 220 x 250 mm desktop bed.
+/// Pass all three dimensions for a different printer.
 pub fn PrintBedSpec::new(
   width_mm~ : Double = 220.0,
   depth_mm~ : Double = 220.0,
@@ -128,6 +133,8 @@ pub fn PrintBedSpec::parse(text : String) -> PrintBedSpec? {
 }
 
 ///|
+/// Returns true when the given box (millimeters) fits the bed on every axis;
+/// no rotation of the part is considered.
 pub fn PrintBedSpec::fits(
   self : PrintBedSpec,
   width_mm : Double,
@@ -145,6 +152,7 @@ fn print_bed_dim(value : Double) -> String {
 }
 
 ///|
+/// Renders the bed as `WxDxH` in whole millimeters for messages and logs, e.g. `220x220x250`.
 pub fn PrintBedSpec::describe(self : PrintBedSpec) -> String {
   print_bed_dim(self.width_mm) +
   "x" +
@@ -176,14 +184,23 @@ pub fn Component::with_print_bed_orient(
 ///|
 /// Purchasing and manufacturing metadata for one part.
 pub(all) struct PartMeta {
+  /// Manufacturer or stock part number; the key used to aggregate identical parts in the BOM.
   part_number : String
+  /// Free-form human-readable description of the part.
   description : String
+  /// Supplier name; empty when unspecified.
   supplier : String
+  /// Supplier ordering page URL; empty when unspecified.
   supplier_url : String
+  /// Material callout, e.g. `"6061-T6"`; free text.
   material : String
+  /// Manufacturing process, e.g. `"CNC mill"` or `"FDM print"`; free text.
   process : String
+  /// Surface finish, e.g. `"anodized black"`; free text.
   finish : String
+  /// Cost per unit in US dollars; 0 means unspecified.
   unit_cost_usd : Double
+  /// Free-form notes carried into the BOM.
   notes : String
   /// How this part is oriented when exported for printing.
   print_bed_orient : PrintBedOrient
@@ -197,9 +214,17 @@ pub(all) struct PartMeta {
   /// matching fastener-schedule entry already counts the items, so the body does
   /// not double the line.
   bom_quantity : Int32
+  /// Level of geometric detail this body was built at. `None` means "inherit"
+  /// — the body stays in assembly exports at any detail cap. Builders set
+  /// this when they produce bodies whose geometry is only meaningful (or
+  /// affordable) at a particular level, so `Component::to_design` can drop
+  /// them from simplified assembly exports.
+  detail : @step_common.DetailLevel?
 }
 
 ///|
+/// Creates part metadata; unspecified fields default to empty strings, zero
+/// cost, automatic print-bed orientation, a single exported body, and BOM quantity 1.
 pub fn PartMeta::new(
   part_number : String,
   description~ : String = "",
@@ -213,6 +238,7 @@ pub fn PartMeta::new(
   print_bed_orient~ : PrintBedOrient = AutoFlatLargestFace,
   single_body_print~ : Bool = false,
   bom_quantity~ : Int32 = 1,
+  detail~ : @step_common.DetailLevel? = None,
 ) -> PartMeta {
   {
     part_number,
@@ -227,6 +253,7 @@ pub fn PartMeta::new(
     print_bed_orient,
     single_body_print,
     bom_quantity,
+    detail,
   }
 }
 
@@ -240,6 +267,17 @@ pub fn PartMeta::with_bom_quantity(
 }
 
 ///|
+/// Returns a copy tagged with the detail level the geometry was built at,
+/// so assembly exports capped below this level can drop the body.
+pub fn PartMeta::with_detail(
+  self : PartMeta,
+  detail : @step_common.DetailLevel,
+) -> PartMeta {
+  { ..self, detail: Some(detail), }
+}
+
+///|
+/// Returns a copy with the print-bed orientation replaced.
 pub fn PartMeta::with_print_bed_orient(
   self : PartMeta,
   orient : PrintBedOrient,
@@ -257,11 +295,13 @@ pub fn PartMeta::with_single_body_print(
 }
 
 ///|
+/// Returns a copy with the notes field replaced.
 pub fn PartMeta::with_notes(self : PartMeta, notes : String) -> PartMeta {
   { ..self, notes, }
 }
 
 ///|
+/// Returns a copy with the supplier URL replaced.
 pub fn PartMeta::with_supplier_url(
   self : PartMeta,
   supplier_url : String,
@@ -273,14 +313,21 @@ pub fn PartMeta::with_supplier_url(
 /// A per-part purchasing override, typically loaded from an example's
 /// `supplier-links.txt`. Empty fields keep the component's existing value.
 pub(all) struct SupplierLink {
+  /// Part number this override applies to; matched against `PartMeta::part_number`.
   part_number : String
+  /// Supplier name; empty keeps the part's existing supplier.
   supplier : String
+  /// Supplier URL; empty keeps the part's existing URL.
   supplier_url : String
+  /// Notes for the part; empty keeps the existing notes.
   notes : String
+  /// Unit cost in US dollars; `None` keeps the part's existing cost.
   unit_cost_usd : Double?
 }
 
 ///|
+/// Creates a supplier-link override; empty fields and missing costs are
+/// ignored when applied via `Component::with_supplier_links`.
 pub fn SupplierLink::new(
   part_number~ : String,
   supplier~ : String = "",
@@ -378,20 +425,33 @@ pub(all) enum FastenerKind {
 /// or mates it joins. `host` is the part the fastener clamps; it defaults so
 /// every existing call site stays source compatible.
 pub(all) struct Fastener {
+  /// Unique fastener identifier; must be unique within the component.
   name : String
+  /// Category of hardware, used to pick tools and torque checks.
   kind : FastenerKind
+  /// Thread callout, e.g. `"M4"`; empty for non-threaded hardware.
   thread : String
+  /// Grip length of the fastener in millimeters.
   length_mm : Double
   /// Thread engagement in the receiving part, mm.
   engagement_mm : Double
+  /// Number of this fastener installed.
   quantity : Int32
+  /// Installation torque in newton-meters; 0 when unspecified.
   torque_nm : Double
+  /// Names of the components or joints this fastener secures; used to attach
+  /// the fastener to attach steps and assembly checks.
   references : Array[String]
+  /// Purchasable part metadata for BOM roll-up; `None` is reported by `Component::assembly_checks`.
   part : PartMeta?
+  /// Name of the part this fastener clamps; defaults to empty so existing
+  /// call sites stay source compatible.
   host : String
 }
 
 ///|
+/// Creates a fastener schedule entry; defaults model one unspecified item:
+/// empty thread, zero length and torque, unit quantity.
 pub fn Fastener::new(
   name : String,
   kind : FastenerKind,
@@ -419,6 +479,7 @@ pub fn Fastener::new(
 }
 
 ///|
+/// Returns a copy with the purchasing metadata attached.
 pub fn Fastener::with_part(self : Fastener, part : PartMeta) -> Fastener {
   { ..self, part: Some(part), }
 }
@@ -436,13 +497,19 @@ pub(all) enum PortKind {
 }
 
 ///|
+/// A named interface point on a component; `spec` carries the free-form details.
 pub(all) struct Port {
+  /// Connector or interface name, unique per component; duplicates are
+  /// reported by `Component::assembly_checks`.
   name : String
+  /// Broad interface category.
   kind : PortKind
+  /// Free-form specification, e.g. voltage, pinout, or protocol; empty when unspecified.
   spec : String
 }
 
 ///|
+/// Creates a port; `spec` defaults to empty.
 pub fn Port::new(name : String, kind : PortKind, spec~ : String = "") -> Port {
   { name, kind, spec, }
 }
@@ -457,15 +524,22 @@ pub(all) enum FitClass {
 }
 
 ///|
+/// A named fit with a nominal size and the allowed tolerance range.
 pub(all) struct Fit {
+  /// Fit identifier, unique per component; duplicates are reported by `Component::assembly_checks`.
   name : String
+  /// Fit class: nominal, clearance, transition, or interference.
   fit_class : FitClass
+  /// Nominal (design) size in millimeters; must lie within `[min_mm, max_mm]`.
   nominal_mm : Double
+  /// Lower allowed limit in millimeters.
   min_mm : Double
+  /// Upper allowed limit in millimeters.
   max_mm : Double
 }
 
 ///|
+/// Creates a fit record; unspecified limits default to 0.
 pub fn Fit::new(
   name : String,
   fit_class : FitClass,
@@ -479,16 +553,27 @@ pub fn Fit::new(
 ///|
 /// One aggregated bill-of-materials line.
 pub(all) struct BomLine {
+  /// Part number this line aggregates.
   part_number : String
+  /// Description from the source part metadata.
   description : String
+  /// Total number of units aggregated across the tree.
   quantity : Int32
+  /// Supplier name from the source part metadata.
   supplier : String
+  /// Supplier URL from the source part metadata.
   supplier_url : String
+  /// Material from the source part metadata.
   material : String
+  /// Manufacturing process from the source part metadata.
   process : String
+  /// Finish from the source part metadata.
   finish : String
+  /// Per-unit cost in US dollars, rounded to cents.
   unit_cost_usd : Double
+  /// `unit_cost_usd` times `quantity`, rounded to cents.
   total_cost_usd : Double
+  /// Notes from the source part metadata.
   notes : String
 }
 
@@ -496,11 +581,14 @@ pub(all) struct BomLine {
 /// A bill of materials: aggregated part lines and a count of bodies without
 /// part metadata (explicit placeholders).
 pub(all) struct Bom {
+  /// Aggregated lines, one per part number.
   lines : Array[BomLine]
+  /// Count of bodies or fasteners seen with no part metadata; not priced.
   mut unassigned : Int32
 }
 
 ///|
+/// Creates an empty bill of materials.
 pub fn Bom::new() -> Bom {
   { lines: [], unassigned: 0, }
 }
@@ -545,6 +633,7 @@ pub fn Bom::add_unassigned(self : Bom, quantity : Int32) -> Unit {
 }
 
 ///|
+/// Sum of `total_cost_usd` across all lines, in US dollars.
 pub fn Bom::total_cost_usd(self : Bom) -> Double {
   self.lines.fold(init=0.0, fn(acc, line) { acc + line.total_cost_usd })
 }
@@ -704,7 +793,9 @@ pub fn Component::add_fit(self : Component, fit : Fit) -> Component {
 /// One step in a derived assembly plan: a fastener installation or a child
 /// attachment, numbered in the order the tree should be built.
 pub(all) struct AssemblyStep {
+  /// 1-based position of this step in the build order.
   sequence : Int32
+  /// Human-readable instruction, e.g. `Install M4x12 SHCS` or `Attach rotor to hub`.
   title : String
   /// Slash-separated path from the root component.
   component : String
@@ -714,10 +805,13 @@ pub(all) struct AssemblyStep {
   fasteners : Array[String]
   /// Tools required by those fasteners.
   tools : Array[String]
+  /// Free-form extra guidance for the builder; empty when there is nothing to add.
   notes : String
 }
 
 ///|
+/// Creates an assembly step; `sequence` is the 1-based build order and
+/// `component` the slash-separated path used in the plan output.
 pub fn AssemblyStep::new(
   sequence : Int32,
   title : String,

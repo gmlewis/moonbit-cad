@@ -166,13 +166,21 @@ pub fn motor_kind_name(kind : BlindMotorKind) -> String {
 /// - `+Y`: forward toward the room (`Y = 0` is the capstan & pod centerline).
 /// - `+Z`: vertical up toward the headrail/valance (`Z = 0` is the capstan axis).
 pub(all) struct BlindsParams {
+  /// Which on-hand brushless motor drives the tilter (selects the gearbox and motor body in the assembly).
   motor : BlindMotorKind
+  /// Pitch diameter of the capstan drum that winds the tilt cord, in millimetres.
   capstan_pitch_diam_mm : Double
+  /// Axial width of the capstan drum, in millimetres.
   capstan_width_mm : Double
+  /// Diameter of the blind tilt cord, in millimetres.
   cord_diam_mm : Double
+  /// Total linear travel of the tilt cord from one extreme of tilt to the other, in millimetres.
   cord_travel_mm : Double
+  /// Wall thickness of the 3D-printed pod housing, in millimetres.
   wall_thickness_mm : Double
+  /// When true, also attach a reference 2-inch blind headrail/slat assembly around the pod (context geometry, not part of the printed pod).
   show_blinds : Bool
+  /// Level of detail used when compiling the pod geometry.
   detail : @step_common.DetailLevel
 }
 
@@ -1853,7 +1861,7 @@ pub async fn run_cli() -> Unit {
     }
   }
   let output = @common.output_paths(args)
-  let detail = output.detail_level()
+  let detail = output.print_detail_level()
   let params = BlindsParams::new(
     motor~,
     capstan_pitch_diam_mm=args.double("capstanDiam"),

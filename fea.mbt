@@ -25,6 +25,7 @@ pub(all) struct MaterialProperties {
 }
 
 ///|
+/// Builds a property set explicitly; prefer the `pla`/`petg`/`pa_cf`/`aluminum_6061`/`steel_mild` presets.
 pub fn MaterialProperties::new(
   e_mpa~ : Double,
   nu~ : Double,
@@ -176,13 +177,21 @@ pub(all) enum FeaLoad {
 /// One linear-elastic static load case: material, fixed regions, loads, and
 /// meshing/acceptance settings.
 pub(all) struct FeaLoadCase {
+  /// Load-case name, unique within the exported `load-cases.json`.
   name : String
+  /// Part number the case applies to; matches the printable part's part number.
   part_number : String
+  /// Homogenized material properties used for the solve.
   material : MaterialProperties
+  /// Fixed (constrained) mesh regions; the solver removes these DOFs.
   constraints : Array[BoundaryRegion]
+  /// Applied loads; at least one is required for a meaningful solve.
   loads : Array[FeaLoad]
+  /// Target element edge length for meshing, in millimeters.
   mesh_size_mm : Double
+  /// Print build direction as a unit vector; selects which strength to use for Z-critical criteria.
   print_z_axis : (Double, Double, Double)
+  /// Minimum factor of safety the solver requires above the material's failure strength.
   safety_factor_target : Double
 }
 
@@ -203,6 +212,7 @@ pub fn FeaLoadCase::new(name : String, part_number~ : String) -> FeaLoadCase {
 }
 
 ///|
+/// Returns a copy of this load case with `material` replaced.
 pub fn FeaLoadCase::with_material(
   self : FeaLoadCase,
   material : MaterialProperties,
@@ -211,6 +221,7 @@ pub fn FeaLoadCase::with_material(
 }
 
 ///|
+/// Returns a copy with `region` appended to the fixed-constraint set.
 pub fn FeaLoadCase::with_fixed(
   self : FeaLoadCase,
   region : BoundaryRegion,
@@ -221,6 +232,7 @@ pub fn FeaLoadCase::with_fixed(
 }
 
 ///|
+/// Returns a copy with a concentrated force added, in newtons, distributed over `region`.
 pub fn FeaLoadCase::with_force(
   self : FeaLoadCase,
   region : BoundaryRegion,
@@ -230,6 +242,7 @@ pub fn FeaLoadCase::with_force(
 }
 
 ///|
+/// Returns a copy with a concentrated torque added, in N·m about `axis` through `origin_mm`.
 pub fn FeaLoadCase::with_torque(
   self : FeaLoadCase,
   region : BoundaryRegion,
@@ -241,6 +254,7 @@ pub fn FeaLoadCase::with_torque(
 }
 
 ///|
+/// Returns a copy with an inward surface pressure added, in MPa, over `region`.
 pub fn FeaLoadCase::with_pressure(
   self : FeaLoadCase,
   region : BoundaryRegion,
@@ -257,6 +271,7 @@ fn FeaLoadCase::add_load(self : FeaLoadCase, load : FeaLoad) -> FeaLoadCase {
 }
 
 ///|
+/// Returns a copy with the target mesh element size set to `mesh_size_mm` (millimeters).
 pub fn FeaLoadCase::with_mesh_size_mm(
   self : FeaLoadCase,
   mesh_size_mm : Double,
@@ -265,6 +280,7 @@ pub fn FeaLoadCase::with_mesh_size_mm(
 }
 
 ///|
+/// Returns a copy with the print build direction set; used to evaluate interlayer (Z) strength.
 pub fn FeaLoadCase::with_print_z_axis(
   self : FeaLoadCase,
   print_z_axis : (Double, Double, Double),
@@ -273,6 +289,7 @@ pub fn FeaLoadCase::with_print_z_axis(
 }
 
 ///|
+/// Returns a copy with the required factor of safety changed; must be > 0 to be meaningful.
 pub fn FeaLoadCase::with_safety_factor_target(
   self : FeaLoadCase,
   safety_factor_target : Double,

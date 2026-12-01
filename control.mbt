@@ -18,7 +18,9 @@ pub(all) struct ControlBinding {
   direction : String
   /// Motor revolutions per joint revolution.
   gear_ratio : Double
+  /// Optional soft lower position limit, in joint units (radians for revolute joints, meters for prismatic).
   soft_lower : Double?
+  /// Optional soft upper position limit, in joint units (radians for revolute joints, meters for prismatic).
   soft_upper : Double?
   /// Input that homes this joint, e.g. `"limit_home"`.
   homing_input : String?
@@ -27,6 +29,8 @@ pub(all) struct ControlBinding {
 }
 
 ///|
+/// Builds a binding with keyword overrides. Defaults: empty actuator/channel/pins,
+/// `"normal"` direction, 1:1 gear ratio, no soft limits, homing, or limit inputs.
 pub fn ControlBinding::new(
   joint : String,
   actuator~ : String = "",
@@ -475,13 +479,21 @@ pub fn Component::firmware_header(self : Component) -> String {
 /// One joint's exported control constants.
 #derive(Debug, Eq)
 pub(all) struct ControlJointConstants {
+  /// Joint name as it appears in the compiled robot and exported constants.
   joint : String
+  /// Actuator component name that drives the joint, from the binding.
   actuator : String
+  /// Bus/channel address the actuator is wired to (e.g. `"can0:1"`), from the binding.
   channel : String
+  /// Motor revolutions per joint revolution, from the binding.
   gear_ratio : Double
+  /// Lower joint limit (radians, or meters for prismatic joints); `None` when the joint declares no limit.
   lower : Double?
+  /// Upper joint limit (radians, or meters for prismatic joints); `None` when the joint declares no limit.
   upper : Double?
+  /// Effort limit of the actuator (N·m torque or N force); 0.0 when the joint declares no limit.
   effort : Double
+  /// Velocity limit of the actuator (rad/s or m/s); 0.0 when the joint declares no limit.
   velocity : Double
 }
 
@@ -489,17 +501,128 @@ pub(all) struct ControlJointConstants {
 /// Whole-robot constants for firmware and LQR/EKF models.
 #derive(Debug, Eq)
 pub(all) struct ControlConstants {
+  /// Robot/model name (the component's display name) these constants describe.
   robot_name : String
+  /// Total mass of all links in kilograms, at the analyzed pose.
   total_mass_kg : Double
+  /// Center-of-mass X in meters, in the analyzed pose's world frame.
   com_x_m : Double
+  /// Center-of-mass Y in meters, in the analyzed pose's world frame.
   com_y_m : Double
+  /// Center-of-mass Z in meters, in the analyzed pose's world frame.
   com_z_m : Double
+  /// Combined inertia tensor element about X, in kg·m².
   ixx_kgm2 : Double
+  /// Combined inertia tensor element about Y, in kg·m².
   iyy_kgm2 : Double
+  /// Combined inertia tensor element about Z, in kg·m².
   izz_kgm2 : Double
   /// Lowest wheel/foot contact in the zero pose (0.0 without contacts).
   ground_z_m : Double
+  /// Binding, limit, and gear constants for every commandable joint, in binding order.
   joints : Array[ControlJointConstants]
+}
+
+///|
+/// One LQR operating point derived from a statics pose: the combined center
+/// of mass height above the lowest ground contact, plus the gains of the
+/// linearized inverted-pendulum model for that pose.
+#derive(Debug, Eq)
+pub(all) struct LqrPose {
+  /// Pose name, e.g. `"standing"`.
+  name : String
+  /// Center-of-mass height above the lowest wheel/foot contact, in meters.
+  com_height_m : Double
+  /// Angle term of `theta_ddot = a * theta` for the linearized pendulum.
+  a_theta : Double
+  /// Torque term of `theta_ddot = b * tau` for the linearized pendulum.
+  b_torque : Double
+  /// LQR state feedback gain on `theta` (rad/s² per rad).
+  k_theta : Double
+  /// LQR state feedback gain on `theta_dot` (rad/s² per rad/s).
+  k_theta_dot : Double
+}
+
+///|
+/// Solves the continuous-time algebraic Riccati equation for the scalar plant
+/// `A = [[0, 1], [a, 0]]`, `B = [[0], [b]]`, `Q = diag(q1, q2)`, `R = r` in
+/// closed form (no iteration) and returns `K = R^-1 B' P = [k0, k1]`.
+fn lqr_gain_2x2(
+  a : Double,
+  b : Double,
+  q1 : Double,
+  q2 : Double,
+  r : Double,
+) -> (Double, Double) {
+  // From the (1,1) entry of the ARE: (b^2/r) q^2 - 2 a q - q1 = 0.
+  let b2_over_r = b * b / r
+  let q = (a + (a * a + b2_over_r * q1).sqrt()) * r / (b * b)
+  // From the (2,2) entry: r2 = sqrt((2 q + q2) r / b^2).
+  let r2 = ((2.0 * q + q2) * r / (b * b)).sqrt()
+  (b * q / r, b * r2 / r)
+}
+
+///|
+/// Inverted-pendulum linearization and LQR gains for every pose in
+/// `Component::analysis_poses` (or for `joint_positions` when given). Used to
+/// embed a height-scheduled gain table in `lqr_model.py` and the pose table in
+/// `control_params.h`.
+pub fn Component::lqr_poses(
+  self : Component,
+  joint_positions~ : Map[String, Double] = Map([]),
+) -> Array[LqrPose] {
+  let poses = if self.analysis_poses.length() > 0 {
+    // Explicitly declared analysis poses win over the implicit pose.
+    self.analysis_poses
+  } else if joint_positions.length() > 0 {
+    [("default", joint_positions)]
+  } else {
+    [("default", Map([]))]
+  }
+  let out : Array[LqrPose] = []
+  for pose in poses {
+    let (name, positions) = pose
+    let analysis = analyze_robot(self, [(name, positions)])
+    let p = analysis.poses[0]
+    let mut ground_z = 0.0
+    if p.contacts.length() > 0 {
+      let mut lowest = p.contacts[0].min_z_m
+      for contact in p.contacts {
+        if contact.min_z_m < lowest {
+          lowest = contact.min_z_m
+        }
+      }
+      ground_z = lowest
+    }
+    let raw_length = p.com_m.2 - ground_z
+    let length = if raw_length < 1.0e-3 { 1.0e-3 } else { raw_length }
+    let mass = if p.total_mass_kg > 0.0 { p.total_mass_kg } else { 1.0e-6 }
+    let inertia_raw = p.inertia.iyy + mass * length * length
+    let inertia = if inertia_raw < 1.0e-6 { 1.0e-6 } else { inertia_raw }
+    let a = mass * 9.80665 * length / inertia
+    let b = 1.0 / inertia
+    // Angle tracking dominates the balancing task; rate damping is cheap.
+    let (k0, k1) = lqr_gain_2x2(a, b, 10.0, 1.0, 1.0)
+    out.push({
+      name,
+      com_height_m: length,
+      a_theta: a,
+      b_torque: b,
+      k_theta: k0,
+      k_theta_dot: k1,
+    })
+  }
+  // Interpolation in k_at_height expects ascending heights.
+  out.sort_by(fn(x, y) {
+    if x.com_height_m < y.com_height_m {
+      -1
+    } else if x.com_height_m > y.com_height_m {
+      1
+    } else {
+      0
+    }
+  })
+  out
 }
 
 ///|
@@ -638,6 +761,34 @@ pub fn Component::control_params_header(
       "},\n"
   }
   out = out + "};\n"
+
+  // Height-scheduled LQR operating points. Additive only; the existing
+  // robot_joint_constants layout and all symbols above are unchanged.
+  let poses = self.lqr_poses(joint_positions~)
+  out = out +
+    "\n/* Height-scheduled LQR operating points (com heights above ground, metres). */\n"
+  out = out +
+    "#define ROBOT_LQR_POSE_COUNT " +
+    poses.length().to_string() +
+    "\n"
+  out = out +
+    "static const char *const ROBOT_LQR_POSE_NAMES[ROBOT_LQR_POSE_COUNT] = {"
+  for i, pose in poses {
+    if i > 0 {
+      out = out + ", "
+    }
+    out = out + c_string(pose.name)
+  }
+  out = out + "};\n"
+  out = out +
+    "static const float ROBOT_LQR_POSE_COM_HEIGHTS_M[ROBOT_LQR_POSE_COUNT] = {"
+  for i, pose in poses {
+    if i > 0 {
+      out = out + ", "
+    }
+    out = out + c_float(pose.com_height_m)
+  }
+  out = out + "};\n"
   out
 }
 
@@ -741,6 +892,57 @@ pub fn Component::lqr_model_python(
     "    inertia = max(robot.iyy_kgm2 + robot.total_mass_kg * length * length, 1.0e-6)\n"
   out = out + "    a = robot.total_mass_kg * gravity * length / inertia\n"
   out = out + "    return [[0.0, 1.0], [a, 0.0]], [[0.0], [1.0 / inertia]]\n"
+  out = out + "\n\n"
+  // Height-scheduled gains: one LQR operating point per analysis pose,
+  // computed at generation time from the same linearization as
+  // inverted_pendulum_AB and embedded as literals.
+  let poses = self.lqr_poses(joint_positions~)
+  let pose_names = poses.map(fn(p) { p.name }).join(", ")
+  out = out +
+    "# LQR gains for the named operating points, computed at generation\n"
+  out = out +
+    "# time from the inverted_pendulum_AB linearization at each pose\n"
+  out = out +
+    "# (2x2 algebraic Riccati equation, Q = diag(10.0, 1.0), R = 1.0).\n"
+  out = out + "# Source poses: " + pose_names + ".\n"
+  out = out + "POSES = (\n"
+  for pose in poses {
+    out = out +
+      "    (" +
+      py_str(pose.name) +
+      ", " +
+      py_number(pose.com_height_m) +
+      ", (" +
+      py_number(pose.k_theta) +
+      ", " +
+      py_number(pose.k_theta_dot) +
+      ")),\n"
+  }
+  out = out + ")\n\n\n"
+  out = out +
+    "def k_at_height(com_height_m):\n" +
+    "    \"\"\"Linearly interpolated LQR gain K = (k_theta, k_theta_dot).\n\n" +
+    "    Interpolates between the adjacent pose operating points in POSES.\n" +
+    "    At or below the lowest pose returns that pose's gain; at or above the\n" +
+    "    highest pose returns that pose's gain. Falls back to the single pose\n" +
+    "    when POSES holds fewer than two entries (the shipped default for\n" +
+    "    robots without a pose override).\n" +
+    "    \"\"\"\n" +
+    "    if len(POSES) == 0:\n" +
+    "        raise ValueError(\"no LQR operating points were generated\")\n" +
+    "    if len(POSES) == 1:\n" +
+    "        return POSES[0][2]\n" +
+    "    first, last = POSES[0], POSES[-1]\n" +
+    "    if com_height_m <= first[1]:\n" +
+    "        return first[2]\n" +
+    "    if com_height_m >= last[1]:\n" +
+    "        return last[2]\n" +
+    "    for lo, hi in zip(POSES, POSES[1:]):\n" +
+    "        if lo[1] <= com_height_m <= hi[1]:\n" +
+    "            span = hi[1] - lo[1]\n" +
+    "            t = 0.0 if span <= 0.0 else (com_height_m - lo[1]) / span\n" +
+    "            return tuple(a + t * (b - a) for a, b in zip(lo[2], hi[2]))\n" +
+    "    return last[2]\n"
   out
 }
 

@@ -5,14 +5,23 @@
 /// pivot). `B` is the crank end, `D` the coupler/guide joint, and `W` an output
 /// point on a ray from `B` offset from the coupler by `output_beta_deg`.
 pub(all) struct FourBarParams {
+  /// X coordinate of ground pivot A (the actuated crank pivot), in millimeters.
   ax : Double
+  /// Z coordinate of ground pivot A, in millimeters.
   az : Double
+  /// X coordinate of ground pivot C (the passive guide pivot), in millimeters.
   cx : Double
+  /// Z coordinate of ground pivot C, in millimeters.
   cz : Double
+  /// Length of the crank link A-B, in millimeters; must be > 0.
   crank_len_mm : Double
+  /// Length of the coupler link B-D, in millimeters; must be > 0.
   coupler_len_mm : Double
+  /// Length of the guide (rocker) link C-D, in millimeters; must be > 0.
   guide_len_mm : Double
+  /// Length of the output ray from B to the output point W, in millimeters.
   output_len_mm : Double
+  /// Rotation of the output ray relative to the coupler direction B-D, in degrees.
   output_beta_deg : Double
   /// Select the upper-Z circle-circle intersection for Pivot `D` when `true`
   /// (e.g. a curved guide link arching above the hip crank), or the lower-Z
@@ -21,6 +30,9 @@ pub(all) struct FourBarParams {
 }
 
 ///|
+/// Builds a parameter set for a planar X-Z four-bar; `output_beta_deg` defaults
+/// to 0 (output ray along the coupler) and `upper_branch` to the lower-Z
+/// circle-circle intersection.
 pub fn FourBarParams::new(
   ax~ : Double,
   az~ : Double,
@@ -48,6 +60,7 @@ pub fn FourBarParams::new(
 }
 
 ///|
+/// Why a four-bar solve failed; carries a human-readable diagnostic message.
 pub(all) enum FourBarError {
   /// The coupler and guide cannot reach each other at this crank angle.
   DeadPoint(String)
@@ -56,6 +69,7 @@ pub(all) enum FourBarError {
 }
 
 ///|
+/// The diagnostic message carried by the error variant.
 pub fn FourBarError::message(self : FourBarError) -> String {
   match self {
     DeadPoint(message) => message
@@ -66,20 +80,35 @@ pub fn FourBarError::message(self : FourBarError) -> String {
 ///|
 /// One closed pose of the linkage.
 pub(all) struct FourBarSolution {
+  /// X of ground pivot A, echoed from the parameters, in millimeters.
   ax : Double
+  /// Z of ground pivot A, echoed from the parameters, in millimeters.
   az : Double
+  /// X of ground pivot C, echoed from the parameters, in millimeters.
   cx : Double
+  /// Z of ground pivot C, echoed from the parameters, in millimeters.
   cz : Double
+  /// X of crank end B (joint between crank and coupler), in millimeters.
   bx : Double
+  /// Z of crank end B, in millimeters.
   bz : Double
+  /// X of the coupler/guide joint D, in millimeters.
   dx : Double
+  /// Z of the coupler/guide joint D, in millimeters.
   dz : Double
+  /// X of the output point W on the output ray, in millimeters.
   wx : Double
+  /// Z of the output point W on the output ray, in millimeters.
   wz : Double
+  /// Crank (hip) input angle used for this solve, in degrees, measured downward from -X.
   hip_deg : Double
+  /// Crank joint angle fed to the URDF joint, in radians (`= -hip_rad`).
   hip_joint_rad : Double
+  /// Knee joint angle at B, in radians (`hip_rad - phi`).
   knee_joint_rad : Double
+  /// Guide joint angle at C, in radians (`= -psi`).
   guide_joint_rad : Double
+  /// Transmission angle at D, in degrees; near 0 or 180 means poor force transmission.
   transmission_deg : Double
 }
 
@@ -229,15 +258,22 @@ pub fn FourBarParams::grashof(self : FourBarParams) -> Bool {
 ///|
 /// A crank-angle sweep with transmission-angle diagnostics.
 pub(all) struct FourBarSweep {
+  /// Successfully solved poses, in sweep order.
   solutions : Array[FourBarSolution]
+  /// Per-pose failure messages for crank angles that hit a dead point.
   errors : Array[String]
+  /// Smallest transmission angle across solved poses, in degrees; 0 when no pose solved.
   min_transmission_deg : Double
+  /// Largest transmission angle across solved poses, in degrees; 0 when no pose solved.
   max_transmission_deg : Double
+  /// Whether the linkage satisfies the Grashof condition.
   grashof : Bool
+  /// Human-readable diagnostics: weak transmission angles, non-Grashof linkage, dead points.
   warnings : Array[String]
 }
 
 ///|
+/// True when the sweep recorded any failed pose or diagnostic warning.
 pub fn FourBarSweep::has_warnings(self : FourBarSweep) -> Bool {
   self.warnings.length() > 0 || self.errors.length() > 0
 }

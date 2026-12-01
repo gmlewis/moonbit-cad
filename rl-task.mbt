@@ -14,6 +14,8 @@ pub(all) enum RlTaskKind {
 }
 
 ///|
+/// Returns the identifier exported as `kind` in `rl_task.json`; a `Custom`
+/// payload is passed through unchanged.
 pub fn RlTaskKind::to_string(self : RlTaskKind) -> String {
   match self {
     Balance => "balance"
@@ -28,14 +30,21 @@ pub fn RlTaskKind::to_string(self : RlTaskKind) -> String {
 /// Domain randomization ranges and disturbances applied on reset.
 #derive(Debug, Eq)
 pub(all) struct DomainRandSpec {
+  /// Multiplicative scale range applied to link masses at reset; both ends must be >= 0.
   mass_scale_range : (Double, Double)
+  /// Multiplicative scale range applied to contact friction at reset; both ends must be >= 0.
   friction_range : (Double, Double)
+  /// Multiplicative scale range applied to actuator position gains (kp) at reset; both ends must be >= 0.
   kp_scale_range : (Double, Double)
+  /// Peak magnitude of a random mid-episode push, in newton-seconds; 0.0 disables pushes.
   push_impulse_ns : Double
+  /// Standard deviation of zero-mean Gaussian observation noise; 0.0 disables noise.
   obs_noise_std : Double
 }
 
 ///|
+/// Builds a domain-randomization spec; omitted arguments keep the defaults
+/// (mass [0.9, 1.1], friction [0.7, 1.3], kp [0.9, 1.1], no pushes, no noise).
 pub fn DomainRandSpec::new(
   mass_scale_range~ : (Double, Double) = (0.9, 1.1),
   friction_range~ : (Double, Double) = (0.7, 1.3),
@@ -56,15 +65,23 @@ pub fn DomainRandSpec::new(
 /// Weighted reward terms. Negative weights penalize their quantity.
 #derive(Debug, Eq)
 pub(all) struct RewardWeights {
+  /// Weight on forward base velocity along the heading (m/s).
   forward_vel : Double
+  /// Weight on tracking `target_base_height_m`.
   target_height : Double
+  /// Weight on staying upright (projected gravity aligned with the base axis).
   upright : Double
+  /// Weight on actuator energy/effort; negative values penalize aggressive commands.
   energy : Double
+  /// Weight on the rate of change of the action; negative values penalize jerky control.
   smoothness : Double
+  /// Per-step bonus granted while the episode has not terminated.
   alive : Double
 }
 
 ///|
+/// Builds reward weights; defaults are `forward_vel`/`target_height`/`upright` = 1.0,
+/// `energy`/`smoothness` = -0.01, and `alive` = 0.5.
 pub fn RewardWeights::new(
   forward_vel~ : Double = 1.0,
   target_height~ : Double = 1.0,
@@ -80,23 +97,40 @@ pub fn RewardWeights::new(
 /// One robot's RL contract.
 #derive(Debug, Eq)
 pub(all) struct RlTaskSpec {
+  /// Training objective this spec describes.
   kind : RlTaskKind
+  /// Control period in seconds; must be > 0.
   control_dt_s : Double
+  /// Episode horizon in seconds; must be > 0.
   episode_len_s : Double
+  /// Target base height above the ground plane, in meters.
   target_base_height_m : Double
+  /// Target forward base velocity, in meters per second.
   target_vel_x_mps : Double
+  /// Tilt from upright, in degrees, beyond which the episode terminates; must be > 0.
   termination_tilt_deg : Double
+  /// Base height, in meters, below which the episode terminates; must be >= 0.
   termination_min_z_m : Double
+  /// Name of the link whose IMU the policy reads; empty when no dedicated IMU link is used.
   imu_link : String
+  /// Names of the wheel/tire links used for ground contact in this task.
   wheel_links : Array[String]
+  /// Names of the hip joints the policy is expected to drive; must be commandable.
   hip_joints : Array[String]
+  /// Names of the wheel joints the policy is expected to drive; must be commandable.
   wheel_joints : Array[String]
+  /// Per-joint scale mapping policy outputs to actuator commands, keyed by joint name; missing joints default to 1.0.
   action_scales : Map[String, Double]
+  /// Reward term weights applied at every control step.
   rewards : RewardWeights
+  /// Domain randomization sampled on every episode reset.
   domain_rand : DomainRandSpec
 }
 
 ///|
+/// Builds an RL task spec with per-field keyword overrides. Defaults target a
+/// wheeled-locomotion task at 100 Hz with 10 s episodes and 0.30 m / 0.5 m/s
+/// targets; attach with `with_rl_task` before exporting.
 pub fn RlTaskSpec::new(
   kind~ : RlTaskKind = WheeledLocomotion,
   control_dt_s~ : Double = 0.01,
@@ -132,6 +166,9 @@ pub fn RlTaskSpec::new(
 }
 
 ///|
+/// Attaches `spec` as this component's RL task, replacing any existing one;
+/// the spec is exported as `rl_task.json` next to the MJCF model by the RL
+/// export path.
 pub fn Component::with_rl_task(
   self : Component,
   spec : RlTaskSpec,

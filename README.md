@@ -82,7 +82,12 @@ Every STEP and 3MF file written by this repository records this repository's
 version (from `get_version()`) and the command line that produced it in the
 file's metadata section. STEP files carry a HEADER comment block; 3MF archives
 carry `<metadata>` tags and `Metadata/provenance.json`. The `gmlewis/step`
-writer also stamps its own version, so a model documents both layers.
+writer also stamps its own version, so a model documents both layers. Printed
+parts additionally embed their slicer settings (`maker`, layer height, infill,
+support type, nozzle diameter) in a `maker=...` STEP HEADER comment; the 3MF
+exporter lifts those values into `CadMaker` / `CadLayerHeightMm` /
+`CadInfillPct` / `CadSupport` / `CadNozzleMm` metadata tags and a
+`print_settings` object in `Metadata/provenance.json`.
 
 ## Architecture
 
@@ -126,6 +131,22 @@ the layer boundaries.
 
 Validation and rendering helpers live in `scripts/`; each documents its own
 external requirements.
+
+## API documentation
+
+Doc comments on every public declaration feed hover docs in editors and the
+command line:
+
+```bash
+moon doc                             # static site into _build/doc/
+moon doc --serve                     # ... served locally
+moon ide doc 'Component::add_body'   # signature + doc for one symbol
+moon ide doc 'Component'             # a type and its methods
+moon ide doc ''                      # every symbol in the package
+```
+
+`moon info` regenerates `pkg.generated.mbti`, the committed public-API
+surface; CI fails on unreviewed changes to it.
 
 ## License
 

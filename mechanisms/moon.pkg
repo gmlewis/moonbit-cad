@@ -1,4 +1,10 @@
 import {
+  "gmlewis/cad",
+  "gmlewis/step/cad" @step_cad,
+  "gmlewis/step/components/mechanisms" @step_mechanisms,
+  "gmlewis/step/components/motion" @step_motion,
+  "gmlewis/urdf",
   "moonbitlang/core/builtin",
+  "moonbitlang/core/json",
   "moonbitlang/core/math",
 }
