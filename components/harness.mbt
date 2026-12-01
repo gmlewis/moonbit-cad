@@ -8,7 +8,7 @@ fn route_rad_to_deg(radians : Double) -> Double {
 }
 
 ///|
-/// Builds a routed cable bundle from a polyline of points (millimetres, local
+/// Builds a routed cable bundle from a polyline of points (millimeters, local
 /// frame).  Each segment becomes a cylinder of `jacket_diameter_mm`; the bundle
 /// carries the named wire runs and a purchased part number with its length.
 pub fn cable_route(

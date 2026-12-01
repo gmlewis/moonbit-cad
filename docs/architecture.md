@@ -78,7 +78,7 @@ Run these in order; each layer has a check:
 
 1. Geometry and interference (`inspect.interference`; intentional weld
    overlaps are marked, accidental clashes are errors).
-2. Mass, centre of mass, and inertia (`measure`, URDF).
+2. Mass, center of mass, and inertia (`measure`, URDF).
 3. Joint limits, mimic/transmission consistency, diagnostics (`to_robot`).
 4. Power budget per actuator and per bus (`Component::power_budget()`);
    thermal budgeting is still future.

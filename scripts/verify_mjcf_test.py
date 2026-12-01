@@ -38,7 +38,7 @@ def quat_roll_pitch_deg(q):
 
 
 def loop_residual_mm(model, data):
-    """Largest site-to-site gap over every connect constraint, in millimetres."""
+    """Largest site-to-site gap over every connect constraint, in millimeters."""
     worst = 0.0
     for i in range(model.neq):
         site1 = model.eq_obj1id[i]

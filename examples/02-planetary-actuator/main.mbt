@@ -169,7 +169,7 @@ fn planetary_explode_stack() -> @cad.ExplodeStack {
 
 ///|
 /// Builds a display-only exploded design from the assembled design. The stack
-/// declares every layer's offset, colour and host, so this is a single strict
+/// declares every layer's offset, color and host, so this is a single strict
 /// `apply()` call with no name-based branch.
 fn exploded_design(
   design : @step_cad.Design,

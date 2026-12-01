@@ -83,7 +83,7 @@ pub(all) enum PrintBedOrient {
 }
 
 ///|
-/// The printer's usable build volume in millimetres.
+/// The printer's usable build volume in millimeters.
 #derive(Debug, Eq)
 pub(all) struct PrintBedSpec {
   width_mm : Double
@@ -107,7 +107,7 @@ pub fn PrintBedSpec::default() -> PrintBedSpec {
 }
 
 ///|
-/// Parses `WxDxH` in millimetres, returning `None` for malformed or
+/// Parses `WxDxH` in millimeters, returning `None` for malformed or
 /// non-positive dimensions.
 pub fn PrintBedSpec::parse(text : String) -> PrintBedSpec? {
   let parts = text.to_lower().split("x").collect()

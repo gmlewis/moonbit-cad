@@ -74,10 +74,10 @@ plus inertia), named mates, child attachments and joints, and purchasing
 metadata (`PartMeta`, fasteners, fits, ports, actuator/sensor/PCB specs,
 wiring and control bindings). `JointSpec::merge_rigid()` folds a child's bodies
 into the parent link; the other joint types emit kinematic URDF joints. A
-`BodyPart` keeps the millimetre/degree CAD solid and the metre/radian inertia
+`BodyPart` keeps the millimeter/degree CAD solid and the metre/radian inertia
 together so they cannot drift.
 
-- CAD (`@step_cad`): millimetres, degrees (`R = Rz * Ry * Rx`).
+- CAD (`@step_cad`): millimeters, degrees (`R = Rz * Ry * Rx`).
 - URDF (`@urdf`): metres, radians, inertia in `kg·m²`.
 - URDF primitives are centered on their frame; the `centered_*` bridges keep the
   CAD primitives centered too.

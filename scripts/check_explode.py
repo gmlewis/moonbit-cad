@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Validate a generated ``explode-plan.json`` against the physical layout rules.
 
-The plan is emitted by ``@cad.ExplodeStack::plan_json`` in millimetres. This
+The plan is emitted by ``@cad.ExplodeStack::plan_json`` in millimeters. This
 checker verifies classification, layer ordering, collision-free separation and
 host assertions without touching the STEP files, so it is fast enough for CI.
 
@@ -144,6 +144,15 @@ def main(argv=None):
         ok, problems, count, skipped = check_path(pkg, allow_missing=args.all)
         if not ok:
             failures += len(problems)
+        layout = "coaxial"
+        plan_path = pkg / PLAN_NAME
+        if plan_path.is_file():
+            try:
+                layout = json.loads(
+                    plan_path.read_text(encoding="utf-8")
+                ).get("layout", "coaxial")
+            except (OSError, json.JSONDecodeError):
+                pass
         results.append(
             {
                 "package": str(pkg),
@@ -151,6 +160,7 @@ def main(argv=None):
                 "layers": count,
                 "problems": problems,
                 "skipped": skipped,
+                "layout": layout,
             }
         )
 
@@ -166,7 +176,15 @@ def main(argv=None):
             for problem in result["problems"]:
                 print(f"  ERROR: {problem}")
             if result["ok"]:
-                print("  OK: explode plan is classified, ordered and collision-free")
+                rule = (
+                    "collision-free separation verified"
+                    if result.get("layout") == "coaxial"
+                    else "freeform gap checks relaxed"
+                )
+                print(
+                    f"  OK: {result.get('layout', 'coaxial')} plan is classified, "
+                    f"ordered and {rule}"
+                )
         if failures:
             print(f"FAILED: {failures} explode-plan problem(s)", file=sys.stderr)
         else:

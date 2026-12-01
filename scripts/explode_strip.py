@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Print an ASCII layer strip from a generated ``explode-plan.json``.
 
-The strip is a compact, colour-free view of the exploded stack for CI logs and
+The strip is a compact, color-free view of the exploded stack for CI logs and
 quick terminal review. Rows are sorted by final Z so the physical stack reads
 bottom-to-top regardless of declaration order.
 

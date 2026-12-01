@@ -129,12 +129,16 @@ def to_plan(doc: dict[str, Any], example: str = "") -> dict[str, Any]:
 
 def _markdown(plan: dict[str, Any]) -> str:
     lines = [
-        "| # | Layer | Parts | Assembled Z (mm) | Final Z (mm) | Gap (mm) |",
-        "| --- | --- | --- | --- | --- | --- |",
+        "| # | Layer | Parts | Offset (x,y,z) mm | Assembled Z (mm) | "
+        "Final Z (mm) | Gap (mm) |",
+        "| --- | --- | --- | --- | --- | --- | --- |",
     ]
     for k, layer in enumerate(plan["layers"]):
+        dx, dy, dz = layer["offset_mm"]
+        offset = f"{float(dx):.1f}, {float(dy):.1f}, {float(dz):.1f}"
         lines.append(
             f"| {k} | {layer['label']} | {len(layer['matched_names'])} | "
+            f"{offset} | "
             f"{layer['assembled_span_mm'][0]:.1f} .. "
             f"{layer['assembled_span_mm'][1]:.1f} | "
             f"{layer['final_span_mm'][0]:.1f} .. "

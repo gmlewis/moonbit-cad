@@ -17,7 +17,7 @@ fn es_design() -> @step_cad.Design {
 }
 
 ///|
-test "placements reports assembled and final spans in millimetres" {
+test "placements reports assembled and final spans in millimeters" {
   let design = es_design()
   let stack = ExplodeStack::z_axis(anchor="base", gap_mm=10.0)
     .group(ExplodeLayer::new(label="bearing", patterns=["bearing"]))

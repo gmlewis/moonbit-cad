@@ -321,7 +321,7 @@ def _shape_bbox(shape) -> list[float] | None:
     """Returns [x0, x1, y0, y1, z0, z1] for a shape, or None when empty.
 
     ``AddOptimal`` is required for color matching: smooth B-spline walls can
-    inflate the conservative ``Add`` box by millimetres, so a valid one-solid-
+    inflate the conservative ``Add`` box by millimeters, so a valid one-solid-
     per-layer compound would otherwise fail the 0.5 mm match and lose colors.
     """
     from OCP.Bnd import Bnd_Box

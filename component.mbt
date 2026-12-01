@@ -617,7 +617,7 @@ pub(all) struct Component {
   /// Routed cable bundles belonging to this component.
   cables : Array[CableRoute]
   /// Closed-chain constraints whose anchors are declared on this root
-  /// component (millimetres, converted to metres for URDF/MJCF).
+  /// component (millimeters, converted to metres for URDF/MJCF).
   loops : Array[@urdf.LoopConstraint]
   /// Optional RL observation/action/reward contract exported as `rl_task.json`.
   rl_task : RlTaskSpec?
@@ -657,7 +657,7 @@ pub fn Component::new(name : String, description~ : String = "") -> Component {
 ///|
 /// Declares a closed-chain constraint between two links.
 ///
-/// Anchors are millimetres in each link's local frame and are converted to
+/// Anchors are millimeters in each link's local frame and are converted to
 /// metres for the URDF/MJCF robot. Declare loop constraints on the root
 /// component; `to_robot()` carries them into the robot.
 pub fn Component::add_loop_constraint(
@@ -695,7 +695,7 @@ pub fn Component::with_robot_name(self : Component, name : String) -> Component 
 
 ///|
 /// Replaces the component's own collision primitives with one exact rolling
-/// cylinder (axis local Z, oriented by the millimetre/degree pose). Use for
+/// cylinder (axis local Z, oriented by the millimeter/degree pose). Use for
 /// wheels and tires so simulators get a true cylinder instead of a bounding
 /// box; attached child bodies keep their own collisions.
 pub fn Component::with_collision_cylinder_mm(

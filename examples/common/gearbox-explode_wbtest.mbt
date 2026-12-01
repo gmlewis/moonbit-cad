@@ -4,7 +4,7 @@
 /// the collision-free `@cad.ExplodeStack` — fixed Z tiers, radial fan-out and
 /// dashed trace sticks — so it keeps its own classification. These golden tests
 /// pin the order-dependent name matching so a future cleanup cannot silently
-/// drop a part to the zero offset or the default grey.
+/// drop a part to the zero offset or the default gray.
 fn gear_node(name : String) -> @step_cad.SceneNode {
   @step_cad.Cylinder::new(2.0, 2.0).with_name(name).translate(z=0.0)
 }

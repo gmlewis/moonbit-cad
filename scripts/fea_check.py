@@ -9,10 +9,10 @@ URDF, or 3MF output, and the normal test suite never invokes Gmsh or CalculiX.
 
 Units are consistent throughout CalculiX:
 
-* length   -- millimetres (mm)
+* length   -- millimeters (mm)
 * force    -- newtons (N)
 * stress   -- megapascals (MPa == N/mm^2)
-* density  -- tonnes per cubic millimetre (1 kg/m^3 == 1e-12 tonne/mm^3)
+* density  -- tonnes per cubic millimeter (1 kg/m^3 == 1e-12 tonne/mm^3)
 * torque   -- newton-metres (N*m) in the JSON input, converted to N*mm
               (multiply by 1000) before distributing nodal forces
 
@@ -815,7 +815,7 @@ def main(argv=None):
         "--mesh-size",
         type=float,
         default=None,
-        help="override the case mesh size in millimetres",
+        help="override the case mesh size in millimeters",
     )
     parser.add_argument("--json-out", default=None, help="write a JSON report here")
     parser.add_argument(

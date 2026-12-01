@@ -638,7 +638,7 @@ pub fn gearbox_explode_offsets(
 /// layout instead of the collision-free coaxial `@cad.ExplodeStack`: fixed Z
 /// tiers, per-node radial fan-out for set screws and inserts, `zc`-based tier
 /// splits, dashed trace sticks from the assembled to the exploded position,
-/// and a separate role-colour chain. A stack gives one computed offset per
+/// and a separate role-color chain. A stack gives one computed offset per
 /// layer, which cannot express those features, so this helper is intentionally
 /// kept as an example-internal display path. `gearbox-explode_wbtest.mbt` pins
 /// the classification so a future cleanup cannot silently drop a part.

@@ -68,7 +68,7 @@ A **negative** overlap of only a few nanometres still makes OCCT's exact
 intersection test report a crossing — OCCT is not tolerance-based here. Worked
 example from `components/vendor/krc-custom-motor.step`: one `CIRCLE` had
 `R = 3.00000359999925` instead of `3.0`, so `d - (r4 + r5) = -3.6e-6 mm`
-against a neighbouring `R = 3.1` circle. The face was 1 of 3081 faces in one
+against a neighboring `R = 3.1` circle. The face was 1 of 3081 faces in one
 of 86 solids; a single planar face at z = 43.525 with an 8-edge wire around a
 concave relief notch. `main.mbt`'s `pcb_board_outline()` documents the same
 upstream "split tangent point 1.8 um out of position" and works around it
@@ -87,7 +87,7 @@ text = Path(p).read_text()
 ents = {int(m.group(1)): m.group(2).strip()
         for m in re.finditer(r'#(\d+)\s*=\s*(.*?);', text, re.S)}
 # CIRCLE('',#433395,3.00000359999925) -> resolve AXIS2_PLACEMENT_3D ->
-# CARTESIAN_POINT to confirm the centre, then replace the radius token.
+# CARTESIAN_POINT to confirm the center, then replace the radius token.
 ```
 
 Rules that matter:
@@ -194,7 +194,7 @@ Traps and rules learned:
   qualified `to_design()` node names (they look like `krc_pcb_pcb_mcu`).
 - `build/<n>/explode.json` is derived from `exploded.step` by
   `scripts/step_to_glb.py`; its `center` values are **volume centroids**, not
-  bounding-box centres. Regenerate the whole package with `./build-part.sh <n>`
+  bounding-box centers. Regenerate the whole package with `./build-part.sh <n>`
   so STEP, JSON, glTF, views and the guide agree.
 
 ## Acceptance checklist

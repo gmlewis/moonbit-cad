@@ -11,7 +11,7 @@ workspace. The three sibling repos are linked by `moon.work`:
 
 ## Conventions
 
-- Units: **millimetres and degrees** at the CAD boundary; URDF and glTF are
+- Units: **millimeters and degrees** at the CAD boundary; URDF and glTF are
   metres/radians (the compilers convert). Masses are kg, torques N·m.
 - Axes: **+X forward, +Y left, +Z up**. STEP preserves Z-up; glTF viewers
   rotate the model −90° about X.

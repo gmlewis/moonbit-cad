@@ -1585,11 +1585,11 @@ fn makerstore_part(
 }
 
 ///|
-/// A Maker Store 20-series L plate with a centred hole grid (SKU
+/// A Maker Store 20-series L plate with a centered hole grid (SKU
 /// `PLATE-40X40L` / `PLATE-40X80L`).
 ///
 /// Inherits the STEP component's face and per-hole `CylindricalBore` mates. The
-/// default 40 x 40 x 3 mm plate with a 3 x 3 grid of 5 mm holes on 10 mm centres
+/// default 40 x 40 x 3 mm plate with a 3 x 3 grid of 5 mm holes on 10 mm centers
 /// matches the Maker Store dimensioned drawing.
 pub fn makerstore_l_plate(
   name~ : String = "l_plate",
@@ -1620,7 +1620,7 @@ pub fn makerstore_l_plate(
   let part = makerstore_part(
     sku,
     "Maker Store L plate \{leg_a_mm} x \{leg_b_mm} x \{width_mm} mm",
-    "aluminium",
+    "aluminum",
     "black anodized",
     price,
     supplier_url="https://makerstore.cc/product/joining-plates/",
@@ -1654,7 +1654,7 @@ pub fn makerstore_aluminum_spacer(
   let part = makerstore_part(
     "SHIM-SPAC",
     "Maker Store aluminum spacer OD \{outer_diam_mm} / ID \{bore_diam_mm} x \{length_mm} mm",
-    "aluminium",
+    "aluminum",
     "plain",
     0.25,
     supplier_url="https://makerstore.cc/product/metric-aluminum-spacers/",
@@ -1742,7 +1742,7 @@ pub fn makerstore_corner_bracket(
   let part = makerstore_part(
     sku,
     "Maker Store V-Slot corner bracket \{leg_mm} mm",
-    "aluminium",
+    "aluminum",
     "cast",
     price,
     supplier_url="https://makerstore.cc/product/cast-90-degree-corner-bracket/",
@@ -1815,7 +1815,7 @@ pub fn gobilda_u_channel(
   let part = purchased_part(
     "1120-00\{zero_pad_left(holes, 2)}-\{zero_pad_left(length.to_int(), 4)}",
     "goBILDA 1120-series U-channel \{holes} hole (\{length} mm)",
-    "aluminium",
+    "aluminum",
     0.0,
     supplier_url="https://www.gobilda.com/1120-series-u-channel",
     supplier="goBILDA",
@@ -1844,7 +1844,7 @@ pub fn gobilda_square_beam(
   let part = purchased_part(
     "1106-00\{zero_pad_left(holes, 2)}-\{zero_pad_left(length.to_int(), 4)}",
     "goBILDA 1106-series square beam \{holes} hole (\{length} mm)",
-    "aluminium",
+    "aluminum",
     0.0,
     supplier_url="https://www.gobilda.com/1106-series-square-beam-4-hole-32mm-length",
     supplier="goBILDA",
@@ -1871,7 +1871,7 @@ pub fn gobilda_sonic_hub(
   let part = purchased_part(
     "1309-0016-4008",
     "goBILDA 1309 Sonic hub (8 mm REX bore)",
-    "aluminium",
+    "aluminum",
     0.0,
     supplier_url="https://www.gobilda.com/1309-series-sonic-hub-8mm-rex-bore",
     supplier="goBILDA",
@@ -1904,7 +1904,7 @@ pub fn motedis_b_profile(
   let part = purchased_part(
     "P-series-\{series}x\{series}-B\{slot}",
     "MotEDis B-type \{series}x\{series} T-slot profile (slot \{slot})",
-    "aluminium",
+    "aluminum",
     0.0,
     supplier_url="https://www.motedis.com/en/B-Type-slot-\{slot}/Slot-profiles",
     supplier="MotEDis",
@@ -2028,7 +2028,7 @@ pub fn rev_15mm_extrusion(
   let part = purchased_part(
     sku,
     "REV DUO 15 x 15 mm extrusion (\{length_mm} mm)",
-    "aluminium 6063-T5",
+    "aluminum 6063-T5",
     0.0,
     supplier_url="https://www.revrobotics.com/15mm-extrusions/",
     supplier="REV Robotics",
@@ -2069,7 +2069,7 @@ pub fn rev_45mm_uchannel(
   let part = purchased_part(
     sku,
     "REV DUO 45 x 45 mm U-channel (\{length_mm} mm)",
-    "aluminium 6063-T6",
+    "aluminum 6063-T6",
     0.0,
     supplier_url="https://www.revrobotics.com/45mm-u-channels/",
     supplier="REV Robotics",

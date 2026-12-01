@@ -5,7 +5,7 @@
 /// of `ExplodeLayer` values that automatically computes non-overlapping
 /// Z offsets from each layer's real assembled bounding box:
 ///
-/// ```moonbit
+/// ```mbt nocheck
 /// let exploded = ExplodeStack::z_axis(anchor="ACT-HOUSING", gap_mm=18.0)
 ///   .group(ExplodeLayer::new(label="gear train", patterns=["gearbox", "bearing-688"]).with_reason("lift off housing"))
 ///   .group(ExplodeLayer::new(label="output", patterns=["output_cover", "output_flange"]))
@@ -13,6 +13,17 @@
 ///   .group(ExplodeLayer::new(label="controller", patterns=["moteus"]).with_side(Below))
 ///   .apply(assembled_design)
 /// ```
+///
+/// ## Which explode mechanism to use
+///
+/// Use `ExplodeStack` when a design separates into coaxial layers around a
+/// stationary anchor and you want strict classification, collision-free
+/// spacing, labels, reasons, host assertions and a generated plan. Use typed
+/// `ExplodeSpec` attachments when the offsets follow mate axes and should
+/// propagate down a joint tree. The wheel/gearbox family uses a deliberate
+/// hand-tuned radial layout (`gearbox_exploded_design()`) for fixed tiers and
+/// per-node radial fan-out that a coaxial stack cannot express. All three emit
+/// the same `ExplodeOffsets` contract.
 ///
 /// `group()` takes exactly one `ExplodeLayer`. Build it with
 /// `ExplodeLayer::new(label~, patterns~)` and declare options fluently:
@@ -48,6 +59,11 @@ pub(all) enum MatchMode {
 /// One layer in an `ExplodeStack`: a fluent value built with `new` and `with_*`.
 /// Layers match any node whose name satisfies `match_mode` against at least one
 /// of `patterns` (and `predicate` when set).
+///
+/// This is a domain value, not an options struct used to bundle function
+/// arguments: the same value is consumed by `placements()`, `diagnostics()`
+/// and `plan_json()`, so labels, reasons, hosts and colors live on the layer
+/// itself and are reported in the generated plan.
 pub(all) struct ExplodeLayer {
   patterns : Array[String]
   gap_override_mm : Double?
@@ -57,9 +73,9 @@ pub(all) struct ExplodeLayer {
   label : String
   /// Why this layer sits where it does; emitted by `describe()`.
   reason : String
-  /// Extra translation applied to every node in the layer, in millimetres.
+  /// Extra translation applied to every node in the layer, in millimeters.
   slide_mm : (Double, Double, Double)
-  /// Optional role colour applied by `apply()`.
+  /// Optional role color applied by `apply()`.
   color : @step_cad.Rgb?
   /// Name of the layer this fastener group clamps. A validated assertion.
   host : String?
@@ -70,6 +86,14 @@ pub(all) struct ExplodeLayer {
 ///|
 /// Starts a layer: a short `label` and the `patterns` that select its nodes.
 /// Everything else defaults; declare options with the `with_*` methods.
+///
+/// # Example
+/// ```mbt check
+/// test {
+///   let l = @cad.ExplodeLayer::new(label="fan", patterns=["krc_cover_fan"])
+///   inspect(l.label, content="fan")
+/// }
+/// ```
 pub fn ExplodeLayer::new(
   label~ : String,
   patterns~ : Array[String],
@@ -137,7 +161,7 @@ pub fn ExplodeLayer::with_host(
 }
 
 ///|
-/// Applies a role colour to every node in the layer via `apply()`.
+/// Applies a role color to every node in the layer via `apply()`.
 pub fn ExplodeLayer::with_color(
   self : ExplodeLayer,
   color : @step_cad.Rgb,
@@ -146,7 +170,7 @@ pub fn ExplodeLayer::with_color(
 }
 
 ///|
-/// Slides the whole subassembly off the main axis, in millimetres.
+/// Slides the whole subassembly off the main axis, in millimeters.
 pub fn ExplodeLayer::with_slide(
   self : ExplodeLayer,
   slide_mm : (Double, Double, Double),
@@ -247,8 +271,23 @@ fn ExplodeStack::push_below(
 
 ///|
 /// Appends one declared layer — the single way to build an exploded stack.
-/// The layer value carries its own match mode, side, slide, colour, host and
+/// The layer value carries its own match mode, side, slide, color, host and
 /// reason, so `group()` needs exactly that one argument.
+///
+/// # Example
+/// ```mbt check
+/// test {
+///   let d = @step_cad.Design::new(name="es")
+///     .add(@step_cad.Cylinder::new(10.0, 5.0).with_name("base").translate(z=0.0))
+///     .add(
+///       @step_cad.Cylinder::new(8.0, 4.0).with_name("bearing").translate(z=7.0),
+///     )
+///   let s = @cad.ExplodeStack::z_axis(anchor="base", gap_mm=10.0).group(
+///     @cad.ExplodeLayer::new(label="bearing", patterns=["bearing"]),
+///   )
+///   inspect(s.diagnostics(d).is_ok(), content="true")
+/// }
+/// ```
 pub fn ExplodeStack::group(
   self : ExplodeStack,
   layer : ExplodeLayer,
@@ -260,7 +299,7 @@ pub fn ExplodeStack::group(
 }
 
 ///|
-/// A node's Z extent in the assembled design, in millimetres.
+/// A node's Z extent in the assembled design, in millimeters.
 fn z_span(node : @step_cad.SceneNode) -> (Double, Double) {
   let (_, _, _, _, z0, z1) = node.bounding_box()
   (z0, z1)
@@ -618,7 +657,7 @@ fn ExplodeStack::offsets_unchecked(
 }
 
 ///|
-/// One declared layer's final placement, in millimetres.
+/// One declared layer's final placement, in millimeters.
 pub(all) struct LayerPlacement {
   index : Int32
   side : Int32
@@ -658,7 +697,7 @@ fn to_placement(
 ///|
 /// Every declared layer's computed placement, in stack order (below layers
 /// first, then above layers). Unlike `offsets()`, these are final world-space
-/// spans in millimetres, not deltas, so sorting them is meaningful.
+/// spans in millimeters, not deltas, so sorting them is meaningful.
 pub fn ExplodeStack::placements(
   self : ExplodeStack,
   design : @step_cad.Design,
@@ -736,7 +775,7 @@ fn ExplodeStack::is_allowed(self : ExplodeStack, name : String) -> Bool {
 
 ///|
 /// Verifies the stack against a design without raising. `offsets()` keeps its
-/// Historical silent behaviour is gone; `offsets()` now fails loudly.
+/// Historical silent behavior is gone; `offsets()` now fails loudly.
 pub fn ExplodeStack::diagnostics(
   self : ExplodeStack,
   design : @step_cad.Design,
@@ -814,7 +853,7 @@ pub fn ExplodeStack::diagnostics(
     match cur.layer.host {
       Some(host) => {
         // The host may be the anchor, a lower layer, this layer (a fastener
-        // travelling with its host), or a higher layer (a bolt hanging from a
+        // traveling with its host), or a higher layer (a bolt hanging from a
         // top part). It must exist; when it sits lower, this layer must be
         // above it. That catches typos and fasteners on the wrong side.
         let mut found = false
@@ -942,15 +981,22 @@ pub fn ExplodeStack::describe(
   design : @step_cad.Design,
 ) -> String {
   let ps = self.placements(design)
-  let mut out = "| # | Layer | Parts | Assembled Z (mm) | Final Z (mm) | Gap (mm) |\n"
-  out = out + "| --- | --- | --- | --- | --- | --- |\n"
+  let mut out = "| # | Layer | Parts | Offset (x,y,z) mm | Assembled Z (mm) | Final Z (mm) | Gap (mm) |\n"
+  out = out + "| --- | --- | --- | --- | --- | --- | --- |\n"
   for k in 0..<ps.length() {
     let p = ps[k]
     let label = if p.label == "" { "layer \{p.index}" } else { p.label }
+    let off = fmt_mm(p.offset_mm.0) +
+      ", " +
+      fmt_mm(p.offset_mm.1) +
+      ", " +
+      fmt_mm(p.offset_mm.2)
     out = out +
       "| \{k} | " +
       label +
       " | \{p.matched_names.length()} | " +
+      off +
+      " | " +
       span_text(p.assembled_span_mm) +
       " | " +
       span_text(p.final_span_mm) +
@@ -1019,7 +1065,7 @@ fn placement_json(p : LayerPlacement) -> @json.Json {
 }
 
 ///|
-/// Machine-readable layer plan in millimetres, consumed by
+/// Machine-readable layer plan in millimeters, consumed by
 /// `scripts/check_explode.py` and `scripts/explode_strip.py`.
 pub fn ExplodeStack::plan_json(
   self : ExplodeStack,
@@ -1089,7 +1135,7 @@ pub fn ExplodeStack::plan_json(
 
 ///|
 /// Returns a new `@step_cad.Design` with every matched node translated by its
-/// collision-free coaxial explode offset, slide, and optional role colour.
+/// collision-free coaxial explode offset, slide, and optional role color.
 /// Strict by default, like `offsets()`: raises `ExplodeError` on a malformed
 /// stack. Use `allow_unmatched()` for intentionally stationary nodes.
 pub fn ExplodeStack::apply(
@@ -1134,7 +1180,7 @@ pub fn ExplodeStack::apply(
 
 ///|
 /// Canonical declared offsets for this stack. One entry per design node with
-/// its exact offset, role colour and assembled centre; `coaxial` because
+/// its exact offset, role color and assembled center; `coaxial` because
 /// `offsets()` spaces layers collision-free along Z. Strict like `offsets()`.
 pub fn ExplodeStack::to_offsets(
   self : ExplodeStack,

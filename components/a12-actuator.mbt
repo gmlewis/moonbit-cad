@@ -111,7 +111,7 @@ fn a12_trial_layout(
 }
 
 ///|
-/// Outer housing radius in millimetres. Independent of `tolerance_mm`.
+/// Outer housing radius in millimeters. Independent of `tolerance_mm`.
 pub fn A12ActuatorParams::outer_radius_mm(self : A12ActuatorParams) -> Double {
   let layout = a12_trial_layout(self)
   let min_outer_r = 55.0
@@ -152,7 +152,7 @@ pub fn A12ActuatorParams::center_distance_mm(
 }
 
 ///|
-/// Output cap face to rear backplate span, in millimetres.
+/// Output cap face to rear backplate span, in millimeters.
 pub fn A12ActuatorParams::total_len_mm(self : A12ActuatorParams) -> Double {
   self.gear_length_mm + 61.0
 }

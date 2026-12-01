@@ -39,7 +39,7 @@ const OUTPUT_AXIS_Z : Double = 78.0
 
 ///|
 /// Cycloidal disk 1 rotates about its eccentric bore axis, measured from the
-/// upstream geometry (11.52 mm bore; full-precision world centre).
+/// upstream geometry (11.52 mm bore; full-precision world center).
 const DISK1_AXIS_X : Double = -2.3757070349709926
 
 ///|
@@ -60,7 +60,7 @@ const DISK2_AXIS_Z : Double = 85.0
 
 ///|
 /// The two M3x30 rotor screws pass through the eccentric shaft; their exact
-/// measured centres come from the upstream shaft's r = 1.65 mm passages.
+/// measured centers come from the upstream shaft's r = 1.65 mm passages.
 const SHAFT_SCREW_X : Double = 0.527608399669
 
 ///|
@@ -192,7 +192,7 @@ fn krc_body(
 }
 
 ///|
-/// A purchased cylindrical hardware body (pin) at a measured centre.
+/// A purchased cylindrical hardware body (pin) at a measured center.
 fn hardware_cylinder_body(
   name : String,
   diameter_mm : Double,
@@ -220,7 +220,7 @@ fn hardware_cylinder_body(
 }
 
 ///|
-/// A purchased cylindrical bushing body at a measured centre.
+/// A purchased cylindrical bushing body at a measured center.
 fn hardware_tube_body(
   name : String,
   outer_diam_mm : Double,
@@ -250,7 +250,7 @@ fn hardware_tube_body(
 }
 
 ///|
-/// The 17 x 23 x 4 mm bearing used throughout the actuator, modelled as a
+/// The 17 x 23 x 4 mm bearing used throughout the actuator, modeled as a
 /// revolved ring: inner radius 8.5, outer radius 11.5, width 4, and 0.2 mm
 /// rounds on all four circular edges (matching the source's four tori).
 fn bearing_ring_body(
@@ -464,7 +464,7 @@ fn shaft_cylinder(
 /// The exact KRC eccentric shaft: ten abutted cylindrical segments (lower
 /// journal, thrust flange, two 180-degree-phased eccentric bearing journals,
 /// upper collar and journal), minus the two r = 1.65 mm M3 passages and their
-/// r = 3 mm top counterbores. Segment z levels and journal centres are the
+/// r = 3 mm top counterbores. Segment z levels and journal centers are the
 /// measured upstream values; the part is real CSG, so the exported solid is
 /// produced by the OCCT evaluation pass.
 fn eccentric_shaft_node() -> @step_cad.SceneNode {
@@ -593,7 +593,7 @@ fn eccentric_shaft_body(
 }
 
 ///|
-/// The six shoulder-bolt / output-pin centres on the 20.5 mm circle at the
+/// The six shoulder-bolt / output-pin centers on the 20.5 mm circle at the
 /// measured 19.1301 degree phase.
 fn output_pin_centres() -> Array[(Double, Double)] {
   let out : Array[(Double, Double)] = []
@@ -1146,7 +1146,7 @@ fn krc_housing_front_node() -> @step_cad.SceneNode {
     .as_shape()
     .with_name("housing_front_base")
   // Twelve-lobed cavity: Ø24.8 lobes on a 29.45 mm circle at 18 + 30k degrees,
-  // joined through the centre, plus the ten Ø6.7 pin scallops and the twenty
+  // joined through the center, plus the ten Ø6.7 pin scallops and the twenty
   // Ø2 holes flanking them. All are open to the z = 75.5 bottom face.
   let cavity : Array[@step_cad.SceneNode] = []
   for i in 0..<12 {
@@ -1370,7 +1370,7 @@ fn fan_cover_body(
 }
 
 ///|
-/// A closed CCW circle loop centred at `(cx, cy)`.
+/// A closed CCW circle loop centered at `(cx, cy)`.
 fn circle_loop_at(
   cx : Double,
   cy : Double,
@@ -1398,7 +1398,7 @@ fn circle_loop_at(
 /// and `arc_outline_runs`: the exact nine-lobe epitrochoid, the measured
 /// 11.52 mm bore with a 1 mm-deep 10.5 mm shoulder, and six output-pin holes
 /// on the 20.5 mm circle. The shoulder is a 1 mm annular ring unioned into the
-/// bore, matching the source's stepped centre bore.
+/// bore, matching the source's stepped center bore.
 fn cycloidal_disk_bodies(
   name : String,
   pin_circle_radius_mm : Double,
@@ -2018,12 +2018,12 @@ fn pcb_component() -> @cad.Component {
 }
 
 ///|
-/// Clearance between two exploded layers, in millimetres.
+/// Clearance between two exploded layers, in millimeters.
 const EXPLODE_GAP : Double = 10.0
 
 ///|
 /// Slide of the side-mounted controller out through the housing's -Y opening,
-/// in millimetres. The thermal pads travel with the board they are bonded to.
+/// in millimeters. The thermal pads travel with the board they are bonded to.
 const EXPLODE_SLIDE_Y : Double = -135.0
 
 ///|
@@ -2720,7 +2720,7 @@ async fn main {
   )
   let housing_color = @step_cad.Rgb::new(0.22, 0.24, 0.28)
   // The two Ø65 x Ø50 x 7 mm (6810) bearings from the sibling parametric
-  // catalogue. They seat on the front housing and inner housing shoulders.
+  // catalog. They seat on the front housing and inner housing shoulders.
   let bearing_in = @components.ball_bearing(
     name="bearing_50_65_in",
     designation="6810",

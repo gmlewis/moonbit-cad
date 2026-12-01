@@ -294,7 +294,7 @@ test "exploded view applies role colors but keeps explicit colors" {
       red = (node.color.r, node.color.g, node.color.b)
     }
   }
-  // The default grey is replaced by a role color.
+  // The default gray is replaced by a role color.
   assert_false(
     explode_near(plain.0, 0.2) &&
     explode_near(plain.1, 0.2) &&

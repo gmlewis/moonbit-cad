@@ -4,7 +4,7 @@
 
 ///|
 /// One routed cable bundle.  Points are in the owning component's local frame,
-/// in millimetres.
+/// in millimeters.
 pub(all) struct CableRoute {
   name : String
   points : Array[(Double, Double, Double)]
@@ -67,7 +67,7 @@ fn route_label(path : String, name : String) -> String {
 }
 
 ///|
-/// Total routed length, in millimetres.
+/// Total routed length, in millimeters.
 pub fn CableRoute::length_mm(self : CableRoute) -> Double {
   let mut total = 0.0
   for i in 1..<self.points.length() {

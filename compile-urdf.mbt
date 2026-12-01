@@ -26,7 +26,7 @@ fn identity_mate(name : String) -> @step_common.MateConnector {
 }
 
 ///|
-/// transform_of_placement converts a shared millimetre/degree placement to a
+/// transform_of_placement converts a shared millimeter/degree placement to a
 /// URDF metre/radian transform.
 fn transform_of_placement(p : @step_common.Placement) -> @urdf.Transform {
   let (xyz, rpy) = @step_common.MateConnector::new("snap", placement=p).to_m_rad()
@@ -35,7 +35,7 @@ fn transform_of_placement(p : @step_common.Placement) -> @urdf.Transform {
 
 ///|
 /// placement_of_transform converts a URDF metre/radian transform to a shared
-/// millimetre/degree placement.
+/// millimeter/degree placement.
 fn placement_of_transform(t : @urdf.Transform) -> @step_common.Placement {
   let origin = t.to_origin()
   @step_common.MateConnector::from_m_rad("snap", origin.xyz, origin.rpy).placement

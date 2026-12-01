@@ -730,7 +730,7 @@ fn explode_add_trace(
 /// it). `trace_lines` adds thin dashed coaxial guides between each parent mate
 /// origin and its exploded child mate origin.
 ///
-/// Bodies keep an explicit color; the builder's default grey is replaced by a
+/// Bodies keep an explicit color; the builder's default gray is replaced by a
 /// deterministic role palette.
 pub fn Component::to_exploded_design(
   self : Component,

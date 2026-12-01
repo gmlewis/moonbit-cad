@@ -3,8 +3,8 @@
 /// spacer post, assembled through named `Datum` mates.
 ///
 /// The L plate is the calibrated `PLATE-40X40L` (3 x 3 Ø5 holes on 10 mm
-/// centres). Two `SHIM-SPAC` spacers stack on the plate's top face over its
-/// centre hole, so the assembly exercises the new Maker Store parts, their
+/// centers). Two `SHIM-SPAC` spacers stack on the plate's top face over its
+/// center hole, so the assembly exercises the new Maker Store parts, their
 /// mate connectors, and the BOM/sourcing/URDF bundle path.
 
 ///|

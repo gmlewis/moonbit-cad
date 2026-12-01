@@ -76,7 +76,7 @@ test "urdf forward kinematics closes the four-bar loop" {
   let guide_world = fk.get("guide").unwrap()
   let calf_world = fk.get("calf").unwrap()
   // D on the guide is at +guide_len; D on the calf is at +coupler_len, both in
-  // millimetres, so convert to metres for the URDF transform.
+  // millimeters, so convert to metres for the URDF transform.
   let d_guide = guide_world.apply_point((fbp.guide_len_mm / 1000.0, 0.0, 0.0))
   let d_calf = calf_world.apply_point((fbp.coupler_len_mm / 1000.0, 0.0, 0.0))
   let dx = d_guide.0 - d_calf.0

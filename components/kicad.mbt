@@ -9,7 +9,7 @@
 
 ///|
 /// One footprint from a KiCad position file.  Positions are in KiCad board
-/// coordinates (millimetres, Y down).
+/// coordinates (millimeters, Y down).
 pub(all) struct KiCadFootprint {
   reference : String
   value : String
@@ -186,7 +186,7 @@ fn is_mounting_hole(footprint : KiCadFootprint, match_text : String) -> Bool {
 ///|
 /// Builds a PCB envelope from KiCad placements.
 ///
-/// `origin_x_mm`/`origin_y_mm` locate the board centre in the KiCad file;
+/// `origin_x_mm`/`origin_y_mm` locate the board center in the KiCad file;
 /// `flip_y` mirrors KiCad's Y-down coordinates.  When the board dimensions are
 /// omitted, they are derived from the placement extents plus `board_margin_mm`.
 pub fn pcb_from_kicad(

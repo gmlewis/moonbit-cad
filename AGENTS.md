@@ -235,18 +235,18 @@ generated artifacts are disposable.
   `allow_unmatched()` for intentionally stationary nodes, and
   `placements()`/`diagnostics()`/`plan_json()`/`describe()` for
   introspection that must not raise. Stack-based views never hand-write
-  `if name.contains(...)` offset or colour chains — declare an `ExplodeLayer`
+  `if name.contains(...)` offset or color chains — declare an `ExplodeLayer`
   instead.
   The one deliberate exception is the wheel/gearbox family (examples 01/03/04):
   `gearbox_exploded_design()` in `examples/common/occt-eval.mbt` uses a
   hand-tuned radial layout (fixed Z tiers, per-node radial fan-out and dashed
   trace sticks) that a coaxial stack cannot represent. Its classification is
   pinned by `examples/common/gearbox-explode_wbtest.mbt`, so any future cleanup
-  is caught by golden tests rather than a silent zero offset or default grey.
+  is caught by golden tests rather than a silent zero offset or default gray.
 - All three explode mechanisms declare one canonical output, defined by
   `scripts/explode_offsets.py` (`explode-offsets.json`, schema
   `gmlewis/cad/explode-offsets@1`): explicit per-node offsets with optional
-  colour and assembled centre. Emit it with `@cad.ExplodeOffsets::coaxial/freeform`
+  color and assembled center. Emit it with `@cad.ExplodeOffsets::coaxial/freeform`
   and `ExplodeStack::to_offsets()`. Nothing is reconstructed by comparing
   assembly STEP against exploded STEP; `explode.json` is glTF animation data
   only. One plan builder and one checker path consume the offsets, with

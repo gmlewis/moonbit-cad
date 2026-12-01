@@ -185,7 +185,7 @@ pub fn solve_four_bar(
 }
 
 ///|
-/// Maximum loop-closure error in millimetres for one solution.
+/// Maximum loop-closure error in millimeters for one solution.
 pub fn loop_closure_residual(
   params : FourBarParams,
   solution : FourBarSolution,

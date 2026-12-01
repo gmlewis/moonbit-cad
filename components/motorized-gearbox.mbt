@@ -31,7 +31,7 @@
 
 ///|
 /// Radial clearance around the flange of a flanged planet bearing inside its
-/// counterbore, in millimetres. Small enough to locate the gear, large enough
+/// counterbore, in millimeters. Small enough to locate the gear, large enough
 /// to print.
 const PLANET_POCKET_CLEARANCE_MM : Double = 0.1
 
@@ -147,7 +147,7 @@ pub fn flanged_bearing_fr8_2rs() -> FlangedBearingSpec {
 /// Resolves a bearing designation to boundary dimensions.
 ///
 /// `FR8-2RS` is the flanged imperial default. An ISO designation resolves
-/// through the Tier-1 catalogue and is modeled as a plain (non-flanged)
+/// through the Tier-1 catalog and is modeled as a plain (non-flanged)
 /// bearing, so it does not have the flange that stops it sliding through a
 /// planet.
 pub fn resolve_flanged_bearing(designation : String) -> FlangedBearingSpec {

@@ -1214,7 +1214,7 @@ pub fn bldc_front_bearing_outer(preset : String) -> Double {
 }
 
 ///|
-/// The outer diameter of a catalogue bearing, falling back to 20 mm.
+/// The outer diameter of a catalog bearing, falling back to 20 mm.
 fn actuator_bearing_outer(designation : String) -> Double {
   match @step_motion.bearing_size(designation) {
     Ok(size) => size.outer_mm

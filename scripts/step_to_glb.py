@@ -73,10 +73,10 @@ def _label_color(color_tool, label: TDF_Label, shape) -> list[float] | None:
 
 
 def _shape_center_mm(shape) -> tuple[float, float, float] | None:
-    """Return a rigid-motion-invariant centre for a leaf shape.
+    """Return a rigid-motion-invariant center for a leaf shape.
 
     The volume centroid is used when the shape encloses volume. A bounding-box
-    centre is not reliable here: Bnd_Box includes B-spline poles, so its value
+    center is not reliable here: Bnd_Box includes B-spline poles, so its value
     can change after tessellation even though the geometry only translated.
     Centroid differences therefore recover the exact explode displacement.
     """
@@ -85,8 +85,8 @@ def _shape_center_mm(shape) -> tuple[float, float, float] | None:
     props = GProp_GProps()
     BRepGProp.VolumeProperties_s(shape, props)
     if props.Mass() > 1.0e-9:
-        centre = props.CentreOfMass()
-        return (centre.X(), centre.Y(), centre.Z())
+        center = props.CentreOfMass()
+        return (center.X(), center.Y(), center.Z())
     box = Bnd_Box()
     BRepBndLib.Add_s(shape, box)
     if box.IsVoid():
