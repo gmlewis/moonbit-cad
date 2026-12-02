@@ -31,17 +31,18 @@ pub(all) struct BlindsParams {
   capstan_width_mm : Double
   cord_diam_mm : Double
   cord_travel_mm : Double
+  cord_leg_spacing_mm : Double
   wall_thickness_mm : Double
   show_blinds : Bool
   detail : @common.DetailLevel
 }
-pub fn BlindsParams::bulkhead_x_mm(Self) -> Double
 pub fn BlindsParams::capstan_center_x_mm(Self) -> Double
 pub fn BlindsParams::capstan_travel_rad(Self) -> Double
 pub fn BlindsParams::gear_ratio(Self) -> Double
 pub fn BlindsParams::motor_length_mm(Self) -> Double
 pub fn BlindsParams::motor_od_mm(Self) -> Double
-pub fn BlindsParams::new(motor? : BlindMotorKind, capstan_pitch_diam_mm? : Double, capstan_width_mm? : Double, cord_diam_mm? : Double, cord_travel_mm? : Double, wall_thickness_mm? : Double, show_blinds? : Bool, detail? : @common.DetailLevel) -> Self
+pub fn BlindsParams::motor_shaft_diam_mm(Self) -> Double
+pub fn BlindsParams::new(motor? : BlindMotorKind, capstan_pitch_diam_mm? : Double, capstan_width_mm? : Double, cord_diam_mm? : Double, cord_travel_mm? : Double, cord_leg_spacing_mm? : Double, wall_thickness_mm? : Double, show_blinds? : Bool, detail? : @common.DetailLevel) -> Self
 pub fn BlindsParams::peak_cord_force_n(Self) -> Double
 pub fn BlindsParams::pod_depth_mm(Self) -> Double
 pub fn BlindsParams::pod_width_mm(Self) -> Double

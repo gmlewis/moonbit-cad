@@ -15,13 +15,14 @@ If ``solidcraft-cli`` is not on PATH, the script prints a warning and succeeds,
 so a build without SolidCraft still completes.
 
 Usage:
-    python3 scripts/render_views.py build/08
-    python3 scripts/render_views.py build/08 --width 1280 --height 960
+    ./scripts/render_views.py build/08
+    ./scripts/render_views.py build/08 --width 1280 --height 960 --jobs 5
 """
 
 from __future__ import annotations
 
 import argparse
+import concurrent.futures
 import os
 import shutil
 import subprocess
@@ -29,6 +30,10 @@ import sys
 from pathlib import Path
 
 ORTHO_VIEWS = ["iso", "front", "left", "top"]
+
+
+def default_jobs() -> int:
+    return max(1, min(5, os.cpu_count() or 1))
 
 
 def find_solidcraft() -> str | None:
@@ -105,6 +110,12 @@ def main(argv: list[str] | None = None) -> int:
         default=900.0,
         help="per-image timeout in seconds (default 900)",
     )
+    parser.add_argument(
+        "--jobs",
+        type=int,
+        default=default_jobs(),
+        help=f"parallel render workers (default {default_jobs()})",
+    )
     args = parser.parse_args(argv)
 
     build_dir = args.build_dir
@@ -122,22 +133,41 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     views_dir = build_dir / "views"
-    written: list[Path] = []
-    for view in ORTHO_VIEWS:
-        out = views_dir / f"{view}.png"
-        if render(tool, assembly, out, view, args.width, args.height, args.timeout):
-            written.append(out)
+    tasks: list[tuple[Path, Path, str]] = [
+        (assembly, views_dir / f"{view}.png", view) for view in ORTHO_VIEWS
+    ]
 
     exploded = build_dir / "exploded.step"
     if exploded.is_file():
-        out = views_dir / "exploded.png"
-        if render(tool, exploded, out, "iso", args.width, args.height, args.timeout):
-            written.append(out)
+        tasks.append((exploded, views_dir / "exploded.png", "iso"))
     else:
         print(
             f"note: no {exploded.name}; skipping the exploded render",
             file=sys.stderr,
         )
+
+    jobs = max(1, args.jobs)
+    written: list[Path] = []
+    with concurrent.futures.ThreadPoolExecutor(max_workers=jobs) as executor:
+        futures = [
+            (
+                out,
+                executor.submit(
+                    render,
+                    tool,
+                    step,
+                    out,
+                    view,
+                    args.width,
+                    args.height,
+                    args.timeout,
+                ),
+            )
+            for step, out, view in tasks
+        ]
+        for out, future in futures:
+            if future.result():
+                written.append(out)
 
     if written:
         print("Rendered views:")

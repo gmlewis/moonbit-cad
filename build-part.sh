@@ -54,6 +54,10 @@ Options:
   --process PROCESS            Manufacturing process: fdm (default), sls, cnc, nominal
   --fdm | --sls | --cnc | --nominal
                                Shortcuts for --process <value>
+  --no-html                    Skip rendering START-HERE.html and NAME-KEY.html
+  --generate-only              Run only CAD generation + supplier link check
+  --post-only                  Skip CAD generation; run only post-processing steps
+  --render-jobs N              Parallel workers for scripts/render_views.py
   -h, --help                   Show this help and exit
 
 Options that take a value accept it as the next argument or inline after "="
@@ -83,6 +87,10 @@ MESH_FORMATS="3mf,stl"
 FAST_MESHES=0
 RUN_FEA=0
 MFG_PROCESS="fdm"
+NO_HTML=0
+GENERATE_ONLY=0
+POST_ONLY=0
+RENDER_JOBS=""
 EXAMPLE=""
 ARGS=("$@")
 i=0
@@ -163,6 +171,28 @@ while (( i < ${#ARGS[@]} )); do
     --nominal)
       MFG_PROCESS="nominal"
       ;;
+    --no-html)
+      NO_HTML=1
+      ;;
+    --generate-only)
+      GENERATE_ONLY=1
+      ;;
+    --post-only)
+      POST_ONLY=1
+      ;;
+    --render-jobs)
+      if (( ! inline )); then
+        if (( i < ${#ARGS[@]} )) && [[ "${ARGS[$i]}" != -* ]]; then
+          value="${ARGS[$i]}"
+          i=$((i + 1))
+        else
+          echo "error: ${opt} needs a value" >&2
+          usage >&2
+          exit 2
+        fi
+      fi
+      RENDER_JOBS="${value}"
+      ;;
     --)
       ;;
     -*)
@@ -179,6 +209,11 @@ while (( i < ${#ARGS[@]} )); do
       ;;
   esac
 done
+if (( GENERATE_ONLY && POST_ONLY )); then
+  echo "error: --generate-only and --post-only cannot be combined" >&2
+  usage >&2
+  exit 2
+fi
 EXAMPLE="${EXAMPLE:-02}"
 
 # Discover the example directory the same way run-example.sh does, so a new
@@ -216,21 +251,27 @@ EXAMPLE_NAME="$(basename "${EXAMPLE_PATH}")"
 DIR="${EXAMPLE_NAME%%[-_]*}"
 OUT="build/${DIR}"
 
-echo "Building ${EXAMPLE} ..."
-# `detailed` is the buildable level: it includes heat-set inserts, bearings,
-# and the full fastener schedule. Use `--detail simplified` by hand for a
-# lighter mock-up.
-./run-example.sh "${EXAMPLE}" --headless --release --detail detailed --process "${MFG_PROCESS}" --package "${OUT}"
+if (( ! POST_ONLY )); then
+  echo "Building ${EXAMPLE} ..."
+  # `detailed` is the buildable level: it includes heat-set inserts, bearings,
+  # and the full fastener schedule. Use `--detail simplified` by hand for a
+  # lighter mock-up.
+  ./run-example.sh "${EXAMPLE}" --headless --release --detail detailed --process "${MFG_PROCESS}" --package "${OUT}"
 
-# Every purchased part should carry a viable supplier link. This is a warning,
-# not a build failure, so existing examples keep building while their link
-# files are filled in. See .claude/skills/sourcing-parts/SKILL.md.
-if [[ -f scripts/check_supplier_links.py ]]; then
-  if ! python3 scripts/check_supplier_links.py "${OUT}"; then
-    echo
-    echo "warning: some purchased parts have no supplier link." >&2
-    echo "See the checker output above and .claude/skills/sourcing-parts." >&2
+  # Every purchased part should carry a viable supplier link. This is a warning,
+  # not a build failure, so existing examples keep building while their link
+  # files are filled in. See .claude/skills/sourcing-parts/SKILL.md.
+  if [[ -f scripts/check_supplier_links.py ]]; then
+    if ! python3 scripts/check_supplier_links.py "${OUT}"; then
+      echo
+      echo "warning: some purchased parts have no supplier link." >&2
+      echo "See the checker output above and .claude/skills/sourcing-parts." >&2
+    fi
   fi
+fi
+
+if (( GENERATE_ONLY )); then
+  exit 0
 fi
 
 # Optional exact solid-solid interference check. Opt-in because a large
@@ -252,11 +293,34 @@ if (( CHECK_INTERFERENCES )); then
   fi
 fi
 
+# Start multi-angle contact sheet rendering in the background so it overlaps
+# with OCCT GLB export and explode-plan derivation/validation.
+# render_views.py warns and succeeds when solidcraft-cli is unavailable.
+RENDER_VIEWS_PID=""
+cleanup_render_views() {
+  if [[ -n "${RENDER_VIEWS_PID}" ]]; then
+    kill "${RENDER_VIEWS_PID}" 2>/dev/null || true
+    wait "${RENDER_VIEWS_PID}" 2>/dev/null || true
+    RENDER_VIEWS_PID=""
+  fi
+}
+trap cleanup_render_views EXIT
+
+if [[ -f scripts/render_views.py && -f "${OUT}/assembly.step" ]]; then
+  RENDER_ARGS=("${OUT}")
+  if [[ -n "${RENDER_JOBS}" ]]; then
+    RENDER_ARGS+=(--jobs "${RENDER_JOBS}")
+  fi
+  ./scripts/render_views.py "${RENDER_ARGS[@]}" &
+  RENDER_VIEWS_PID=$!
+fi
+
 # High-quality OCCT GLB + explode animation metadata for START-HERE.html.
 # Fail the build if this fails: silently shipping a stale assembly.glb /
 # explode.json would publish a broken or flat viewer on the catalog site.
 if [[ -f scripts/step_to_glb.py && -f "${OUT}/assembly.step" ]]; then
   if ! python3 scripts/step_to_glb.py "${OUT}"; then
+    cleanup_render_views
     echo "error: OCCT GLB export failed; refusing to package without exploding glTF metadata." >&2
     exit 1
   fi
@@ -266,6 +330,7 @@ fi
 # derive one from the declared explode-offsets.json so every package is covered.
 if [[ -f scripts/explode_plan/main.mbt && -f "${OUT}/exploded.step" ]]; then
   if ! moon run scripts/explode_plan "${OUT}"; then
+    cleanup_render_views
     echo "error: explode-plan.json derivation failed for ${OUT}." >&2
     exit 1
   fi
@@ -275,17 +340,17 @@ fi
 # package build instead of shipping.
 if [[ -f scripts/check_explode.py && -f "${OUT}/explode-plan.json" ]]; then
   if ! python3 scripts/check_explode.py "${OUT}"; then
+    cleanup_render_views
     echo "error: explode-plan.json failed validation." >&2
     exit 1
   fi
 fi
 
-# Multi-angle contact sheet referenced by START-HERE.html's visual overview.
-# render_views.py warns and succeeds when solidcraft-cli is unavailable.
-if [[ -f scripts/render_views.py ]]; then
-  if ! python3 scripts/render_views.py "${OUT}"; then
+if [[ -n "${RENDER_VIEWS_PID}" ]]; then
+  if ! wait "${RENDER_VIEWS_PID}"; then
     echo "warning: view rendering did not complete." >&2
   fi
+  RENDER_VIEWS_PID=""
 fi
 
 # Optional slicer-ready meshes. Parts are already laid flat by the CAD
@@ -318,7 +383,7 @@ fi
 # Render the beginner guide as a self-contained HTML page so it opens with
 # proper typography and tables in any browser.
 START_HTML="${OUT}/START-HERE.md"
-if command -v pandoc >/dev/null 2>&1; then
+if (( ! NO_HTML )) && command -v pandoc >/dev/null 2>&1; then
   ./scripts/md-view.sh "${OUT}/START-HERE.md" "${OUT}/START-HERE.html" >/dev/null
   ./scripts/md-view.sh "${OUT}/NAME-KEY.md" "${OUT}/NAME-KEY.html" >/dev/null
   START_HTML="${OUT}/START-HERE.html"
@@ -345,7 +410,7 @@ Open it now:
   open ${START_HTML}
 EOF
 
-if [[ "${START_HTML}" == *.md ]]; then
+if [[ "${START_HTML}" == *.md ]] && (( ! NO_HTML )); then
   echo
   echo "Tip: install pandoc (brew install pandoc) for a rendered HTML page."
 fi
