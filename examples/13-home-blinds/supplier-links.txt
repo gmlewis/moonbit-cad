@@ -15,10 +15,10 @@ BAT-2S-14500 | Amazon | https://www.amazon.com/s?k=14500+3.7V+900mAh+Li-ion+rech
 BMS-2S-USBC | Amazon | https://www.amazon.com/s?k=2S+8.4V+USB-C+Li-ion+boost+charger+module | 2S 8.4V USB-C Li-Ion boost charger and protection module | 1.50
 BEARING-688 | Amazon | https://www.amazon.com/uxcell-Groove-Bearings-Metric-Double/dp/B0B5XPHC51 | 688-2RS thin-section shielded ball bearing (8x16x5 mm), 3x for geared (1 output + 2 pinch idlers) or 2x for 5010 | 1.12
 ORING-22x2.5 | Amazon | https://www.amazon.com/s?k=22mm+x+2.5mm+silicone+o+ring | Ø22 x 2.5 mm silicone/nitrile O-ring traction tire for the central drive wheel (1x) | 0.35
-SPRING-5x15 | Amazon | https://www.amazon.com/s?k=5mm+x+15mm+compression+spring+stainless | Ø5 x 15 mm stainless compression spring for left and right pinch idler arms (2x) | 0.25
+SPRING-5x8 | Amazon | https://www.amazon.com/s?k=5mm+x+8mm+compression+spring+stainless | Ø5 x 8 mm stainless compression spring for left and right pinch idler arms (2x; installed at about 4.5 mm) | 0.22
 ISO4762-M3x8 | Amazon | https://www.amazon.com/NIULUNBAO-Socket-Machine-Threaded-Assortment/dp/B0BJQ6M8XW | ISO 4762 M3 x 8 mm socket-head cap screw (4x stator motor mount + 1x ring anti-rotation on geared) | 0.05
-ISO4762-M3x10 | Amazon | https://www.amazon.com/NIULUNBAO-Socket-Machine-Threaded-Assortment/dp/B0BJQ6M8XW | ISO 4762 M3 x 10 mm socket-head cap screw (1x drive wheel retainer on geared, or 4x 5010 rotor mount) | 0.06
+ISO4762-M3x10 | Amazon | https://www.amazon.com/NIULUNBAO-Socket-Machine-Threaded-Assortment/dp/B0BJQ6M8XW | ISO 4762 M3 x 10 mm socket-head cap screw (2x pinch idler pivots + 1x drive wheel retainer on geared, or 4x 5010 rotor mount) | 0.06
 ISO4762-M3x12 | Amazon | https://www.amazon.com/NIULUNBAO-Socket-Machine-Threaded-Assortment/dp/B0BJQ6M8XW | ISO 4762 M3 x 12 mm socket-head cap screw (pinch idler spring tension adjusters, 2x) | 0.06
-ISO4762-M3x16 | Amazon | https://www.amazon.com/NIULUNBAO-Socket-Machine-Threaded-Assortment/dp/B0BJQ6M8XW | ISO 4762 M3 x 16 mm socket-head cap screw (pinch idler arm pivots, 2x) | 0.07
 ISO7049-M2x5 | Amazon | https://www.amazon.com/s?k=M2+self+tapping+pan+head+screw | M2 x 5 mm self-tapping pan-head screw (BMS board, 2x) | 0.02
+TAPE-VHB-20 | Amazon | https://www.amazon.com/s?k=3M+VHB+acrylic+foam+mounting+tape | 3M VHB acrylic foam mounting tape, 19 mm wide (ESP32 / SimpleFOC Mini mounting + cell retainer bar bonding, 1 roll) | 4.50
 WOODSCREW-8x0.75 | Amazon | https://www.amazon.com/s?k=%238+x+3%2F4+wood+screw+pan+head | #8 x 3/4 in pan-head wall/anchor screw (flat-wall mount, 2x; optional if using Command strips) | 0.10

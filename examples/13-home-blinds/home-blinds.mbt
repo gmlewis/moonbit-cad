@@ -191,6 +191,13 @@ pub fn motor_kind_name(kind : BlindMotorKind) -> String {
 let gear_module_mm : Double = 1.0
 
 ///|
+/// Axial gap between the backplate and a motor's stator flange. The motor's
+/// rear-facing phase wires need room to bend out from behind the stator;
+/// a flush-mounted motor traps them against the backplate. The motor flange
+/// therefore bolts to four printed standoff posts on the backplate.
+let motor_standoff_mm : Double = 6.0
+
+///|
 /// Face width of the herringbone gear stage.
 let gear_face_mm : Double = 6.5
 
@@ -340,7 +347,9 @@ priv struct Layout {
 /// behind the two vertical tilt cords.
 fn blinds_layout(p : BlindsParams) -> Layout {
   let wall = p.wall_thickness_mm
-  let motor_face_x = wall + p.motor_length_mm()
+  // 6 mm standoff posts on the backplate give the motor's rear phase wires
+  // room to escape from behind the stator before turning into the pod.
+  let motor_face_x = wall + motor_standoff_mm + p.motor_length_mm()
   let half_wheel = p.capstan_width_mm / 2.0
   if p.uses_gearbox() {
     // 0.6 mm clearance after motor rotor cap + 1.2 mm gear_rib + 1.0 mm float
@@ -453,13 +462,24 @@ fn hex_segments(across_flats : Double) -> Array[@step_cad.ProfileSegment] {
 }
 
 ///|
+/// Rebuilds a body around a transformed copy of its node, recomputing the
+/// inertial and bounding box from the rotated/translated shape (the raw node
+/// swap would leave a stale 1 mm³ placeholder inertia behind).
+fn reframe_body(
+  body : @cad.BodyPart,
+  node : @step_cad.SceneNode,
+) -> @cad.BodyPart {
+  @cad.BodyPart::from_scene_node(node, density=body.density, part=body.part)
+}
+
+///|
 fn with_translation(
   body : @cad.BodyPart,
   x~ : Double = 0.0,
   y~ : Double = 0.0,
   z~ : Double = 0.0,
 ) -> @cad.BodyPart {
-  { ..body, node: body.node.translate(x~, y~, z~), }
+  reframe_body(body, body.node.translate(x~, y~, z~))
 }
 
 ///|
@@ -597,12 +617,7 @@ fn arc_plate(
     .as_shape()
     .with_name(name)
     .with_color(color)
-  let base = @cad.BodyPart::box_mm(name, 1.0, 1.0, 1.0, density~, color~)
-  let base = { ..base, node, }
-  match part {
-    Some(meta) => base.with_part(meta)
-    None => base
-  }
+  @cad.BodyPart::from_scene_node(node, density~, part~)
 }
 
 ///|
@@ -737,16 +752,18 @@ fn build_drive_wheel_oring() -> @cad.Component {
 }
 
 ///|
-/// Ø5 × 15 mm stainless compression spring (shown at its 6 mm working length)
-/// pushing a pinch idler arm inward toward the central drive wheel.
+/// Ø5 × 8 mm stainless compression spring (shown at its 4.5 mm installed
+/// length) pressing a pinch idler arm inward toward the central drive wheel.
+/// The spring seats between the side wall (inner face) and the arm's thumb-tab
+/// outer edge, keeping it coaxial with the tab under preload.
 fn build_idler_spring(name : String) -> @cad.Component {
   @cad.Component::new(
     name,
-    description="Ø5 x 15 mm compression spring applying constant pinch force to the idler roller",
+    description="Ø5 x 8 mm stainless compression spring applying constant pinch force to the idler roller",
   )
   .with_part(
     purchased_part(
-      "SPRING-5x15", "Ø5 x 15 mm stainless compression spring (pinch idler tension, 2x)",
+      "SPRING-5x8", "Ø5 x 8 mm stainless compression spring (pinch idler tension, 2x)",
       "Stainless steel", 0.25,
     ),
   )
@@ -755,7 +772,7 @@ fn build_idler_spring(name : String) -> @cad.Component {
       "\{name}_coil",
       5.0,
       3.6,
-      6.0,
+      4.5,
       density=@urdf.Density::steel(),
       color=steel_grey(),
       rx_deg=90.0,
@@ -791,38 +808,28 @@ fn build_wall_chassis(p : BlindsParams) -> @cad.Component {
     "PETG (Matte White)", 1.85,
   ).with_print_bed_orient(@cad.PrintBedOrient::RotateDeg(0.0, -90.0, 0.0))
 
+  // Stator-only 4× mounting pattern (world y, world z) matched to the motor.
+  let stator_pattern : Array[(Double, Double)] = match p.motor {
+    // CrocSee 30×30 mm square base: 24×24 mm square pattern
+    Micro3Ph => [(12.0, 12.0), (12.0, -12.0), (-12.0, 12.0), (-12.0, -12.0)]
+    // A2212 X-mount cross bracket: ±12 mm at ±45° (Ø34 mm bolt circle)
+    A2212 => [(12.0, 12.0), (12.0, -12.0), (-12.0, 12.0), (-12.0, -12.0)]
+    // 5010-360KV stator base: ±6.7 mm at ±45° (Ø19 mm bolt circle)
+    Bldc5010 => [(6.7, 6.7), (6.7, -6.7), (-6.7, 6.7), (-6.7, -6.7)]
+  }
   // Backplate holes: local (u, v) = (z_mid - world_z, world_y).
   // 1) Two #8 wall-anchor/drywall screw holes near the top corners (Y = ±26, Z = +22),
   //    clear of all 3 motors (r = 34.1 mm > 25 mm 5010 bell) and side/top walls.
   // 2) Ø10 mm center stator/shaft clearance hole at (Y = 0, Z = 0).
-  // 3) Stator-only 4× Ø3.2 mm M3 mounting pattern matched to the selected motor.
+  // 3) Ø3.2 mm M3 mounting pattern matched to the selected motor.
   let backplate_holes : Array[Array[@step_cad.ProfileSegment]] = [
     circle_segments_at(4.4, z_mid - 22.0, 26.0),
     circle_segments_at(4.4, z_mid - 22.0, -26.0),
     circle_segments_at(10.0, z_mid, 0.0),
   ]
-  match p.motor {
-    Micro3Ph =>
-      // CrocSee 30×30 mm square base: 24×24 mm square pattern (y = ±12, z = ±12)
-      for wz in [12.0, -12.0] {
-        for wy in [12.0, -12.0] {
-          backplate_holes.push(circle_segments_at(3.2, z_mid - wz, wy))
-        }
-      }
-    A2212 =>
-      // A2212 X-mount cross bracket: ±12 mm at ±45° (Ø34 mm bolt circle)
-      for wz in [12.0, -12.0] {
-        for wy in [12.0, -12.0] {
-          backplate_holes.push(circle_segments_at(3.2, z_mid - wz, wy))
-        }
-      }
-    Bldc5010 =>
-      // 5010-360KV stator base: ±6.7 mm at ±45° (Ø19 mm bolt circle)
-      for wz in [6.7, -6.7] {
-        for wy in [6.7, -6.7] {
-          backplate_holes.push(circle_segments_at(3.2, z_mid - wz, wy))
-        }
-      }
+  for pair in stator_pattern {
+    let (wy, wz) = pair
+    backplate_holes.push(circle_segments_at(3.2, z_mid - wz, wy))
   }
 
   let backplate = arc_plate(
@@ -855,8 +862,10 @@ fn build_wall_chassis(p : BlindsParams) -> @cad.Component {
     |> with_translation(x=wall, z=z_top - wall)
 
   // Open-front U-slotted bay divider (Z = -26..-23 mm).
-  // For 5010 (Ø50 mm bell extending to Z = -25 mm), add a rear relief notch
-  // so the spinning rotor bell never touches the divider.
+  // For 5010 (Ø50 mm bell reaching world X = wall + 6 mm standoff + 18 mm motor
+  // length = 27 mm), add a rear relief notch so the spinning rotor bell never
+  // touches the divider. All variants need one Ø12 mm wire-grommet hole so the
+  // power/I2C harness can pass from the electronics bay to the drive bay.
   let divider_outer = if geared {
     slotted_plate_segments(
       inner_d,
@@ -872,15 +881,21 @@ fn build_wall_chassis(p : BlindsParams) -> @cad.Component {
       cord_y,
       slot_half_w,
       slot_x_back,
-      rear_notch_depth=19.0,
+      rear_notch_depth=24.5,
       rear_notch_half_y=11.0,
     )
   }
+  // Ø12 mm wire-grommet hole (world X = 10.5 mm, Y = +14.5 mm) for the
+  // power/I2C harnesses between the electronics bay and the drive bay. It sits
+  // outside the 5010 notch (|Y| < 11) and clears the plate's back edge.
+  let divider_holes : Array[Array[@step_cad.ProfileSegment]] = [
+    circle_segments_at(12.0, 7.5, 14.5),
+  ]
   let bay_divider = arc_plate(
       "bay_divider",
       divider_outer,
       wall,
-      [],
+      divider_holes,
       @urdf.Density::petg(),
       matte_white(),
       Some(chassis_part),
@@ -905,23 +920,26 @@ fn build_wall_chassis(p : BlindsParams) -> @cad.Component {
     )
     |> with_translation(x=wall, z=z_bot)
 
-  // Side walls (full height) with M3 tension-screw pilot holes at (X = capstan_axis_x, Z = +11.5)
+  // Side walls (full height) with M3 tension-screw pilot holes at world
+  // (X = capstan_axis_x, Z = +11.5). The plate is rotated with rotate_x(-90),
+  // which maps local +v to world -z, so the local v coordinate for a target
+  // world z is `z_mid - z_target` (not `z_target - z_mid`).
   let side_wall_tension_x = lay.capstan_axis_x - wall
-  let side_wall_tension_z = 11.5 - z_mid
+  let side_wall_tension_v = z_mid - 11.5
   let make_side_wall = fn(name : String, y_back : Double) -> @cad.BodyPart {
     let plate = arc_plate(
       name,
       rect_segments(0.0, -h_total / 2.0, inner_d, h_total / 2.0),
       wall,
-      [circle_segments_at(2.6, side_wall_tension_x, side_wall_tension_z)],
+      [circle_segments_at(2.6, side_wall_tension_x, side_wall_tension_v)],
       @urdf.Density::petg(),
       matte_white(),
       Some(chassis_part),
     )
     // Plate is in local XY extruded along +Z; rotate -90 deg around X so
-    // local (u, v, w) -> world (u, w, v), then translate to (wall, y_back, z_mid).
+    // local (u, v, w) -> world (u + wall, w + y_back, z_mid - v).
     let node = plate.node.rotate_x(-90.0).translate(x=wall, y=y_back, z=z_mid)
-    { ..plate, node, }
+    reframe_body(plate, node)
   }
 
   let mut comp = @cad.Component::new(
@@ -933,12 +951,57 @@ fn build_wall_chassis(p : BlindsParams) -> @cad.Component {
     .with_param("pod_width_mm", "\{w}")
     .with_param("pod_depth_mm", "\{p.pod_depth_mm()}")
     .with_param("gear_ratio", "\{p.gear_ratio()}")
-    .add_body({ ..backplate, node: backplate_node, })
+    .add_body(reframe_body(backplate, backplate_node))
     .add_body(make_side_wall("side_wall_front", half_w - wall))
     .add_body(make_side_wall("side_wall_back", -half_w))
     .add_body(top_wall)
     .add_body(bay_divider)
     .add_body(bay_floor)
+  // Motor stator standoff posts: 6 mm tall so the motor's rear phase wires can
+  // escape behind the stator flange and bend into the pod. Ø9 mm post with a
+  // Ø2.5 mm self-tap pilot (M3) coaxial with the backplate's Ø3.2 mm clearance holes.
+  let mut post_i = 0
+  for pair in stator_pattern {
+    let (wy, wz) = pair
+    post_i = post_i + 1
+    comp = comp.add_body(
+      @cad.BodyPart::tube_mm(
+        "motor_standoff_\{post_i}",
+        9.0,
+        2.5,
+        motor_standoff_mm,
+        density=@urdf.Density::petg(),
+        color=matte_white(),
+        x_mm=wall + motor_standoff_mm / 2.0,
+        y_mm=wy,
+        z_mm=wz,
+        ry_deg=90.0,
+      ),
+    )
+  }
+  // Magnet glue pads: small pads on the front rim plane so the four chassis-side
+  // cover magnets have a full-face gluing surface (previously they overhung the
+  // side-wall edge with barely 2 mm of bearing). Pads span y = ±[25, 34] so they
+  // fuse with the side walls; x flush with the rim face at d_outer.
+  let rim_face_x = lay.cover_inner_x - 3.2
+  for side_sign in [-1.0, 1.0] {
+    for (suffix, pad_z) in [("top", 18.0), ("bottom", -70.0)] {
+      comp = comp.add_body(
+        @cad.BodyPart::box_mm(
+          "magnet_pad_\{suffix}_\{if side_sign > 0.0 { "r" } else { "l" }}",
+          3.5,
+          9.0,
+          10.0,
+          density=@urdf.Density::petg(),
+          color=matte_white(),
+          x_mm=rim_face_x - 1.75,
+          y_mm=side_sign * 29.5,
+          z_mm=pad_z,
+        ),
+      )
+    }
+  }
+  comp = comp
     // Two M3 pinch-idler pivot bosses at Y = ±25 mm, Z = -16 mm (anchored to side walls)
     .add_body(
       @cad.BodyPart::tube_mm(
@@ -1035,12 +1098,20 @@ fn build_wall_chassis(p : BlindsParams) -> @cad.Component {
           matte_white(),
           Some(chassis_part),
         )
-        { ..plate, node: plate_facing_x(plate.node, lay.gear_x0 - 2.2), }
+        reframe_body(plate, plate_facing_x(plate.node, lay.gear_x0 - 2.2))
       },
     )
   }
 
-  comp.add_mate_mm_deg("magnet_seat", x=0.0, y=0.0, z=0.0, axis=(1.0, 0.0, 0.0))
+  comp
+  .add_mate_mm_deg("magnet_seat", x=0.0, y=0.0, z=0.0, axis=(1.0, 0.0, 0.0))
+  .add_mate_mm_deg(
+    "cell_retainer_seat",
+    x=0.0,
+    y=0.0,
+    z=0.0,
+    axis=(1.0, 0.0, 0.0),
+  )
 }
 
 ///|
@@ -1390,7 +1461,7 @@ fn build_idler_arm(side : Double, p : BlindsParams) -> @cad.Component {
     description="Spring-loaded pinch idler arm carrying a 688-2RS roller at Y = ±22.5 mm, Z = 0",
   )
   .with_part(part)
-  .add_body({ ..arm_plate, node: arm_plate_node, })
+  .add_body(reframe_body(arm_plate, arm_plate_node))
   // Integral Ø7.9 mm bearing post for the 688-2RS roller (spans X = -2.5..+2.5)
   .add_body(
     @cad.BodyPart::cylinder_mm(
@@ -1514,7 +1585,7 @@ fn build_front_cover(p : BlindsParams) -> @cad.Component {
         Some(part),
       )
       let node = plate_facing_x(face.node, cover_inner).translate(z=z_mid)
-      { ..face, node, }
+      reframe_body(face, node)
     },
   )
   // Skirt walls overlapping the chassis rim (all clear of vertical cords at X = capstan_axis_x)
@@ -1596,8 +1667,9 @@ fn build_front_cover(p : BlindsParams) -> @cad.Component {
 }
 
 ///|
-/// ESP32-C3 SuperMini with its RF shield can, mounted in the rear of the
-/// electronics bay (`X ∈ [4.2, 8.0 mm]`, well behind the vertical cords).
+/// ESP32-C3 SuperMini with its RF shield can, mounted flush on the backplate
+/// (`X ∈ [3.0, 6.8 mm]`, well behind the vertical cords). Retained with VHB
+/// foam tape (the board has no mounting holes).
 fn build_esp32() -> @cad.Component {
   let meta = purchased_part(
     "MCU-ESP32-C3-MINI", "ESP32-C3 SuperMini Wi-Fi/BLE/ESP-NOW MCU (~45 uA deep sleep, 22.5x18 mm)",
@@ -1616,7 +1688,7 @@ fn build_esp32() -> @cad.Component {
       22.5,
       density=@urdf.Density::fr4_pcb(),
       color=pcb_dark_blue(),
-      x_mm=5.0,
+      x_mm=3.8,
       y_mm=15.0,
       z_mm=-64.0,
     ),
@@ -1629,7 +1701,7 @@ fn build_esp32() -> @cad.Component {
       12.0,
       density=@urdf.Density::aluminum_6061(),
       color=alu_silver(),
-      x_mm=6.9,
+      x_mm=5.7,
       y_mm=15.0,
       z_mm=-60.5,
     ),
@@ -1648,8 +1720,9 @@ fn build_esp32() -> @cad.Component {
 }
 
 ///|
-/// SimpleFOC Mini (DRV8313) 3-phase driver, mounted in the rear of the
-/// electronics bay (`X ∈ [4.2, 7.3 mm]`, well behind the vertical cords).
+/// SimpleFOC Mini (DRV8313) 3-phase driver, mounted flush on the backplate
+/// (`X ∈ [3.0, 6.1 mm]`, well behind the vertical cords). Retained with VHB
+/// foam tape (the board has no mounting holes).
 fn build_simplefoc() -> @cad.Component {
   let meta = purchased_part(
     "DRV-SIMPLEFOC-MINI", "SimpleFOC Mini (DRV8313) 3-phase BLDC driver with Hi-Z nSLEEP pin (26x21 mm)",
@@ -1668,7 +1741,7 @@ fn build_simplefoc() -> @cad.Component {
       26.0,
       density=@urdf.Density::fr4_pcb(),
       color=pcb_green(),
-      x_mm=5.0,
+      x_mm=3.8,
       y_mm=15.0,
       z_mm=-39.5,
     ),
@@ -1681,7 +1754,7 @@ fn build_simplefoc() -> @cad.Component {
       6.0,
       density=@urdf.Density::abs(),
       color=motor_black(),
-      x_mm=6.6,
+      x_mm=5.35,
       y_mm=15.0,
       z_mm=-39.5,
     ),
@@ -1820,7 +1893,7 @@ fn build_battery_pack() -> @cad.Component {
       color=cell_blue(),
       x_mm=11.5,
       y_mm=-22.5,
-      z_mm=-55.0,
+      z_mm=-56.0,
     ),
   )
   .add_body(
@@ -1832,12 +1905,63 @@ fn build_battery_pack() -> @cad.Component {
       color=cell_blue(),
       x_mm=11.5,
       y_mm=-7.0,
-      z_mm=-55.0,
+      z_mm=-56.0,
     ),
   )
   .add_port(
     @cad.Port::new("vbat", @cad.PortKind::Power, spec="7.4V nom (6.0-8.4V), 2S"),
   )
+  .add_mate_mm_deg("mount", x=0.0, y=0.0, z=0.0, axis=(1.0, 0.0, 0.0))
+}
+
+///|
+/// VHB acrylic foam mounting tape for the two tape-mounted PCBs (ESP32-C3
+/// SuperMini and SimpleFOC Mini) against the chassis backplate. The boards
+/// have no mounting holes, so foam tape is the mounting method; the tape adds
+/// a few BOM cents and no geometry.
+fn build_vhb_tape() -> @cad.Component {
+  @cad.Component::new(
+    "vhb_tape",
+    description="VHB acrylic foam mounting tape (board mounting for the ESP32-C3 and SimpleFOC Mini)",
+  )
+  .with_part(
+    purchased_part(
+      "TAPE-VHB-20", "3M VHB acrylic foam mounting tape, 19 mm wide (ESP32 / SimpleFOC Mini mounting, cell retainer bar, 1 roll)",
+      "Acrylic foam", 4.50,
+    ),
+  )
+  .add_mate_mm_deg("mount", x=0.0, y=0.0, z=0.0, axis=(1.0, 0.0, 0.0))
+}
+
+///|
+/// Retainer bar holding the two upright 14500 cells so they cannot walk out
+/// of the pod. The bar rests on the cell tops with a small clearance and is
+/// bonded to the backplate with VHB foam tape; it drops in above the cells
+/// and presses down on them.
+fn build_cell_retainer() -> @cad.Component {
+  let part = printed_part(
+    "HB-CELL-RETAINER-01", "Retainer bar for the two 14500 cells (PETG); bonded to the backplate with VHB tape",
+    "PETG (Matte White)", 0.20,
+  )
+  let plate = arc_plate(
+    "cell_retainer_plate",
+    rect_segments(0.0, -30.8, 4.5, 0.8),
+    16.0,
+    [],
+    @urdf.Density::petg(),
+    matte_white(),
+    Some(part),
+  )
+  // rotate_y(90) maps local (u, v, w) to world (w, v, -u); the translate then
+  // puts the bar at world x = 3..19, y = -30.8..0.8, z = -30.8..-26.3 (flat on
+  // the cell tops with a 0.2 mm clearance, just below the bay divider).
+  let node = plate.node.rotate_y(90.0).translate(x=3.0, z=-26.3)
+  @cad.Component::new(
+    "cell_retainer",
+    description="Retainer bar holding the two 14500 cells in place (VHB tape, 2 cells)",
+  )
+  .with_part(part)
+  .add_body(reframe_body(plate, node))
   .add_mate_mm_deg("mount", x=0.0, y=0.0, z=0.0, axis=(1.0, 0.0, 0.0))
 }
 
@@ -2141,6 +2265,8 @@ pub fn build_home_blinds(
   let motor = build_motor(params)
   let battery = build_battery_pack()
   let electronics = build_electronics_stack()
+  let retainer = build_cell_retainer()
+  let tape = build_vhb_tape()
   let cover = build_front_cover(params)
   let idler_l = build_idler_arm(-1.0, params)
   let idler_r = build_idler_arm(1.0, params)
@@ -2175,7 +2301,15 @@ pub fn build_home_blinds(
 
   let mut root = chassis
     // Motor stationary stator flange bolts straight to chassis_backplate
-    .add_mate_mm_deg("motor_mount", x=wall, y=0.0, z=0.0, axis=(1.0, 0.0, 0.0))
+    // Motor stationary stator flange bolts to the chassis backplate through
+    // the 6 mm standoff posts (wire clearance behind the stator).
+    .add_mate_mm_deg(
+      "motor_mount",
+      x=wall + motor_standoff_mm,
+      y=0.0,
+      z=0.0,
+      axis=(1.0, 0.0, 0.0),
+    )
     // Gear cartridge seat (cartridge axis along X)
     .add_mate_mm_deg(
       "gear_seat",
@@ -2236,18 +2370,19 @@ pub fn build_home_blinds(
       z=-16.0,
       axis=(1.0, 0.0, 0.0),
     )
-    // Left and right pinch compression springs between side walls and idler arms
+    // Left and right pinch compression springs seated between the side walls
+    // (inner face at |y| = 31) and the idler thumb tabs (outer face at |y| = 26.5)
     .add_mate_mm_deg(
       "idler_spring_seat_l",
       x=lay.capstan_axis_x,
-      y=-28.0,
+      y=-28.75,
       z=11.5,
       axis=(1.0, 0.0, 0.0),
     )
     .add_mate_mm_deg(
       "idler_spring_seat_r",
       x=lay.capstan_axis_x,
-      y=28.0,
+      y=28.75,
       z=11.5,
       axis=(1.0, 0.0, 0.0),
     )
@@ -2306,13 +2441,13 @@ pub fn build_home_blinds(
         @cad.FastenerKind::Screw,
         thread="M3",
         length_mm=8.0,
-        engagement_mm=4.5,
+        engagement_mm=6.0,
         quantity=4,
         torque_nm=0.6,
         references=[motor_comp_name, "wall_chassis"],
         part=Some(
           purchased_part(
-            "ISO4762-M3x8", "ISO 4762 M3 x 8 mm socket-head cap screw (stator-only motor mount, 4x)",
+            "ISO4762-M3x8", "ISO 4762 M3 x 8 mm socket-head cap screw (motor stator mount 4x; ring anti-rotation 1x on geared)",
             "Steel 8.8", 0.05,
           ),
         ),
@@ -2323,15 +2458,15 @@ pub fn build_home_blinds(
         "idler_pivot_screws",
         @cad.FastenerKind::Screw,
         thread="M3",
-        length_mm=16.0,
-        engagement_mm=6.0,
+        length_mm=10.0,
+        engagement_mm=3.5,
         quantity=2,
         torque_nm=0.4,
         references=["wall_chassis", "idler_arm_l", "idler_arm_r"],
         part=Some(
           purchased_part(
-            "ISO4762-M3x16", "ISO 4762 M3 x 16 mm socket-head cap screw (pinch idler arm pivots, 2x)",
-            "Steel 8.8", 0.07,
+            "ISO4762-M3x10", "ISO 4762 M3 x 10 mm socket-head cap screw (pinch idler arm pivots 2x; drive-wheel / rotor retention)",
+            "Steel 8.8", 0.06,
           ),
         ),
       ),
@@ -2606,6 +2741,22 @@ pub fn build_home_blinds(
       explode=Some(@cad.ExplodeSpec::offset_mm(dx=66.0, dy=0.0, dz=10.0)),
     )
     .attach(
+      "cell_retainer_joint",
+      parent_mate="cell_retainer_seat",
+      retainer,
+      child_mate="mount",
+      spec=@cad.JointSpec::fixed(),
+      explode=Some(@cad.ExplodeSpec::offset_mm(dx=0.0, dy=0.0, dz=-48.0)),
+    )
+    .attach(
+      "tape_mount_joint",
+      parent_mate="electronics_bay",
+      tape,
+      child_mate="mount",
+      spec=@cad.JointSpec::merge_rigid(),
+      bom_external=true,
+    )
+    .attach(
       "cover_mount_joint",
       parent_mate="cover_mount",
       cover,
@@ -2665,7 +2816,7 @@ pub fn build_home_blinds(
         to_component="as5600_encoder",
         to_port="i2c",
         gauge_awg=28,
-        length_mm=95.0,
+        length_mm=140.0,
       ),
     )
     .add_control_binding(
