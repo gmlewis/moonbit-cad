@@ -971,7 +971,7 @@ priv struct ExplodeTreeCtx {
   regressions : Array[(String, Int32, Int32)]
   non_finite : Array[String]
   duplicates : Array[String]
-  seen : Array[String]
+  seen : Map[String, Bool]
 }
 
 ///|
@@ -989,7 +989,7 @@ fn walk_explode_tree(
   if ctx.seen.contains(comp.name) {
     ctx.duplicates.push(comp.name)
   } else {
-    ctx.seen.push(comp.name)
+    ctx.seen.set(comp.name, true)
   }
   for att in comp.attachments {
     let child_offset = ctx.offsets
@@ -1075,7 +1075,7 @@ pub fn Component::explode_diagnostics(
     regressions: [],
     non_finite: [],
     duplicates: [],
-    seen: [],
+    seen: Map([]),
   }
   walk_explode_tree(self, None, ctx)
   {

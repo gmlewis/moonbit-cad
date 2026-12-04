@@ -59,6 +59,7 @@ SHAFT-12.7x48.2 | OnlineMetals | https://www.onlinemetals.com/en/buy/stainless-s
 SHAFT-12.7x72.8 | OnlineMetals | https://www.onlinemetals.com/en/buy/stainless-steel/1-2-dia-round-stainless-steel-rod-303-12-long-1-piece/pid/mp-00000673 | Same 1/2 in 303 stainless rod; cut to 72.8 mm | 19.99
 SHAFT-12.7x74.8 | OnlineMetals | https://www.onlinemetals.com/en/buy/stainless-steel/1-2-dia-round-stainless-steel-rod-303-12-long-1-piece/pid/mp-00000673 | Same 1/2 in 303 stainless rod; cut to 74.8 mm | 19.99
 DOWEL-3.0x12.0 | McMaster-Carr | https://www.mcmaster.com/products/dowel-pins/metric-dowel-pins/ | 3 x 12 mm DIN 7 / ISO 2338 hardened steel dowel pins | 0.35
+DOWEL-8x16 | McMaster-Carr | https://www.mcmaster.com/91595A558/ | 8 x 20 mm DIN 6325 hardened pins, 10-pack; cut to 16 mm | 1.50
 DOWEL-8x18.5 | McMaster-Carr | https://www.mcmaster.com/91595A558/ | 8 x 20 mm DIN 6325 hardened pins, 10-pack; cut to 18.5 mm | 1.50
 DOWEL-8x22.5 | McMaster-Carr | https://www.mcmaster.com/91595A564/ | 8 x 24 mm DIN 6325 hardened pins, 10-pack; cut to 22.5 mm | 1.50
 DOWEL-12.7x18.5 | Amazon | https://www.amazon.com/Dowel-Pin-Alloy-STL-Pk10/dp/B083H48859 | 1/2 x 3/4 in hardened dowel pins, 10-pack; 0.55 mm longer than modeled | 1.50

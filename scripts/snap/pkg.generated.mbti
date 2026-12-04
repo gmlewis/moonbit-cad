@@ -1,0 +1,15 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "gmlewis/cad/scripts/snap"
+
+// Values
+pub fn snap_camera((Double, Double, Double), (Double, Double, Double), Double, Double, Double) -> String
+
+pub fn snap_grow((Double, Double, Double), (Double, Double, Double), (Double, Double, Double), (Double, Double, Double)) -> ((Double, Double, Double), (Double, Double, Double))
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits

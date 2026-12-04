@@ -957,6 +957,8 @@ fn build_wall_chassis(p : BlindsParams) -> @cad.Component {
     .add_body(top_wall)
     .add_body(bay_divider)
     .add_body(bay_floor)
+
+  //
   // Motor stator standoff posts: 6 mm tall so the motor's rear phase wires can
   // escape behind the stator flange and bend into the pod. Ø9 mm post with a
   // Ø2.5 mm self-tap pilot (M3) coaxial with the backplate's Ø3.2 mm clearance holes.
@@ -979,6 +981,8 @@ fn build_wall_chassis(p : BlindsParams) -> @cad.Component {
       ),
     )
   }
+
+  //
   // Magnet glue pads: small pads on the front rim plane so the four chassis-side
   // cover magnets have a full-face gluing surface (previously they overhung the
   // side-wall edge with barely 2 mm of bearing). Pads span y = ±[25, 34] so they
@@ -1001,6 +1005,8 @@ fn build_wall_chassis(p : BlindsParams) -> @cad.Component {
       )
     }
   }
+
+  //
   comp = comp
     // Two M3 pinch-idler pivot bosses at Y = ±25 mm, Z = -16 mm (anchored to side walls)
     .add_body(
@@ -1952,10 +1958,14 @@ fn build_cell_retainer() -> @cad.Component {
     matte_white(),
     Some(part),
   )
+
+  //
   // rotate_y(90) maps local (u, v, w) to world (w, v, -u); the translate then
   // puts the bar at world x = 3..19, y = -30.8..0.8, z = -30.8..-26.3 (flat on
   // the cell tops with a 0.2 mm clearance, just below the bay divider).
   let node = plate.node.rotate_y(90.0).translate(x=3.0, z=-26.3)
+
+  //
   @cad.Component::new(
     "cell_retainer",
     description="Retainer bar holding the two 14500 cells in place (VHB tape, 2 cells)",

@@ -299,10 +299,23 @@ pub fn ExplodeStack::group(
 }
 
 ///|
-/// A node's Z extent in the assembled design, in millimeters.
-fn z_span(node : @step_cad.SceneNode) -> (Double, Double) {
-  let (_, _, _, _, z0, z1) = node.bounding_box()
-  (z0, z1)
+/// A node's full bounding box in the assembled design. Kept internal so one
+/// pass computes both the Z span used for layer placement and the center used
+/// by `to_offsets()`.
+priv struct NodeBounds {
+  lo : Double
+  hi : Double
+  center : (Double, Double, Double)
+}
+
+///|
+fn node_bounds(node : @step_cad.SceneNode) -> NodeBounds {
+  let (x0, x1, y0, y1, z0, z1) = node.bounding_box()
+  {
+    lo: z0,
+    hi: z1,
+    center: ((x0 + x1) / 2.0, (y0 + y1) / 2.0, (z0 + z1) / 2.0),
+  }
 }
 
 ///|
@@ -418,6 +431,7 @@ priv struct ExplodeComputation {
   anchor_names : Array[String]
   anchor_min : Double
   anchor_max : Double
+  centers : Array[(Double, Double, Double)]
 }
 
 ///|
@@ -445,12 +459,16 @@ fn ExplodeStack::compute(
   let buckets : Array[Int32] = []
   let is_anchor : Array[Bool] = []
   let anchor_names : Array[String] = []
+  let centers : Array[(Double, Double, Double)] = []
   let mut anchor_has = false
   let mut anchor_min = 0.0
   let mut anchor_max = 0.0
 
   for node in design.nodes() {
-    let (lo, hi) = z_span(node)
+    let bounds = node_bounds(node)
+    centers.push(bounds.center)
+    let lo = bounds.lo
+    let hi = bounds.hi
     let mut anchor = false
     for pat in self.anchor_patterns {
       if node.name.contains(pat) {
@@ -596,7 +614,16 @@ fn ExplodeStack::compute(
     })
   }
 
-  { above, below, buckets, is_anchor, anchor_names, anchor_min, anchor_max, }
+  {
+    above,
+    below,
+    buckets,
+    is_anchor,
+    anchor_names,
+    anchor_min,
+    anchor_max,
+    centers,
+  }
 }
 
 ///|
@@ -617,21 +644,22 @@ pub fn ExplodeStack::offsets(
   self : ExplodeStack,
   design : @step_cad.Design,
 ) -> Array[(String, (Double, Double, Double))] raise ExplodeError {
-  let diag = self.diagnostics(design)
+  let comp = self.compute(design)
+  let diag = self.diagnostics_from(design, comp)
   if !diag.is_ok() {
     raise ExplodeError(diagnostics_message(diag))
   }
-  self.offsets_unchecked(design)
+  offsets_from(comp, design)
 }
 
 ///|
-/// Computes offsets without validating. Used by `offsets()` after its check
-/// and by `apply()` after its own check; not part of the public API.
-fn ExplodeStack::offsets_unchecked(
-  self : ExplodeStack,
+/// Derives offsets from an existing computation. Used by `offsets()` after
+/// its validation and by `apply()`/`to_offsets()` to avoid recomputing the
+/// (bounding-box-heavy) classification pass.
+fn offsets_from(
+  comp : ExplodeComputation,
   design : @step_cad.Design,
 ) -> Array[(String, (Double, Double, Double))] {
-  let comp = self.compute(design)
   let nodes = design.nodes()
   let out : Array[(String, (Double, Double, Double))] = []
   for i in 0..<nodes.length() {
@@ -694,7 +722,16 @@ pub fn ExplodeStack::placements(
   self : ExplodeStack,
   design : @step_cad.Design,
 ) -> Array[LayerPlacement] {
-  let comp = self.compute(design)
+  self.placements_from(self.compute(design))
+}
+
+///|
+/// Derives placements from an existing computation, so callers that already
+/// paid for `compute()` do not pay for it twice.
+fn ExplodeStack::placements_from(
+  self : ExplodeStack,
+  comp : ExplodeComputation,
+) -> Array[LayerPlacement] {
   let out : Array[LayerPlacement] = []
   let mut b = comp.below.length()
   while b > 0 {
@@ -814,13 +851,23 @@ fn ExplodeStack::is_allowed(self : ExplodeStack, name : String) -> Bool {
 }
 
 ///|
-/// Verifies the stack against a design without raising. `offsets()` keeps its
-/// Historical silent behavior is gone; `offsets()` now fails loudly.
+/// Verifies the stack against a design without raising. `offsets()` raises on
+/// a diagnostic failure.
 pub fn ExplodeStack::diagnostics(
   self : ExplodeStack,
   design : @step_cad.Design,
 ) -> ExplodeDiagnostics {
-  let comp = self.compute(design)
+  self.diagnostics_from(design, self.compute(design))
+}
+
+///|
+/// Diagnostics derived from an existing computation, so callers that already
+/// paid for `compute()` do not pay for it twice.
+fn ExplodeStack::diagnostics_from(
+  self : ExplodeStack,
+  design : @step_cad.Design,
+  comp : ExplodeComputation,
+) -> ExplodeDiagnostics {
   let nodes = design.nodes()
   let unmatched : Array[String] = []
   for i in 0..<nodes.length() {
@@ -1125,8 +1172,8 @@ pub fn ExplodeStack::plan_json(
   example~ : String = "",
 ) -> String {
   let comp = self.compute(design)
-  let diag = self.diagnostics(design)
-  let ps = self.placements(design)
+  let diag = self.diagnostics_from(design, comp)
+  let ps = self.placements_from(comp)
   json_object([
     ("schema", @json.Json::string("gmlewis/cad/explode-plan@1")),
     ("example", @json.Json::string(example)),
@@ -1206,11 +1253,11 @@ pub fn ExplodeStack::apply(
   self : ExplodeStack,
   design : @step_cad.Design,
 ) -> @step_cad.Design raise ExplodeError {
-  let diag = self.diagnostics(design)
+  let comp = self.compute(design)
+  let diag = self.diagnostics_from(design, comp)
   if !diag.is_ok() {
     raise ExplodeError(diagnostics_message(diag))
   }
-  let comp = self.compute(design)
   let nodes = design.nodes()
   let mut out = @step_cad.Design::new(
     name=design.name,
@@ -1251,7 +1298,11 @@ pub fn ExplodeStack::to_offsets(
   design : @step_cad.Design,
 ) -> ExplodeOffsets raise ExplodeError {
   let comp = self.compute(design)
-  let offsets = self.offsets(design)
+  let diag = self.diagnostics_from(design, comp)
+  if !diag.is_ok() {
+    raise ExplodeError(diagnostics_message(diag))
+  }
+  let offsets = offsets_from(comp, design)
   let nodes = design.nodes()
   let out : Array[ExplodeOffsetNode] = []
   for i in 0..<nodes.length() {
@@ -1263,8 +1314,7 @@ pub fn ExplodeStack::to_offsets(
     } else {
       None
     }
-    let (x0, x1, y0, y1, z0, z1) = nodes[i].bounding_box()
-    let center = ((x0 + x1) / 2.0, (y0 + y1) / 2.0, (z0 + z1) / 2.0)
+    let center = comp.centers[i]
     let node = match color {
       Some(c) =>
         ExplodeOffsetNode::new(
@@ -1282,5 +1332,5 @@ pub fn ExplodeStack::to_offsets(
     }
     out.push(node)
   }
-  ExplodeOffsets::coaxial(out, layers=self.placements(design))
+  ExplodeOffsets::coaxial(out, layers=self.placements_from(comp))
 }

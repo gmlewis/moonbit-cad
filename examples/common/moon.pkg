@@ -13,4 +13,5 @@ import {
   "moonbitlang/async/process",
   "moonbitlang/core/env",
   "moonbitlang/core/math",
+  "moonbitlang/core/string",
 }

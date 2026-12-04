@@ -113,6 +113,13 @@ pub(all) struct OutputPaths {
   validate : Bool
   validate_meshes : Bool
   check_explode : Bool
+  audit : Bool
+  audit_filter : String
+  holes : Bool
+  min_wall_mm : Double
+  fit : Bool
+  fit_near : String
+  fit_radius_mm : Double
 }
 pub fn OutputPaths::assembly_detail_level(Self) -> @gmlewis/step/components/common.DetailLevel?
 pub fn OutputPaths::detail_level(Self) -> @gmlewis/step/components/common.DetailLevel

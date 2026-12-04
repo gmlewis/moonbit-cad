@@ -71,6 +71,20 @@ pub(all) struct OutputPaths {
   validate_meshes : Bool
   /// False when `--no-check-explode` was passed; otherwise true, running scripts/check_explode.py on the generated build package.
   check_explode : Bool
+  /// True when `--audit` was passed; print every body's world bounding box and mass, and check for stale inertials.
+  audit : Bool
+  /// Substring selecting which bodies `--audit` lists by link, body, or part name; empty lists all (`--audit-filter`).
+  audit_filter : String
+  /// True when `--holes` was passed; print the world position of every profile hole and check each extruded profile.
+  holes : Bool
+  /// Thinnest wall, in millimeters, accepted around a hole before `--holes` advises (`--min-wall`, default 0.6).
+  min_wall_mm : Double
+  /// True when `--fit` was passed; run the exact OCCT interference check on world-posed per-link STEP files.
+  fit : Bool
+  /// Substring naming bodies for `--fit-near`; lists every body whose bounding box lies within `--fit-radius` of them.
+  fit_near : String
+  /// Search radius, in millimeters, for `--fit-near` (`--fit-radius`, default 2).
+  fit_radius_mm : Double
 }
 
 ///|
@@ -438,7 +452,57 @@ pub fn with_output_args(spec : Map[String, @cli.Arg]) -> Map[String, @cli.Arg] {
     "no-check-explode",
     @cli.flag(help="Skip explode plan validation for --package output"),
   )
+  spec.set(
+    "audit",
+    @cli.flag(
+      help="Print every body's world bounding box and mass, flag stale placeholder inertials, and list bodies that touch nothing",
+    ),
+  )
+  spec.set(
+    "audit-filter",
+    @cli.opt_string(
+      help="Only list bodies whose link, body, or part name contains this text (--audit)",
+    ),
+  )
+  spec.set(
+    "holes",
+    @cli.flag(
+      help="Print the world entry/exit center of every profile hole and reject holes that cross a profile boundary",
+    ),
+  )
+  spec.set(
+    "min-wall",
+    @cli.opt_string(
+      help="Thinnest wall in mm accepted around a hole before --holes advises (default 0.6)",
+    ),
+  )
+  spec.set(
+    "fit",
+    @cli.flag(
+      help="Run scripts/check_interferences.py on world-posed per-link STEP files (exact OCCT overlap check)",
+    ),
+  )
+  spec.set(
+    "fit-near",
+    @cli.opt_string(
+      help="List every body whose bounding box lies within --fit-radius of the bodies matching this text",
+    ),
+  )
+  spec.set(
+    "fit-radius",
+    @cli.opt_string(help="Search radius in mm for --fit-near (default 2)"),
+  )
   spec
+}
+
+///|
+/// Reads an optional numeric CLI flag, falling back to `default` when the
+/// flag is absent or not a number.
+fn cli_double(args : @cli.Args, name : String, default : Double) -> Double {
+  match args.string_opt(name) {
+    Some(text) => @string.parse_double(text.trim()) catch { _ => default }
+    None => default
+  }
 }
 
 ///|
@@ -477,6 +541,13 @@ pub fn output_paths(args : @cli.Args) -> OutputPaths {
     validate: args.flag("validate"),
     validate_meshes: args.flag("validate-meshes"),
     check_explode: !args.flag("no-check-explode"),
+    audit: args.flag("audit"),
+    audit_filter: args.string_opt("audit-filter").unwrap_or(""),
+    holes: args.flag("holes"),
+    min_wall_mm: cli_double(args, "min-wall", 0.6),
+    fit: args.flag("fit"),
+    fit_near: args.string_opt("fit-near").unwrap_or(""),
+    fit_radius_mm: cli_double(args, "fit-radius", 2.0),
   }
 }
 
@@ -846,6 +917,89 @@ fn explode_offsets_json(
 }
 
 ///|
+/// Writes one world-posed STEP file per link into `dir`, the form the exact
+/// interference check needs (the `--bundle` parts are link-local instead).
+async fn write_posed_parts(
+  comp : @cad.Component,
+  robot : @urdf.Robot,
+  dir : String,
+  joint_positions~ : Map[String, Double],
+) -> Unit {
+  @fs.mkdir(dir, recursive=true, allow_exist=true)
+  let (links, _, _) = comp.compile_links()
+  let fk = robot.forward_kinematics(joint_positions~)
+
+  //
+  for link in links {
+    let world = fk.get(link.name).unwrap_or(@urdf.Transform::identity())
+    let mut design = @step_cad.Design::new(name=link.name).with_documentation(
+      cad_version_line(),
+    )
+
+    //
+    for body in link.bodies {
+      design = design.add(
+        @cad.transform_scene_node_urdf(body.node, world).with_name(
+          link.name + "_" + body.name,
+        ),
+      )
+    }
+    design.write_step_file(Some(dir + "/" + link.name + ".step"))
+  }
+}
+
+///|
+/// Runs scripts/check_interferences.py on world-posed per-link STEP files and
+/// removes the temporary files afterwards. Returns false when any two solids
+/// share positive volume.
+async fn run_fit_check(
+  comp : @cad.Component,
+  robot : @urdf.Robot,
+  joint_positions~ : Map[String, Double],
+) -> Bool {
+  let dir = "/tmp/" + robot.name + "-fit-posed"
+  write_posed_parts(comp, robot, dir, joint_positions~)
+
+  //
+  @cli.eprintln(
+    "fit: python3 scripts/check_interferences.py --parts-dir " + dir,
+  )
+  let code = @process.run("python3", [
+    "scripts/check_interferences.py", "--parts-dir", dir,
+  ])
+
+  //
+  let (links, _, _) = comp.compile_links()
+  for link in links {
+    @fs.remove(dir + "/" + link.name + ".step", allow_missing=true)
+  }
+
+  //
+  if code != 0 {
+    @cli.eprintln("error: solids share positive volume (see overlap list)")
+    return false
+  }
+  true
+}
+
+///|
+/// Prints a design check report to stdout and its error count to stderr.
+async fn print_check_report(title : String, report : @cad.CheckReport) -> Unit {
+  println("=== " + title + " ===")
+  println(report.text)
+
+  //
+  @cli.eprintln(
+    title +
+    ": " +
+    report.errors.to_string() +
+    " error(s), " +
+    report.warnings.to_string() +
+    " advisory",
+  )
+}
+
+///|
 /// Validates the component's robot, then writes every requested output.
 ///
 /// When `example_dir` is given, the shared supplier catalog and that example's
@@ -903,6 +1057,38 @@ pub async fn write_output(
       indeterminate.to_string() +
       " indeterminate",
     )
+  }
+  let mut design_errors = 0
+  if output.audit {
+    let report = comp.audit_report(filter=output.audit_filter, joint_positions~)
+    print_check_report("audit", report)
+    design_errors = design_errors + report.errors
+  }
+  if output.fit_near != "" {
+    let report = comp.audit_neighbors(
+      output.fit_near,
+      radius_mm=output.fit_radius_mm,
+      joint_positions~,
+    )
+    print_check_report("near " + output.fit_near, report)
+    design_errors = design_errors + report.errors
+  }
+  if output.holes {
+    let report = comp.hole_report(
+      min_wall_mm=output.min_wall_mm,
+      joint_positions~,
+    )
+    print_check_report("holes", report)
+    design_errors = design_errors + report.errors
+  }
+  if output.fit && !run_fit_check(comp, robot, joint_positions~) {
+    design_errors = design_errors + 1
+  }
+  if design_errors > 0 {
+    @cli.eprintln(
+      "error: design checks found " + design_errors.to_string() + " error(s)",
+    )
+    abort("")
   }
   let bed = output.print_bed()
   if output.inspect_json && output.build_package is None {
@@ -1079,25 +1265,7 @@ pub async fn write_output(
     None => ()
   }
   match output.posed_parts {
-    Some(dir) => {
-      @fs.mkdir(dir, recursive=true, allow_exist=true)
-      let (links, _, _) = comp.compile_links()
-      let fk = robot.forward_kinematics(joint_positions~)
-      for link in links {
-        let world = fk.get(link.name).unwrap_or(@urdf.Transform::identity())
-        let mut design = @step_cad.Design::new(name=link.name).with_documentation(
-          cad_version_line(),
-        )
-        for body in link.bodies {
-          design = design.add(
-            @cad.transform_scene_node_urdf(body.node, world).with_name(
-              link.name + "_" + body.name,
-            ),
-          )
-        }
-        design.write_step_file(Some(dir + "/" + link.name + ".step"))
-      }
-    }
+    Some(dir) => write_posed_parts(comp, robot, dir, joint_positions~)
     None => ()
   }
   match output.print_parts {
@@ -1145,7 +1313,7 @@ pub async fn write_output(
       }
       @fs.mkdir(dir + "/printable", recursive=true, allow_exist=true)
       write_provenance_json(dir, comp)
-      let written : Array[String] = []
+      let written : Map[String, Bool] = Map([])
       for file in comp.build_package_files(bed~, joint_positions~) {
         let full_path = dir + "/" + file.path
         match file.path.rev_find("/") {
@@ -1157,7 +1325,7 @@ pub async fn write_output(
           None => ()
         }
         @step_cad.write_text_file(file.content, Some(full_path))
-        written.push(file.path)
+        written.set(file.path, true)
       }
       for part in comp.printable_parts() {
         let rel = "printable/" +

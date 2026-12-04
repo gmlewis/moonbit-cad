@@ -293,7 +293,7 @@ fn printable_part_map(
 /// once.
 pub fn Component::printable_parts(self : Component) -> Array[PrintablePart] {
   let out : Array[PrintablePart] = []
-  let seen : Array[String] = []
+  let seen : Map[String, Bool] = Map([])
   self.collect_printable_parts(out, seen)
   out
 }
@@ -362,14 +362,14 @@ fn make_printable_part(
 fn Component::collect_printable_parts(
   self : Component,
   out : Array[PrintablePart],
-  seen : Array[String],
+  seen : Map[String, Bool],
 ) -> Unit {
   match self.part {
     Some(meta) =>
       if is_fabricated_part(meta) &&
         self.bodies.length() > 0 &&
         !seen.contains(meta.part_number) {
-        seen.push(meta.part_number)
+        seen.set(meta.part_number, true)
         let doc = print_settings_doc(self, meta, self.format_documentation())
         out.push(make_printable_part(self.name, doc, self.bodies, meta))
       }
@@ -379,7 +379,7 @@ fn Component::collect_printable_parts(
     match body.part {
       Some(meta) =>
         if is_fabricated_part(meta) && !seen.contains(meta.part_number) {
-          seen.push(meta.part_number)
+          seen.set(meta.part_number, true)
           let doc = print_settings_doc(self, meta, self.format_documentation())
           out.push(make_printable_part(self.name, doc, self.bodies, meta))
         }
@@ -1028,13 +1028,13 @@ fn collect_name_key(
   component : Component,
   procedure : String,
   out : Array[(String, String)],
-  seen : Array[String],
+  seen : Map[String, Bool],
 ) -> Unit {
   let name = component.name
   if procedure.contains(name) && !seen.contains(name) {
     match component.part {
       Some(meta) => {
-        seen.push(name)
+        seen.set(name, true)
         out.push((name, meta.part_number + " — " + meta.description))
       }
       None => {
@@ -1049,7 +1049,7 @@ fn collect_name_key(
           }
         }
         if first != "" {
-          seen.push(name)
+          seen.set(name, true)
           out.push((name, first))
         }
       }
@@ -1059,7 +1059,7 @@ fn collect_name_key(
     if procedure.contains(body.name) && !seen.contains(body.name) {
       match body.part {
         Some(meta) => {
-          seen.push(body.name)
+          seen.set(body.name, true)
           out.push((body.name, meta.part_number + " — " + meta.description))
         }
         None => ()
@@ -1070,7 +1070,7 @@ fn collect_name_key(
     if procedure.contains(fastener.name) && !seen.contains(fastener.name) {
       match fastener.part {
         Some(meta) => {
-          seen.push(fastener.name)
+          seen.set(fastener.name, true)
           out.push(
             (fastener.name, meta.part_number + " — " + meta.description),
           )
@@ -1443,9 +1443,10 @@ pub fn Component::start_here_text(
   let package_name = if name == "" { self.display_name() } else { name }
   let bom = self.bom()
   let printable = self.printable_parts()
-  let printable_files : Array[String] = printable.map(fn(part) {
-    sanitize_part_number(part.part_number)
-  })
+  let printable_files : Map[String, Bool] = Map([])
+  for part in printable {
+    printable_files.set(sanitize_part_number(part.part_number), true)
+  }
   let cartridges = parse_cartridges(
     self.parameters.get("print_in_place_gearset").unwrap_or(""),
   )
@@ -1674,7 +1675,7 @@ pub fn Component::name_key_text(
   let package_name = if name == "" { self.display_name() } else { name }
   let procedure = self.build_procedure_text()
   let name_key : Array[(String, String)] = []
-  collect_name_key(self, procedure, name_key, [])
+  collect_name_key(self, procedure, name_key, Map([]))
   let mut out = "# Name key — " + package_name + "\n\n"
   out = out +
     "The assembly steps use the CAD names below. Find the name in the first column to see the part it means.\n\n"

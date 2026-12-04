@@ -10,6 +10,12 @@ import {
 }
 
 // Values
+pub const AuditContactGapMm : Double = 0.02
+
+pub const AuditMaxInertiaRatio : Double = 1.02
+
+pub const AuditMinInertiaRatio : Double = 0.05
+
 pub const DEFAULT_ELEPHANT_FOOT_CHAMFER_MM : Double = 0.35
 
 pub fn analyze_robot(Component, Array[(String, Map[String, Double])]) -> RobotAnalysis
@@ -154,6 +160,16 @@ pub(all) struct Attachment {
   explode : ExplodeSpec?
 }
 
+pub(all) struct BodyAudit {
+  link : String
+  body : String
+  part_number : String
+  min : (Double, Double, Double)
+  max : (Double, Double, Double)
+  mass_kg : Double
+  solid_mass_kg : Double
+}
+
 pub(all) struct BodyPart {
   name : String
   node : @gmlewis/step/cad.SceneNode
@@ -229,6 +245,12 @@ pub(all) struct CableRoute {
 pub fn CableRoute::length_mm(Self) -> Double
 pub fn CableRoute::new(String, points? : Array[(Double, Double, Double)], jacket_diameter_mm? : Double, wire_names? : Array[String], material? : String, from_component? : String, from_port? : String, to_component? : String, to_port? : String) -> Self
 
+pub(all) struct CheckReport {
+  text : String
+  errors : Int32
+  warnings : Int32
+}
+
 pub(all) struct CompiledLink {
   name : String
   bodies : Array[BodyPart]
@@ -279,6 +301,9 @@ pub fn Component::attach_pattern(Self, String, Array[(Double, Double)], (Int32) 
 pub fn Component::attach_rect(Self, String, width_mm~ : Double, height_mm~ : Double, (Int32) -> Self, center_x? : Double, center_y? : Double, z_mm? : Double, axis? : (Double, Double, Double), child_mate? : String, spec? : JointSpec, bom_external? : Bool, explode? : ExplodeSpec) -> Self
 pub fn Component::attach_ring(Self, String, count~ : Int32, diam_mm~ : Double, (Int32) -> Self, phase_deg? : Double, center_x? : Double, center_y? : Double, z_mm? : Double, axis? : (Double, Double, Double), child_mate? : String, spec? : JointSpec, bom_external? : Bool, explode? : ExplodeSpec) -> Self
 pub fn Component::attach_to(Self, String, String, parent_mate~ : String, Self, child_mate? : String, spec? : JointSpec, bom_external? : Bool, explode? : ExplodeSpec?) -> Self
+pub fn Component::audit_bodies(Self, joint_positions? : Map[String, Double]) -> Array[BodyAudit]
+pub fn Component::audit_neighbors(Self, String, radius_mm? : Double, joint_positions? : Map[String, Double]) -> CheckReport
+pub fn Component::audit_report(Self, filter? : String, joint_positions? : Map[String, Double]) -> CheckReport
 pub fn Component::bom(Self) -> Bom
 pub fn Component::build_manifest(Self, name? : String) -> String
 pub fn Component::build_package_files(Self, name? : String, bed? : PrintBedSpec, joint_positions? : Map[String, Double]) -> Array[BuildFile]
@@ -305,6 +330,7 @@ pub fn Component::from_step_layers(String, @common.Component, Array[String], lab
 pub fn Component::get_mate(Self, String) -> @common.MateConnector?
 pub fn Component::harness_checks(Self) -> Array[String]
 pub fn Component::has_explode_spec(Self) -> Bool
+pub fn Component::hole_report(Self, filter? : String, min_wall_mm? : Double, joint_positions? : Map[String, Double]) -> CheckReport
 pub fn Component::inspect_json(Self, bed? : PrintBedSpec, joint_positions? : Map[String, Double]) -> String
 pub fn Component::is_gearset_layer(Self, String) -> Bool
 pub fn Component::link_design(Self, String) -> @gmlewis/step/cad.Design?
@@ -319,6 +345,7 @@ pub fn Component::power_budget(Self) -> PowerBudget
 pub fn Component::print_list_csv(Self, bed? : PrintBedSpec) -> String
 pub fn Component::print_settings_line(Self, String, String) -> String?
 pub fn Component::printable_parts(Self) -> Array[PrintablePart]
+pub fn Component::profile_holes(Self, joint_positions? : Map[String, Double]) -> Array[HoleInfo]
 pub fn Component::report_text(Self) -> String
 pub fn Component::rl_task_checks(Self) -> Array[String]
 pub fn Component::rl_task_json(Self, joint_positions? : Map[String, Double]) -> String
@@ -579,6 +606,17 @@ pub(all) enum FitClass {
   Clearance
   Transition
   Interference
+}
+
+pub(all) struct HoleInfo {
+  link : String
+  body : String
+  index : Int32
+  from : (Double, Double, Double)
+  to : (Double, Double, Double)
+  width_mm : Double
+  length_mm : Double
+  wall_mm : Double
 }
 
 pub struct HostViolation {

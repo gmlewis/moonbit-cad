@@ -166,6 +166,28 @@ The `cad` package follows an **intent-based architecture**. Do not revert to eag
   overlap between world-posed per-link STEP files, compared solid-by-solid
   (generate them with `--posed-parts <dir>`). Uses OCCT `bcommon`; the component collision package
   is the conservative in-library first pass (`--collisions`).
+- Design checks, run on an assembled `Component` through the shared example
+  CLI: `moon run scripts/design_check -- <n> [options]` runs all of them on one
+  example (and `scripts/check_bom` on its build package). The individual flags:
+  - `--audit [--audit-filter TEXT]`: every body's world bounding box and
+    mass; errors on a stale placeholder inertia (a body built from a 1 mm
+    placeholder and given a new node) and advises on bodies that touch
+    nothing. `--fit-near TEXT [--fit-radius MM]` lists what sits within a
+    radius of the named bodies.
+  - `--holes [--min-wall MM]`: the world entry/exit center of every profile
+    hole, plus profile validity; a hole that crosses its profile boundary is
+    an error because the STEP writer emits nothing for that profile.
+  - `--fit`: `scripts/check_interferences.py` on world-posed per-link STEP
+    files written to a scratch directory, so no manual `--posed-parts` step.
+  - Build a plate with `BodyPart::from_scene_node(node, density~, part~)`
+    after placing its node, never by replacing `node` on a `box_mm`
+    placeholder.
+- `scripts/check_bom [build/<n>]`: cross-checks `bom.csv`, `fasteners.csv`,
+  and the example's `supplier-links.txt` (links both ways, unit costs, screw
+  length against its part number, fastener counts against stock).
+- `scripts/snap <file.step> <name fragment> [--section x|y|z] [--flip]
+  [--zoom F] [--out DIR]`: `solidcraft-cli snapshot` aimed at the named
+  bodies, cut open through their center by default so interior parts show.
 - Note that an agent should _NEVER_ have to call `./update.sh` as that is used
   by the package maintainer when it is known that external dependencies have been updated.
 

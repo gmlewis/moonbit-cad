@@ -2190,7 +2190,12 @@ pub fn planetary_bldc_actuator(
           .with_name(name + "_vesa_fillet_collar_raw")
           .with_color(@step_cad.Rgb::black())
           .translate(z=vesa_top_z)
-        let trim_outer_d = (barrel_outer + fillet_r + 10.0) * 2.0
+        // The mask is a disc with the VESA contour as its hole, used to trim
+        // the collar back to the four feet. The disc must fully contain the
+        // VESA contour (whose lobes reach ear_r + r_ear) or the profile is
+        // invalid and the extruder emits no faces at all.
+        let vesa_ear_r = (50.0 * 50.0 * 2.0).sqrt()
+        let trim_outer_d = (vesa_ear_r + 9.5 + 2.0) * 2.0
         let vesa_trim_mask = @step_cad.ExtrudedArcProfile::new(
             @step_gears.arc_circle_segments(trim_outer_d),
             fillet_r + 2.0,

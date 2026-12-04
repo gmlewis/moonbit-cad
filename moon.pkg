@@ -16,5 +16,6 @@ import {
   "gmlewis/step/components/standards" @step_standards,
   "gmlewis/urdf",
   "moonbitlang/core/encoding/utf8" @encoding/utf8,
+  "moonbitlang/core/bench",
   "moonbitlang/core/json",
 } for "test"
