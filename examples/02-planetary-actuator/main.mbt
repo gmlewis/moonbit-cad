@@ -249,7 +249,6 @@ async fn main {
   let output = @common.output_paths(args)
   let detail = output.print_detail_level()
   let mfg_process = output.mfg_process()
-  let use_fdm_teardrops = mfg_process.needs_fdm_teardrops()
   let explode = args.flag("explode")
   let motor_kind = args.string_opt("motor").unwrap_or("bldc")
   if motor_kind != "bldc" && motor_kind != "exposed" {
@@ -642,7 +641,6 @@ async fn main {
     // an 8 mm shaft, zero set-screw slippage), and provides a 58 mm OD front
     // load flange with 6xM4 through-holes on a 46 mm BCD for bolting on a heavy
     // test lever, robot leg, or wheel.
-    let _ = use_fdm_teardrops
     let flange_part = @cad.PartMeta::new(
       "ACT-OUTPUT-FLANGE",
       description="High-torque QDD bolted output hub (66 mm OD, 6xM4 load mount on 52 mm BCD with underside captive M4 hex nut pockets clearing the 6808 bearing journal, 39.9 mm 6808 bearing journal, 4xM4x20 counterbored drive bolts on 28 mm BCD with 0.3 mm zero-support sacrificial bridge diaphragms, 16 mm hollow bore)",

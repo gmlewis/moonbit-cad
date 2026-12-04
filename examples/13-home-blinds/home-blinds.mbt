@@ -1144,7 +1144,6 @@ fn build_wall_chassis(p : BlindsParams) -> @cad.Component {
 /// front of the gear bay. Local frame: +Z is the drive axis; the plate spans
 /// local z = 0..3.5, with a 1.0 mm bearing-retaining lip proud of the z = 0 face.
 fn build_gear_web(p : BlindsParams) -> @cad.Component {
-  let _ = blinds_layout(p)
   let w = p.pod_width_mm()
   let inner_half = w / 2.0 - p.wall_thickness_mm
   let part = printed_part(

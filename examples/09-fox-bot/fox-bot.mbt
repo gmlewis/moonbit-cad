@@ -1435,8 +1435,6 @@ fn attach_fox_leg(
 
   // 3. Wheel link (TIRE-MOUNT-86.3 + WHEEL-7IN + 3x M4x30 bolts)
   let wheel_comp = build_fox_wheel(prefix, params.detail, tire_mount_step)
-  let mount_spec = @step_motion.tire_mount_spec()
-
   // 4. Calf strut link (local origin at Pivot B, Pivot D at (L2, 0),
   //    Wheel pivot W at (L_calf*cos(beta), L_calf*sin(beta))).
   let beta = params.calf_beta_deg * @math.PI / 180.0
@@ -1694,10 +1692,6 @@ fn attach_fox_leg(
   let hip_act_mate = prefix + "_hip_act_mount"
   let hip_pivot_mate = prefix + "_hip_pivot"
   let guide_pivot_mate = prefix + "_guide_pivot"
-  // Suppress unused warning on mount_spec (used for wheel bolt phase consistency)
-
-  let _ = mount_spec.bolt_hole_phase_deg
-
   //
   chassis
   .add_mate_mm_deg(
