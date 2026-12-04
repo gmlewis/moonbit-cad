@@ -178,6 +178,8 @@ pub fn capstan_drive_component(
     )
     .with_param("command_joint", in_joint)
     .with_param("output_joint", out_joint)
+
+  //
   frame
 }
 
@@ -309,6 +311,8 @@ pub fn worm_drive_component(
     )
     .with_param("command_joint", in_joint)
     .with_param("output_joint", out_joint)
+
+  //
   housing
 }
 
@@ -483,6 +487,8 @@ pub fn bevel_differential_component(
     )
     .with_param("pitch_joint", pitch_joint)
     .with_param("roll_joint", roll_joint)
+
+  //
   yoke
 }
 
@@ -609,6 +615,8 @@ pub fn timing_belt_drive_component(
     )
     .with_param("command_joint", in_joint)
     .with_param("output_joint", out_joint)
+
+  //
   frame
 }
 
@@ -675,6 +683,8 @@ pub fn ball_screw_actuator_component(
   // Exact rotary-to-linear coupling: meters of travel per radian of screw turn.
   let linear_per_rad = lead_mm / 1000.0 / (2.0 * @math.PI)
   let stroke_m = stroke_mm / 1000.0
+
+  //
   @cad.Component::new(
     name + "_housing",
     description="Rotary-to-linear ball/lead-screw actuator",

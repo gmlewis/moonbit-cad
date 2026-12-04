@@ -86,6 +86,8 @@ fn strip_code_fences(text : String) -> String {
     }
     out.push(if inside { "" } else { line })
   }
+
+  //
   out.join("\n")
 }
 
@@ -118,6 +120,8 @@ fn version_block_span(lines : Array[String]) -> (Int32, Int32)? {
       break
     }
   }
+
+  //
   Some((first, last))
 }
 
@@ -180,6 +184,8 @@ pub fn check_readme(text : String, role : DocRole) -> Array[String] {
       "numeric physical value outside a code fence: '\{m.content().to_owned()}'",
     )
   }
+
+  //
   problems
 }
 
@@ -190,6 +196,8 @@ async fn walk_md(
   out : Array[(String, DocRole)],
 ) -> Unit {
   let entries = @fs.readdir(dir) catch { _ => return }
+
+  //
   for name in entries {
     let path = if dir == "" || dir == "." { name } else { "\{dir}/\{name}" }
     let kind = kind_of(path)
@@ -280,6 +288,8 @@ pub async fn collect_targets(root : String) -> Array[(String, DocRole)] {
   for t in gh {
     targets.push(t)
   }
+
+  //
   targets
 }
 
@@ -317,6 +327,8 @@ pub async fn docs_main(root : String, json_output : Bool) -> Int32 {
       println("  ERROR: \{problem}")
     }
   }
+
+  //
   if !findings.is_empty() {
     let mut count = 0
     for f in findings {
@@ -358,5 +370,7 @@ pub async fn cli(args : Array[String]) -> Int32 {
       return 2
     }
   }
+
+  //
   docs_main(root, json_output)
 }

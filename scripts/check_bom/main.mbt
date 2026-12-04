@@ -72,6 +72,8 @@ pub fn csv_rows(text : String) -> Array[Array[String]] {
       rows.push([..fields])
     }
   }
+
+  //
   rows
 }
 
@@ -83,6 +85,8 @@ fn csv_table(text : String) -> Array[Map[String, String]] {
     return []
   }
   let header = rows[0]
+
+  //
   let out : Array[Map[String, String]] = []
 
   //
@@ -150,6 +154,8 @@ pub fn bom_metric_length(part_number : String) -> Double? {
       found = Some(bom_number(bom_between(part_number, start, Some(end))))
     }
   }
+
+  //
   found
 }
 
@@ -293,6 +299,8 @@ pub fn check_bom(
       )
     }
   }
+
+  //
   problems
 }
 
@@ -307,6 +315,8 @@ fn bom_last(text : String, ch : Char) -> Int32? {
     }
     i -= 1
   }
+
+  //
   None
 }
 
@@ -325,6 +335,8 @@ fn bom_between(text : String, start : Int32, stop : Int32?) -> String {
     out = out + chars[i].to_string()
     i += 1
   }
+
+  //
   out
 }
 
@@ -341,6 +353,8 @@ pub fn bom_example_number(build_dir : String) -> String? {
     None => build_dir.length()
   }
   let number = bom_between(build_dir, start, Some(dash))
+
+  //
   if number.length() == 0 {
     None
   } else {
@@ -364,6 +378,8 @@ async fn bom_find_links(build_dir : String) -> String? {
       return Some("examples/" + name + "/supplier-links.txt")
     }
   }
+
+  //
   None
 }
 

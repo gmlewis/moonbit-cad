@@ -48,6 +48,8 @@ fn gltf_safe_revolved(node : @step_cad.SceneNode) -> @step_cad.SceneNode {
     .with_name(node.name)
     .with_color(node.color)
     .translate(x=(x0 + x1) / 2.0, y=(y0 + y1) / 2.0, z=z0)
+
+  //
   transform_scene_node(proxy, @step_cad.Transform::from_node(node))
 }
 
@@ -62,6 +64,8 @@ fn gltf_arc_signed_sweep(a : Double) -> Double {
   while x <= -@math.PI {
     x = x + two_pi
   }
+
+  //
   x
 }
 
@@ -91,6 +95,8 @@ fn gltf_sample_arc_loop(
       }
     }
   }
+
+  //
   pts
 }
 
@@ -116,6 +122,8 @@ fn gltf_safe_extruded_arc(
   let sy = if y1 - y0 > 1.0e-6 { y1 - y0 } else { 1.0 }
   let outer_d = if sx > sy { sx } else { sy }
   let height = if z1 - z0 > 1.0e-6 { z1 - z0 } else { 1.0 }
+
+  //
   if (sx - sy).abs() <= 0.25 * outer_d {
     let inner_d = match e.round_bore {
       Some((_, bore_d)) => bore_d
@@ -241,6 +249,8 @@ fn gltf_safe_swept(node : @step_cad.SceneNode) -> @step_cad.SceneNode {
     }
     _ => ()
   }
+
+  //
   gltf_safe_bounding_box(node)
 }
 
@@ -259,6 +269,8 @@ fn gltf_safe_imported_step(node : @step_cad.SceneNode) -> @step_cad.SceneNode {
   let max_xy = if sx > sy { sx } else { sy }
   let max_xz = if sx > sz { sx } else { sz }
   let max_yz = if sy > sz { sy } else { sz }
+
+  //
   if (sx - sy).abs() <= 0.15 * max_xy && sz < 0.8 * max_xy {
     let cyl = @step_cad.Cylinder::new(max_xy, sz)
       .with_name(node.name)
@@ -300,6 +312,8 @@ fn gltf_safe_bounding_box(node : @step_cad.SceneNode) -> @step_cad.SceneNode {
     .with_name(node.name)
     .with_color(node.color)
     .translate(x=x0, y=y0, z=z0)
+
+  //
   transform_scene_node(box_node, @step_cad.Transform::from_node(node))
 }
 
@@ -374,6 +388,8 @@ pub fn gltf_safe_design(design : @step_cad.Design) -> @step_cad.Design {
   for node in design.nodes {
     safe = safe.add(gltf_safe_node(node))
   }
+
+  //
   safe
 }
 
@@ -391,6 +407,8 @@ fn compare_lexicographic(a : String, b : String) -> Int32 {
       return if x < y { -1 } else { 1 }
     }
   }
+
+  //
   la.compare(lb)
 }
 
@@ -410,6 +428,8 @@ pub fn Component::format_documentation(self : Component) -> String {
   for key in keys {
     lines.push("\{key}=\{self.parameters.get(key).unwrap_or("")}")
   }
+
+  //
   lines.join("\n")
 }
 
@@ -520,6 +540,8 @@ pub fn Component::to_design(
       design = design.add(placed_node)
     }
   }
+
+  //
   design
 }
 
@@ -580,12 +602,16 @@ fn explode_transform_of_placement(
   p : @step_common.Placement,
 ) -> @step_cad.Transform {
   let t : @step_cad.Transform = { rot: p.rot, trans: p.trans, }
+
+  //
   t
 }
 
 ///|
 fn explode_unit(v : (Double, Double, Double)) -> (Double, Double, Double) {
   let len = (v.0 * v.0 + v.1 * v.1 + v.2 * v.2).sqrt()
+
+  //
   if len < 1.0e-12 {
     (0.0, 0.0, 1.0)
   } else {
@@ -720,6 +746,8 @@ pub fn explode_role_color(
   body_name : String,
 ) -> @step_cad.Rgb {
   let name = (link_name + "/" + body_name).to_lower()
+
+  //
   if explode_name_matches(name, [
       "gear", "planet", "ring", "sun", "pinion", "herringbone",
     ]) {
@@ -797,6 +825,8 @@ fn explode_add_trace(
       )
     out = out.add(node)
   }
+
+  //
   out
 }
 
@@ -859,6 +889,8 @@ pub fn Component::to_exploded_design(
       design = explode_add_trace(design, trace.0, trace.1)
     }
   }
+
+  //
   design
 }
 
@@ -909,6 +941,8 @@ pub fn ExplodeTreeDiagnostics::message(self : ExplodeTreeDiagnostics) -> String 
       " < " +
       parent.to_string()
   }
+
+  //
   msg
 }
 
@@ -1034,6 +1068,8 @@ fn Component::explode_offset_map(
   let traces : Array[((Double, Double, Double), (Double, Double, Double))] = []
   let ctx : ExplodeCtx = { fk, offsets, traces, scale, }
   collect_explode_offsets(self, (0.0, 0.0, 0.0), root_world, ctx)
+
+  //
   offsets
 }
 
@@ -1057,6 +1093,8 @@ pub fn Component::explode_offsets(
       out.push((design_node_name(link.name, body), offset))
     }
   }
+
+  //
   out
 }
 
@@ -1078,6 +1116,8 @@ pub fn Component::explode_diagnostics(
     seen: Map([]),
   }
   walk_explode_tree(self, None, ctx)
+
+  //
   {
     ineffective_specs: ctx.ineffective,
     non_finite: ctx.non_finite,

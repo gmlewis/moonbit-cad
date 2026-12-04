@@ -28,6 +28,8 @@ pub fn pattern_ring_mm(
       180.0
     pts.push((center_x + r * @math.cos(ang), center_y + r * @math.sin(ang)))
   }
+
+  //
   pts
 }
 
@@ -42,6 +44,8 @@ pub fn pattern_rect_mm(
 ) -> Array[(Double, Double)] {
   let hx = width_mm / 2.0
   let hy = height_mm / 2.0
+
+  //
   [
     (center_x + hx, center_y - hy),
     (center_x - hx, center_y - hy),
@@ -74,6 +78,8 @@ pub fn pattern_grid_mm(
       )
     }
   }
+
+  //
   pts
 }
 
@@ -99,6 +105,8 @@ pub fn pattern_line_mm(
     let s = i.to_double() * pitch_mm - half
     pts.push((center_x + s * ux, center_y + s * uy))
   }
+
+  //
   pts
 }
 
@@ -140,6 +148,8 @@ pub fn Component::attach_pattern(
         explode~,
       )
   }
+
+  //
   out
 }
 
@@ -163,6 +173,8 @@ pub fn Component::attach_ring(
   explode? : ExplodeSpec,
 ) -> Component {
   let pts = pattern_ring_mm(count, diam_mm~, phase_deg~, center_x~, center_y~)
+
+  //
   self.attach_pattern(
     prefix,
     pts,
@@ -195,6 +207,8 @@ pub fn Component::attach_rect(
   explode? : ExplodeSpec,
 ) -> Component {
   let pts = pattern_rect_mm(width_mm, height_mm, center_x~, center_y~)
+
+  //
   self.attach_pattern(
     prefix,
     pts,

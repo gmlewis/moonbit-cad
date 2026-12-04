@@ -92,6 +92,8 @@ async fn vendor_step(file : String) -> String {
       abort("")
     }
   }
+
+  //
   data.text() catch {
     _ => {
       @cli.eprintln("error: cannot decode " + path + " as text")
@@ -188,6 +190,8 @@ fn krc_body(
       return { ..body, inertial, }
     }
   }
+
+  //
   body
 }
 
@@ -291,6 +295,8 @@ fn bearing_ring_body(
     name=Some(name),
     origin~,
   )
+
+  //
   @cad.BodyPart::custom(
     name,
     node,
@@ -347,6 +353,8 @@ fn parametric_m3_screw_body(
           )
       }
   }
+
+  //
   {
     ..placed,
     name,
@@ -397,6 +405,8 @@ fn knurled_insert_outline(
       ),
     )
   }
+
+  //
   segs
 }
 
@@ -435,6 +445,8 @@ fn insert_m3_body(
     name=Some(name),
     origin~,
   )
+
+  //
   @cad.BodyPart::custom(
     name,
     shape,
@@ -525,6 +537,8 @@ fn eccentric_shaft_node() -> @step_cad.SceneNode {
     ],
     name="eccentric_shaft",
   )
+
+  //
   @step_cad.difference(
     outer,
     [
@@ -582,6 +596,8 @@ fn eccentric_shaft_body(
     name=Some("eccentric_shaft"),
     origin~,
   )
+
+  //
   @cad.BodyPart::custom(
     "eccentric_shaft",
     eccentric_shaft_node().with_color(color),
@@ -601,6 +617,8 @@ fn output_pin_centres() -> Array[(Double, Double)] {
     let a = (19.1301 + 60.0 * i.to_double()) * @math.PI / 180.0
     out.push((20.5 * @math.cos(a), 20.5 * @math.sin(a)))
   }
+
+  //
   out
 }
 
@@ -696,6 +714,8 @@ fn printed_output_body(
     name=Some(name),
     origin~,
   )
+
+  //
   @cad.BodyPart::custom(
     name,
     node,
@@ -713,6 +733,8 @@ fn rounded_square_profile(
   radius : Double,
 ) -> Array[@step_cad.ProfileSegment] {
   let c = half - radius
+
+  //
   [
     @step_cad.ProfileSegment::SegmentLine((half, -c), (half, c)),
     @step_cad.ProfileSegment::SegmentArc((half, c), (c, half), (c, c)),
@@ -748,6 +770,8 @@ fn extend_away(
 ) -> (Double, Double) {
   let dx = from_.0 - toward.0
   let dy = from_.1 - toward.1
+
+  //
   let n = (dx * dx + dy * dy).sqrt()
   (from_.0 + dx / n * distance, from_.1 + dy / n * distance)
 }
@@ -806,6 +830,8 @@ fn quarter_disc(
         @step_cad.ProfileSegment::SegmentLine((cx + radius, cy), (cx, cy)),
       ]
   }
+
+  //
   @step_cad.ExtrudedArcProfile::new(segs, z1 - z0)
   .as_shape()
   .with_name(name)
@@ -872,6 +898,8 @@ fn cover_post(
     [cylinder_cutter(name + "_rim", 108.6, 35.9, 38.5, 0.0, 0.0)],
     name=name + "_shell",
   )
+
+  //
   @step_cad.difference(
     @step_cad.union_all([tab, round], name=name + "_full"),
     [shell],
@@ -986,6 +1014,8 @@ fn krc_cover_body_node() -> @step_cad.SceneNode {
     name="cover_body_posts",
   )
   let full = @step_cad.union_all([with_ramp, posts], name="cover_body_full")
+
+  //
   @step_cad.difference(
     full,
     [
@@ -1020,6 +1050,8 @@ fn krc_fan_cover_node() -> @step_cad.SceneNode {
     ],
     name="fan_cover_blank",
   )
+
+  //
   @step_cad.difference(
     blank,
     [
@@ -1102,6 +1134,8 @@ fn krc_housing_in_node() -> @step_cad.SceneNode {
       ),
     )
   }
+
+  //
   @step_cad.difference(base, cutters, name="housing_in")
 }
 
@@ -1123,6 +1157,8 @@ fn housing_front_rim_slot(
   let point = fn(radial : Double, tangent : Double) {
     (cx + radial * ca - tangent * sa, cy + radial * sa + tangent * ca)
   }
+
+  //
   @step_cad.ExtrudedProfile::new(
     [
       point(-0.5, -half_width),
@@ -1254,6 +1290,8 @@ fn krc_housing_front_node() -> @step_cad.SceneNode {
       ),
     )
   }
+
+  //
   @step_cad.difference(base, cutters, name="housing_front")
 }
 
@@ -1278,6 +1316,8 @@ fn housing_in_body(
     name=Some("housing_in"),
     origin~,
   )
+
+  //
   @cad.BodyPart::custom(
     "housing_in",
     krc_housing_in_node().with_color(color),
@@ -1303,6 +1343,8 @@ fn housing_front_body(
     name=Some("housing_front"),
     origin~,
   )
+
+  //
   @cad.BodyPart::custom(
     "housing_front",
     krc_housing_front_node().with_color(color),
@@ -1334,6 +1376,8 @@ fn cover_body_body(
     name=Some("cover_body"),
     origin=@urdf.Origin::from_mm_deg(z=30.25 - 1.0),
   )
+
+  //
   @cad.BodyPart::custom(
     "cover_body",
     krc_cover_body_node().with_color(color).translate(z=-1.0),
@@ -1359,6 +1403,8 @@ fn fan_cover_body(
     name=Some("fan_cover"),
     origin~,
   )
+
+  //
   @cad.BodyPart::custom(
     "fan_cover",
     krc_fan_cover_node().with_color(color).translate(z=-1.0),
@@ -1512,6 +1558,8 @@ fn cycloidal_disk_bodies(
     density~,
     part=Some(part.with_bom_quantity(0)),
   )
+
+  //
   [disk_body, ring_body]
 }
 
@@ -1546,6 +1594,8 @@ fn envelope_box(
     name=Some(name),
     origin~,
   )
+
+  //
   @cad.BodyPart::custom(
     name,
     node,
@@ -1710,6 +1760,8 @@ fn pcb_board_outline() -> Array[@step_cad.ProfileSegment] {
     (-20.459122194640, -15.391584763210),
     36,
   )
+
+  //
   segs
 }
 
@@ -1824,8 +1876,10 @@ fn pcb_component() -> @cad.Component {
   let natural = @step_cad.Rgb::new(0.92, 0.92, 0.86)
   let black = @step_cad.Rgb::new(0.08, 0.08, 0.10)
   let can = @step_cad.Rgb::new(0.18, 0.20, 0.28)
+
   let ferrite = @step_cad.Rgb::new(0.25, 0.25, 0.30)
 
+  //
   @cad.Component::new(
     "krc_pcb",
     description="KRC_FOC_v2_6 controller: exact FR4 outline, simplified components",
@@ -2156,6 +2210,8 @@ fn screw_group(name : String) -> ScrewGroup {
       return g
     }
   }
+
+  //
   abort("error: unknown KRC screw group " + name)
 }
 
@@ -2171,6 +2227,8 @@ fn krc_explode_stack() -> @cad.ExplodeStack {
   let shoulder = screw_group("output_m3x17_21_screws")
   let m3x45 = screw_group("ring_m3x45_screws")
   let m3x5 = screw_group("cover_m3x5_screws")
+
+  //
   @cad.ExplodeStack::z_axis(anchor="krc_cover_cover_body", gap_mm=EXPLODE_GAP)
   .group(
     @cad.ExplodeLayer::new(label="cover d4 inserts", patterns=[
@@ -2388,6 +2446,8 @@ fn exploded_design(
   for node in applied.nodes() {
     out = out.add(node)
   }
+
+  //
   out
 }
 
@@ -2419,6 +2479,8 @@ fn add_fasteners(comp : @cad.Component) -> @cad.Component {
       ),
     )
   }
+
+  //
   out
 }
 

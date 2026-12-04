@@ -26,6 +26,8 @@ fn design_check_usage() -> Unit {
 /// `cmd` package when it has one, otherwise the example package itself.
 async fn design_check_cmd_dir(number : String) -> String? {
   let entries = @fs.readdir("examples") catch { _ => [] }
+
+  //
   let mut found = ""
 
   //

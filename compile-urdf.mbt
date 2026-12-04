@@ -33,6 +33,8 @@ fn identity_mate(name : String) -> @step_common.MateConnector {
 /// URDF metre/radian transform.
 fn transform_of_placement(p : @step_common.Placement) -> @urdf.Transform {
   let (xyz, rpy) = @step_common.MateConnector::new("snap", placement=p).to_m_rad()
+
+  //
   @urdf.Transform::from_origin(@urdf.Origin::new(xyz~, rpy~))
 }
 
@@ -41,6 +43,8 @@ fn transform_of_placement(p : @step_common.Placement) -> @urdf.Transform {
 /// millimeter/degree placement.
 fn placement_of_transform(t : @urdf.Transform) -> @step_common.Placement {
   let origin = t.to_origin()
+
+  //
   @step_common.MateConnector::from_m_rad("snap", origin.xyz, origin.rpy).placement
 }
 
@@ -121,6 +125,8 @@ fn build_urdf_link(
         )
       }
   }
+
+  //
   link
 }
 
@@ -313,6 +319,8 @@ pub fn Component::compile_links(
   for mate_name, mate in self.mates {
     mates.set(mate_name, mate)
   }
+
+  //
   compile_link(ctx, self.name, bodies, mates, self.attachments)
   (ctx.links, ctx.joints, ctx.transmissions)
 }
@@ -338,6 +346,8 @@ pub fn Component::to_robot(
   for constraint in self.loops {
     robot = robot.add_loop_constraint(constraint)
   }
+
+  //
   robot
 }
 
@@ -357,6 +367,8 @@ pub fn Component::link_design(
       return Some(design)
     }
   }
+
+  //
   None
 }
 
@@ -437,6 +449,8 @@ fn Component::mjcf_options(
       freeze_joints.push(joint.name)
     }
   }
+
+  //
   @urdf.MjcfOptions::new(
     mesh_dir="../meshes",
     home_qpos=joint_positions,
@@ -489,5 +503,7 @@ pub fn Component::to_urdf_bundle(
       )
     }
   }
+
+  //
   bundle
 }

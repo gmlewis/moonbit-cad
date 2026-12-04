@@ -81,6 +81,8 @@ pub fn transform_scene_node(
 ) -> @step_cad.SceneNode {
   let composed = xform_mm.compose(@step_cad.Transform::from_node(node))
   let (rx, ry, rz) = @step_cad.matrix_to_euler(composed.rot)
+
+  //
   let (tx, ty, tz) = composed.trans
   // SceneNode is read-only outside the step package, so rebuild it from its
   // shape with the composed extrinsic Euler angles and translation.
@@ -140,6 +142,8 @@ pub fn centered_cylinder_node(
 fn circle_arc_segments(diameter_mm : Double) -> Array[@step_cad.ProfileSegment] {
   let r = diameter_mm / 2.0
   let center : (Double, Double) = (0.0, 0.0)
+
+  //
   [
     @step_cad.SegmentArc((r, 0.0), (0.0, r), center),
     @step_cad.SegmentArc((0.0, r), (-r, 0.0), center),
@@ -168,6 +172,8 @@ pub fn centered_tube_node(
   } else {
     @step_cad.ExtrudedArcProfile::new(outer, length_mm).as_shape()
   }
+
+  //
   shape.with_name(name).with_color(color).translate(z=-length_mm / 2.0)
 }
 

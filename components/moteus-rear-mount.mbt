@@ -18,6 +18,8 @@ fn moteus_xy() -> Array[(Double, Double)] {
 /// Bolt circle radius for the shroud mount (cartesian NSEW pattern).
 fn moteus_shroud_xy() -> Array[(Double, Double)] {
   let shroud_bolt_radius = 35.0
+
+  //
   [
     (shroud_bolt_radius, 0.0),
     (0.0, shroud_bolt_radius),
@@ -52,6 +54,8 @@ pub fn moteus_rear_mount_cutters(shroud : Bool) -> Array[@step_cad.SceneNode] {
       )
     }
   }
+
+  //
   cutters
 }
 
@@ -258,5 +262,7 @@ pub fn moteus_rear_mount(
         spec=@cad.JointSpec::merge_rigid(),
       )
   }
+
+  //
   comp
 }

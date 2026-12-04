@@ -91,6 +91,8 @@ pub fn FoxBotParams::default() -> FoxBotParams {
 pub fn FoxBotParams::scaled(scale : Double) -> FoxBotParams {
   let base = FoxBotParams::default()
   let s = if scale < 0.75 { 0.75 } else { scale }
+
+  //
   {
     ..base,
     scale: s,
@@ -143,6 +145,8 @@ fn fox_wheel_actuator_params(
   hub_offset_mm : Double,
 ) -> @components.A12ActuatorParams {
   let tm = @step_motion.tire_mount_spec()
+
+  //
   @components.A12ActuatorParams::new(
     gear_module_mm=params.gear_module_mm,
     gear_length_mm=params.gear_length_mm,
@@ -167,6 +171,8 @@ pub fn FoxBotParams::effective_inner_width_mm(self : FoxBotParams) -> Double {
   // Each actuator mounts to the outer face of the 20 mm rail (inner_w/2 + 20)
   // and extends inward by `act_len + 14` (moteus C1). Need >= 24 mm center gap.
   let min_inner = 2.0 * (act_len + 14.0 - 20.0) + 24.0
+
+  //
   if self.inner_width_mm < min_inner {
     min_inner
   } else {
@@ -181,6 +187,8 @@ pub fn FoxBotParams::effective_rail_z_mm(self : FoxBotParams) -> Double {
   let flange_r = fox_hip_actuator_params(self, "probe", 10.0).outer_radius_mm() +
     7.5
   let min_z = flange_r + 12.0
+
+  //
   if self.rail_z_mm < min_z {
     min_z
   } else {
@@ -195,6 +203,8 @@ pub fn FoxBotParams::four_bar_params(
   self : FoxBotParams,
 ) -> @mechanisms.FourBarParams {
   let s = self.scale
+
+  //
   @mechanisms.FourBarParams::new(
     ax=self.hip_x_mm,
     az=0.0,
@@ -263,6 +273,8 @@ pub fn FoxBotParams::leg_angles_deg(
     theta_min,
     theta_max,
   )
+
+  //
   let lr = fox_clamp(
     theta_mid + o_heave - o_pitch + o_roll,
     theta_min,
@@ -305,6 +317,8 @@ pub fn FoxBotParams::pose_positions(self : FoxBotParams) -> Map[String, Double] 
     pos.set(prefix + "_guide_joint", sol.guide_joint_rad)
     pos.set(prefix + "_wheel_joint", wheel_rad)
   }
+
+  //
   pos
 }
 
@@ -395,6 +409,8 @@ fn fox_prefix_bodies(comp : @cad.Component, prefix : String) -> @cad.Component {
   let attachments = comp.attachments.map(fn(att) {
     { ..att, child: fox_prefix_bodies(att.child, prefix), }
   })
+
+  //
   { ..comp, bodies, attachments, }
 }
 
@@ -425,6 +441,8 @@ pub fn fox_hip_bracket_sketch(params : FoxBotParams) -> @step_cad.Sketch2D {
     pilot_diam_mm=bearing.outer_mm,
     start_deg=0.0,
   )
+
+  //
   @step_cad.Sketch2D::polygon([
     (inner_x, -56.0 * s),
     (inner_x, top_z),
@@ -473,6 +491,8 @@ pub fn fox_hip_crank_sketch(params : FoxBotParams) -> @step_cad.Sketch2D {
       .with_hole_polygon([(x1, -11.0), (x1, 11.0), (x2, 0.0)])
       .with_hole_polygon([(x3, -9.0), (x2 - 6.0, 0.0), (x3, 9.0)])
   }
+
+  //
   sk
 }
 
@@ -482,6 +502,8 @@ pub fn fox_hip_crank_sketch(params : FoxBotParams) -> @step_cad.Sketch2D {
 /// places `(+L3, 0)` at Pivot `D` and arches upward (`+Z`) over the hip crank.
 pub fn fox_guide_link_sketch(params : FoxBotParams) -> @step_cad.Sketch2D {
   let l3 = params.guide_len_mm
+
+  //
   let bearing = @components.flanged_bearing_fr8_2rs()
   // Since `C -> D` points backward (`psi ~ 210 deg`), rotating `+X` by `-psi`
   // maps local `-Z` to world `+Z` (upward), so negative arch bows upward!
@@ -565,6 +587,8 @@ pub fn fox_calf_strut_sketch(params : FoxBotParams) -> @step_cad.Sketch2D {
       ])
     }
   }
+
+  //
   sk
 }
 
@@ -619,6 +643,8 @@ fn fox_convex_hull(points : Array[(Double, Double)]) -> Array[(Double, Double)] 
   for p in upper {
     lower.push(p)
   }
+
+  //
   lower
 }
 
@@ -750,6 +776,8 @@ fn build_fox_head(params : FoxBotParams) -> @cad.Component {
         ).with_part(ear_inner_part),
       )
   }
+
+  //
   head.with_print_bed_orient(@cad.PrintBedOrient::AutoFlatLargestFace)
 }
 
@@ -786,6 +814,8 @@ fn build_fox_tail(params : FoxBotParams) -> @cad.Component {
       (-8.0, half_w * 0.65),
       (-tail_depth * 0.68, half_w * 0.32),
     ])
+
+  //
   @cad.Component::new(
     "fox_tail",
     description="Red FOX_BOT arched rear tail bumper",
@@ -1137,6 +1167,8 @@ fn build_fox_chassis(params : FoxBotParams) -> @cad.Component {
         spec=@cad.JointSpec::fixed(),
       )
   }
+
+  //
   chassis
 }
 
@@ -1285,6 +1317,8 @@ fn build_fox_wheel(
     }
     None => fox_prefix_bodies(nominal_mount, prefix + "_tm")
   }
+
+  //
   mount_base.attach(
     prefix + "_tire_mount_to_tire",
     parent_mate="hub-post",
@@ -1661,8 +1695,10 @@ fn attach_fox_leg(
   let hip_pivot_mate = prefix + "_hip_pivot"
   let guide_pivot_mate = prefix + "_guide_pivot"
   // Suppress unused warning on mount_spec (used for wheel bolt phase consistency)
+
   let _ = mount_spec.bolt_hole_phase_deg
 
+  //
   chassis
   .add_mate_mm_deg(
     hip_act_mate,
@@ -1793,6 +1829,8 @@ pub fn fox_bot(
       robot, params, prefix, is_front, is_left, hip_id, wheel_id, moteus_step, tire_mount_step,
     )
   }
+
+  //
   robot
   .with_robot_name("fox_bot")
   .with_rl_task(
@@ -1828,6 +1866,8 @@ fn fox_rl_scales() -> Map[String, Double] {
     scales.set(leg + "_hip_joint", 0.5)
     scales.set(leg + "_wheel_joint", 4.0)
   }
+
+  //
   scales
 }
 

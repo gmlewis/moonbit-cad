@@ -162,6 +162,8 @@ fn fb_circle_intersect(
   let mz = bz + a * ddz / dist
   let px = -ddz / dist
   let pz = ddx / dist
+
+  //
   Some(((mx + h * px, mz + h * pz), (mx - h * px, mz - h * pz)))
 }
 
@@ -252,6 +254,8 @@ pub fn solve_five_bar(
   } else {
     1.0
   }
+
+  //
   Ok({
     ax: params.ax,
     az: params.az,
@@ -294,6 +298,8 @@ pub fn five_bar_loop_closure_residual(
   (solution.dz - solution.pz) * (solution.dz - solution.pz)).sqrt()
   let e1 = (d1 - params.coupler1_len_mm).abs()
   let e2 = (d2 - params.coupler2_len_mm).abs()
+
+  //
   if e1 > e2 {
     e1
   } else {
@@ -383,6 +389,8 @@ pub fn sweep_five_bar(
       " crank angle(s) are unreachable (joint-limit dead zone)",
     )
   }
+
+  //
   {
     solutions,
     errors,

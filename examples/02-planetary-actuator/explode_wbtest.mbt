@@ -21,6 +21,8 @@ fn krc02_fixture_design() -> @step_cad.Design {
       @step_cad.Cylinder::new(2.0, 2.0).with_name(name).translate(z=0.0),
     )
   }
+
+  //
   design
 }
 

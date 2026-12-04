@@ -147,6 +147,8 @@ pub fn ackermann_turn(
   let travel = params.arm_length_mm *
     (@math.sin(arm_rad + inner_rad) - @math.sin(arm_rad)).abs()
   let rack = if radius_mm >= 0.0 { travel } else { -travel }
+
+  //
   Ok({ inner_deg: inner, outer_deg: outer, rack_mm: rack, })
 }
 
@@ -168,6 +170,8 @@ pub fn AckermannParams::ackermann_arm_angle_deg(
     Ok(sol) => sol
     Err(e) => return Err(e)
   }
+
+  //
   Ok(90.0 - (solution.inner_deg + solution.outer_deg) / 2.0)
 }
 

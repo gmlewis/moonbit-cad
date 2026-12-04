@@ -24,6 +24,8 @@ pub fn build_example(
   )
   let lower_m = -travel_mm / 1000.0
   let upper_m = (length_mm - travel_mm) / 1000.0
+
+  //
   rail.attach(
     "rail_to_carriage",
     parent_mate="carriage_seat",

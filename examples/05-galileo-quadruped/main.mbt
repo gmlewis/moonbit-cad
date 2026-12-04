@@ -86,6 +86,8 @@ fn chamfered_rect_profile(
   } else {
     (if hw < hh { hw } else { hh }) * 0.35
   }
+
+  //
   [
     (-hw + c, -hh),
     (hw - c, -hh),
@@ -121,6 +123,8 @@ fn canted_tapered_arm_profile(
   let ez = dz * end_frac
   let pw = prox_width_mm / 2.0
   let dw = dist_width_mm / 2.0
+
+  //
   [
     (sx - nx * pw, sz - nz * pw),
     (sx + nx * pw, sz + nz * pw),
@@ -139,6 +143,8 @@ fn u_arch_profile(
   let hs = span_mm / 2.0
   let inner_hs = hs - bar_mm
   let inner_h = height_mm - bar_mm
+
+  //
   [
     (-hs, 0.0),
     (-inner_hs, 0.0),
@@ -318,6 +324,8 @@ fn galileo_qdd_actuator(
       transmission_reduction=Some(reduction),
     )
   }
+
+  //
   stator
   .with_actuator(spec)
   .add_port(@cad.Port::new("power", @cad.PortKind::Power, spec="48 V, 60 A"))
@@ -436,6 +444,8 @@ fn galileo_six_spoke_wheel(
   }
   rim_comp = rim_comp.with_part(rim_part)
   tire_comp = tire_comp.with_part(tire_part)
+
+  //
   @cad.Component::new(name, description="Galileo X 6-spoke wheel assembly")
   .add_mate_mm_deg("hub_mount", z=-width_mm / 2.0, axis=(0.0, 0.0, -1.0))
   .attach(
@@ -821,6 +831,8 @@ fn galileo_x_leg(
       spec=@cad.JointSpec::fixed(),
     )
   }
+
+  //
   hip_pitch_drive
   .attach_to(
     prefix + "_hip_pitch_drive_rotor",
@@ -1150,6 +1162,8 @@ fn build_galileo_chassis(
       child_mate="mount",
       spec=@cad.JointSpec::merge_rigid(),
     )
+
+  //
   base
 }
 

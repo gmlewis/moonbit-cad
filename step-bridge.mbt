@@ -129,6 +129,8 @@ fn placed_layer_node(
   layer : @step_common.ComponentLayer,
 ) -> @step_cad.SceneNode {
   let (rx, ry, rz) = layer.placement.to_euler()
+
+  //
   layer.shape
   .with_name(layer.name)
   .with_color(layer.color)
@@ -175,6 +177,8 @@ fn vec3_cross(
 /// Normalizes a 3D vector, returning `(0, 0, 1)` when degenerate.
 fn vec3_norm(v : (Double, Double, Double)) -> (Double, Double, Double) {
   let len = (v.0 * v.0 + v.1 * v.1 + v.2 * v.2).sqrt()
+
+  //
   if len <= 1.0e-12 {
     (0.0, 0.0, 1.0)
   } else {
@@ -190,6 +194,8 @@ fn poly_area_2d(pts : Array[(Double, Double)]) -> Double {
     return 0.0
   }
   let mut sum = 0.0
+
+  //
   for i in 0..<n {
     let a = pts[i]
     let b = pts[(i + 1) % n]
@@ -293,6 +299,8 @@ fn local_shape_inertial(
     }
     Err(_) => ()
   }
+
+  //
   match shape {
     @step_cad.Shape::SweptProfile(s) => {
       let prof_z = vec3_norm(s.profile.normal_dir)
@@ -445,6 +453,8 @@ fn body_part_from_placed_node(
     name=Some(placed.name),
     origin~,
   )
+
+  //
   BodyPart::custom(
     placed.name,
     placed,
@@ -482,6 +492,8 @@ fn Component::add_step_connectors(
     }
     comp = comp.add_mate({ ..connector, name, })
   }
+
+  //
   comp
 }
 
@@ -530,6 +542,8 @@ pub fn BodyPart::from_step_component(
     )
     first = false
   }
+
+  //
   bodies
 }
 
@@ -596,6 +610,8 @@ pub fn BodyPart::imported_step(
     name=Some(name),
     origin~,
   )
+
+  //
   BodyPart::custom(
     name,
     placed,
@@ -649,6 +665,8 @@ pub fn Component::from_step_component(
   if include_connectors {
     comp = comp.add_step_connectors(step_comp, connector_prefix~)
   }
+
+  //
   match part {
     Some(p) => comp.with_part(p)
     None => comp
@@ -728,6 +746,8 @@ fn Component::from_step_layers_matching(
       only_prefix=connector_prefix_filter,
     )
   }
+
+  //
   match part {
     Some(p) => comp.with_part(p)
     None => comp
@@ -801,6 +821,8 @@ pub fn Component::from_step_layers(
   rz_deg~ : Double = 0.0,
 ) -> Component {
   let layer_label = if label == "" { layer_names.join(",") } else { label }
+
+  //
   Component::from_step_layers_matching(
     name,
     step_comp,

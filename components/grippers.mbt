@@ -99,6 +99,8 @@ pub fn parallel_gripper(
         3.0,
       ),
     )
+
+  //
   base.attach(
     jaw_name,
     parent_mate="jaw_slide",
@@ -896,6 +898,8 @@ pub fn lead_screw_gripper(
     to_component=motor_name + "_stator",
   )
   let multiplier = lead_mm / mm_per_m / rad_per_rev
+
+  //
   base
   .attach(
     "motor_mount",

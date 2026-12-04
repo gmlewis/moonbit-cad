@@ -149,6 +149,8 @@ pub fn MotorizedStageSpec::cycloidal(
 ) -> MotorizedStageSpec {
   let stack_len = num_disks.to_double() * disk_thickness_mm +
     (num_disks - 1).to_double() * disk_gap_mm
+
+  //
   {
     ..MotorizedStageSpec::default(),
     kind: GearboxStageKind::Cycloidal,
@@ -419,6 +421,8 @@ fn stage_step_layer_body(
     abort("expected one body for layer \{layer_name} in \{body_name}")
   }
   let raw = comp.bodies[0]
+
+  //
   {
     ..raw,
     name: body_name,
@@ -460,6 +464,8 @@ fn build_cycloidal_input_hub(
     )
     comp = comp.add_body(body)
   }
+
+  //
   comp
 }
 
@@ -568,6 +574,8 @@ fn build_cycloidal_output_carrier(
     let shifted = { ..raw_disk, node: raw_disk.node.translate(z=pin_z0), }
     comp = comp.add_body(shifted)
   }
+
+  //
   comp
 }
 
@@ -590,6 +598,8 @@ fn build_harmonic_wave_generator(
     part,
     @step_cad.Rgb::orange(),
   )
+
+  //
   @cad.Component::new(
     name,
     description="Harmonic drive elliptical wave generator",
@@ -675,6 +685,8 @@ fn build_harmonic_output_carrier(
     flex_part,
     @step_cad.Rgb::new(0.15, 0.45, 0.80),
   )
+
+  //
   comp
   .add_body({ ..flex_teeth, node: flex_teeth.node.translate(z=z_shift), })
   .add_body({ ..flex_cup, node: flex_cup.node.translate(z=z_shift), })
@@ -706,6 +718,8 @@ fn build_stepped_input_sun(
     part,
     @step_cad.Rgb::orange(),
   )
+
+  //
   @cad.Component::new(name, description="Stepped planetary sun input gear")
   .add_body(body)
   .add_mate_mm_deg("bottom")
@@ -808,6 +822,8 @@ fn build_stepped_output_carrier(
       .add_body({ ..t1, node: t1.node.translate(z=z_shift), })
       .add_body({ ..t2, node: t2.node.translate(z=z_shift), })
   }
+
+  //
   comp
 }
 
@@ -833,6 +849,8 @@ fn build_wolfrom_input_sun(
     part,
     @step_cad.Rgb::orange(),
   )
+
+  //
   @cad.Component::new(name, description="Wolfrom 3K planetary sun input gear")
   .add_body(body)
   .add_mate_mm_deg("bottom")
@@ -920,6 +938,8 @@ fn build_wolfrom_output_carrier(
     )
     comp = comp.add_body({ ..p_body, node: p_body.node.translate(z=z_shift), })
   }
+
+  //
   comp
 }
 
@@ -942,6 +962,8 @@ fn build_flat_harmonic_wave_generator(
     part,
     @step_cad.Rgb::orange(),
   )
+
+  //
   @cad.Component::new(
     name,
     description="Pancake harmonic elliptical wave generator",
@@ -1021,6 +1043,8 @@ fn build_flat_harmonic_output_carrier(
     out_part,
     @step_cad.Rgb::blue(),
   )
+
+  //
   comp
   .add_body({ ..out_ring, node: out_ring.node.translate(z=z_shift), })
   .add_body({ ..flex_ring, node: flex_ring.node.translate(z=z_shift), })

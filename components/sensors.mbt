@@ -32,6 +32,8 @@ pub fn limit_switch(
   let screw = purchased_part(
     "SHCS-M2x6", "Socket head cap screw M2 x 6", "steel", 0.2,
   )
+
+  //
   @cad.Component::new(name, description="Micro limit switch")
   .with_param("voltage_v", voltage_v.to_string())
   .with_param("current_ma", current_ma.to_string())
@@ -95,6 +97,8 @@ pub fn magnetic_encoder(
     range="360 deg",
     resolution="0.022 deg",
   )
+
+  //
   @cad.Component::new(name, description="Magnetic encoder")
   .with_param("disc_diam_mm", disc_diam_mm.to_string())
   .with_param("voltage_v", voltage_v.to_string())
@@ -271,6 +275,8 @@ pub fn moteus_position_sensor(
       y=holes[i].1,
     )
   }
+
+  //
   out
 }
 
@@ -296,6 +302,8 @@ pub fn moteus_c1_board(
     69.0,
     supplier_url="https://mjbots.com/products/moteus-c1",
   )
+
+  //
   @cad.Component::new(
     name,
     description="moteus C1 r1.2 controller board; on-axis AS5047P reads the rotor magnet for input (sun-gear) speed and FOC commutation",
@@ -362,6 +370,8 @@ pub fn encoder_magnet(
     "NdFeB N42",
     1.20,
   )
+
+  //
   @cad.Component::new(
     name,
     description="Diametrically magnetized encoder magnet",
@@ -403,6 +413,8 @@ pub fn imu_module(
     range="+/-16 g, +/-2000 deg/s",
     resolution="16-bit",
   )
+
+  //
   @cad.Component::new(name, description="Six-axis IMU")
   .with_param("voltage_v", voltage_v.to_string())
   .with_param("current_ma", current_ma.to_string())
@@ -454,6 +466,8 @@ pub fn camera_module(
     range="1920 x 1080",
     resolution="60 fps",
   )
+
+  //
   @cad.Component::new(name, description="Camera module")
   .with_param("voltage_v", voltage_v.to_string())
   .with_param("current_ma", current_ma.to_string())
@@ -518,6 +532,8 @@ pub fn force_sensor(
     range="0-50 N",
     resolution="0.1 N",
   )
+
+  //
   @cad.Component::new(name, description="Force sensor")
   .with_param("voltage_v", voltage_v.to_string())
   .with_param("current_ma", current_ma.to_string())
@@ -653,6 +669,8 @@ pub fn joystick_pod(
       ).with_part(electronics_part),
     )
     .with_part(electronics_part)
+
+  //
   @cad.Component::new(name, description="Assistive joystick pod")
   .with_param("housing_len_mm", housing_len_mm.to_string())
   .with_param("housing_w_mm", housing_w_mm.to_string())
@@ -734,6 +752,8 @@ pub fn sensor_mount_bracket(
     1.5,
   )
   let hole_offset = width_mm * 0.3
+
+  //
   @cad.Component::new(name, description="Sensor mount bracket")
   .with_param("width_mm", width_mm.to_string())
   .with_param("height_mm", height_mm.to_string())
@@ -910,5 +930,7 @@ pub fn pcb_board(
       )
     }
   }
+
+  //
   with_mates
 }

@@ -318,6 +318,8 @@ pub fn BlindsParams::motor_shaft_diam_mm(self : BlindsParams) -> Double {
 /// (`Ø16 mm` centered at `Y = ±22.5 mm`) cleanly inside the 3 mm side walls.
 pub fn BlindsParams::pod_width_mm(self : BlindsParams) -> Double {
   let _ = self
+
+  //
   68.0
 }
 
@@ -351,6 +353,8 @@ fn blinds_layout(p : BlindsParams) -> Layout {
   // room to escape from behind the stator before turning into the pod.
   let motor_face_x = wall + motor_standoff_mm + p.motor_length_mm()
   let half_wheel = p.capstan_width_mm / 2.0
+
+  //
   if p.uses_gearbox() {
     // 0.6 mm clearance after motor rotor cap + 1.2 mm gear_rib + 1.0 mm float
     let gear_x0 = motor_face_x + 2.8
@@ -425,6 +429,8 @@ pub fn BlindsParams::peak_cord_force_n(self : BlindsParams) -> Double {
   let eff = if self.uses_gearbox() { 0.86 } else { 0.98 }
   let capstan_nm = rated_motor_nm * self.gear_ratio() * eff
   let radius_m = self.capstan_pitch_diam_mm / 2000.0
+
+  //
   capstan_nm / radius_m
 }
 
@@ -437,6 +443,8 @@ fn circle_segments_at(
 ) -> Array[@step_cad.ProfileSegment] {
   let r = diameter / 2.0
   let c : (Double, Double) = (cx, cy)
+
+  //
   [
     @step_cad.SegmentArc((cx + r, cy), (cx, cy + r), c),
     @step_cad.SegmentArc((cx, cy + r), (cx - r, cy), c),
@@ -458,6 +466,8 @@ fn hex_segments(across_flats : Double) -> Array[@step_cad.ProfileSegment] {
   for i in 0..<6 {
     segs.push(@step_cad.SegmentLine(pts[i], pts[(i + 1) % 6]))
   }
+
+  //
   segs
 }
 
@@ -580,6 +590,8 @@ fn slotted_plate_segments(
   } else {
     segs.push(@step_cad.SegmentLine((0.0, y_half), (0.0, -y_half)))
   }
+
+  //
   segs
 }
 
@@ -593,6 +605,8 @@ fn slot_segments(
 ) -> Array[@step_cad.ProfileSegment] {
   let r = h / 2.0
   let hx = w / 2.0 - r
+
+  //
   [
     @step_cad.SegmentLine((cx - hx, cy - r), (cx + hx, cy - r)),
     @step_cad.SegmentArc((cx + hx, cy - r), (cx + hx, cy + r), (cx + hx, cy)),
@@ -617,6 +631,8 @@ fn arc_plate(
     .as_shape()
     .with_name(name)
     .with_color(color)
+
+  //
   @cad.BodyPart::from_scene_node(node, density~, part~)
 }
 
@@ -654,6 +670,8 @@ fn build_magnet_set(name : String, x_mm : Double, w : Double) -> @cad.Component 
       )
     }
   }
+
+  //
   comp.add_mate_mm_deg("mount", x=0.0, y=0.0, z=0.0, axis=(1.0, 0.0, 0.0))
 }
 
@@ -1109,6 +1127,7 @@ fn build_wall_chassis(p : BlindsParams) -> @cad.Component {
     )
   }
 
+  //
   comp
   .add_mate_mm_deg("magnet_seat", x=0.0, y=0.0, z=0.0, axis=(1.0, 0.0, 0.0))
   .add_mate_mm_deg(
@@ -1132,6 +1151,8 @@ fn build_gear_web(p : BlindsParams) -> @cad.Component {
     "HB-GEAR-WEB-01", "Gear-bay web plate with 688-2RS bearing bore and retaining lip (PETG)",
     "PETG (Matte White)", 0.45,
   )
+
+  //
   @cad.Component::new(
     "gear_web",
     description="Gear-web plate: closes the gear bay and seats the 688-2RS output bearing",
@@ -1234,6 +1255,7 @@ fn build_carrier(p : BlindsParams) -> @cad.Component {
     )
   }
 
+  //
   comp
   .add_mate_mm_deg("mount", x=0.0, y=0.0, z=0.0, axis=(0.0, 0.0, 1.0))
   .add_mate_mm_deg(
@@ -1393,6 +1415,7 @@ fn build_drive_wheel(p : BlindsParams) -> @cad.Component {
     )
   }
 
+  //
   comp
   .add_mate_mm_deg("axis", x=0.0, y=0.0, z=0.0, axis=(0.0, 0.0, 1.0))
   .add_mate_mm_deg("oring_seat", x=0.0, y=0.0, z=0.0, axis=(0.0, 0.0, 1.0))
@@ -1462,6 +1485,7 @@ fn build_idler_arm(side : Double, p : BlindsParams) -> @cad.Component {
     detail=p.detail,
   )
 
+  //
   @cad.Component::new(
     "idler_arm_\{tag}",
     description="Spring-loaded pinch idler arm carrying a 688-2RS roller at Y = ±22.5 mm, Z = 0",
@@ -1526,6 +1550,8 @@ fn rounded_rect_segments(
   let hh = h / 2.0
   let a = hw - r
   let b = hh - r
+
+  //
   [
     @step_cad.SegmentLine((-a, -hh), (a, -hh)),
     @step_cad.SegmentArc((a, -hh), (hw, -b), (a, -b)),
@@ -1562,6 +1588,8 @@ fn build_front_cover(p : BlindsParams) -> @cad.Component {
     "HB-COVER-01", "Magnetic snap-on front cover shell with AS5600 mount (PETG)",
     "PETG (Matte White)", 0.95,
   ).with_print_bed_orient(@cad.PrintBedOrient::RotateDeg(0.0, -90.0, 0.0))
+
+  //
   @cad.Component::new(
     "front_cover",
     description="Front cover: magnet snap-fit, AS5600 mount, clean cord-free face",
@@ -1681,6 +1709,8 @@ fn build_esp32() -> @cad.Component {
     "MCU-ESP32-C3-MINI", "ESP32-C3 SuperMini Wi-Fi/BLE/ESP-NOW MCU (~45 uA deep sleep, 22.5x18 mm)",
     "FR4/Silicon", 2.80,
   )
+
+  //
   @cad.Component::new(
     "esp32_c3_supermini",
     description="ESP32-C3 SuperMini Wi-Fi/BLE MCU module",
@@ -1734,6 +1764,8 @@ fn build_simplefoc() -> @cad.Component {
     "DRV-SIMPLEFOC-MINI", "SimpleFOC Mini (DRV8313) 3-phase BLDC driver with Hi-Z nSLEEP pin (26x21 mm)",
     "FR4/Silicon", 4.50,
   )
+
+  //
   @cad.Component::new(
     "simplefoc_mini",
     description="SimpleFOC Mini DRV8313 3-phase BLDC driver",
@@ -1783,6 +1815,8 @@ fn build_bms() -> @cad.Component {
     "BMS-2S-USBC", "2S 8.4V USB-C Li-Ion boost charger & protection BMS breakout (18x12 mm)",
     "FR4/Silicon", 1.50,
   )
+
+  //
   @cad.Component::new(
     "bms_2s_usbc",
     description="2S 8.4V USB-C charge/protection board",
@@ -1949,6 +1983,8 @@ fn build_cell_retainer() -> @cad.Component {
     "HB-CELL-RETAINER-01", "Retainer bar for the two 14500 cells (PETG); bonded to the backplate with VHB tape",
     "PETG (Matte White)", 0.20,
   )
+
+  //
   let plate = arc_plate(
     "cell_retainer_plate",
     rect_segments(0.0, -30.8, 4.5, 0.8),
@@ -2853,6 +2889,8 @@ pub fn build_home_blinds(
       bom_external=false,
     )
   }
+
+  //
   root
 }
 
@@ -3013,6 +3051,7 @@ fn build_blinds_context(p : BlindsParams) -> @cad.Component {
     )
   }
 
+  //
   ctx.add_mate_mm_deg("mount", x=0.0, y=0.0, z=0.0, axis=(1.0, 0.0, 0.0))
 }
 

@@ -159,6 +159,8 @@ pub fn resolve_flanged_bearing(designation : String) -> FlangedBearingSpec {
   if key == "FR8-2RS" || key == "fr8-2rs" || key == "FR8" || key == "fr8" {
     return flanged_bearing_fr8_2rs()
   }
+
+  //
   match @step_motion.bearing_size(key) {
     Ok(size) =>
       {
@@ -194,6 +196,8 @@ fn nearest_standard(value : Double, options : Array[Double]) -> Double {
       best_distance = distance
     }
   }
+
+  //
   best
 }
 
@@ -217,6 +221,8 @@ fn mg_tag_bodies(prefix : String, comp : @cad.Component) -> @cad.Component {
     let tagged = "\{prefix}_\{body.name}"
     { ..body, name: tagged, node: body.node.with_name(tagged), }
   })
+
+  //
   { ..comp, bodies, }
 }
 
@@ -2131,5 +2137,7 @@ pub fn motorized_gearbox(
       ),
     )
   }
+
+  //
   out
 }

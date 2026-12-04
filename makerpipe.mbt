@@ -16,6 +16,8 @@ fn makerpipe_part_meta(
   unit_cost_usd : Double,
 ) -> PartMeta {
   let finish = if material.contains("steel") { "zinc-plated" } else { "" }
+
+  //
   PartMeta::new(
     sku,
     description~,
@@ -33,6 +35,8 @@ fn makerpipe_part_meta(
 /// connector_sku returns the SKU and unit price for a structural connector.
 fn connector_sku(part : String, size : String) -> (String, Double) {
   let one = size == "1"
+
+  //
   match part {
     "tee" => if one { ("MP0030", 4.95) } else { ("MP0021", 3.74) }
     "elbow-90" => if one { ("MP0059", 8.79) } else { ("MP0023", 5.95) }
@@ -157,6 +161,8 @@ pub fn makerpipe_connector(
     "purchased",
     cost,
   )
+
+  //
   Ok(
     Component::from_step_component(
       "makerpipe-\{part}-\{size}",
@@ -228,6 +234,8 @@ pub fn makerpipe_accessory(
     process,
     cost,
   )
+
+  //
   Ok(
     Component::from_step_component(
       "makerpipe-\{part}-\{trade}",

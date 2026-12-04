@@ -83,5 +83,7 @@ pub fn cable_route(
     unit_cost_usd,
     supplier_url="https://www.mcmaster.com/cable/",
   )
+
+  //
   comp.with_cable_route(route).with_part(part)
 }

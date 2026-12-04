@@ -101,6 +101,8 @@ fn design_has_boolean(design : @step_cad.Design) -> Bool {
       _ => ()
     }
   }
+
+  //
   found
 }
 
@@ -140,6 +142,8 @@ fn build_step_documentation(comp : @cad.Component, existing : String) -> String 
   if existing != "" {
     lines.push(existing)
   }
+
+  //
   lines.join("\n")
 }
 
@@ -492,6 +496,8 @@ pub fn with_output_args(spec : Map[String, @cli.Arg]) -> Map[String, @cli.Arg] {
     "fit-radius",
     @cli.opt_string(help="Search radius in mm for --fit-near (default 2)"),
   )
+
+  //
   spec
 }
 
@@ -576,6 +582,8 @@ pub fn OutputPaths::assembly_detail_level(
   if self.assembly_detail == "" {
     return None
   }
+
+  //
   match @cad.parse_detail_level(self.assembly_detail) {
     Some(level) => Some(level)
     None =>
@@ -596,6 +604,8 @@ pub fn OutputPaths::print_detail_level(
   self : OutputPaths,
 ) -> @step_common.DetailLevel {
   let requested = self.detail_level()
+
+  //
   match self.assembly_detail_level() {
     Some(_) =>
       match requested {
@@ -623,6 +633,8 @@ pub fn OutputPaths::mfg_process(self : OutputPaths) -> @step_common.MfgProcess {
         )
     }
   }
+
+  //
   if self.fdm || self.build_package is Some(_) || self.print_parts is Some(_) {
     @step_common.MfgProcess::Fdm
   } else {
@@ -636,6 +648,8 @@ pub fn OutputPaths::print_bed(self : OutputPaths) -> @cad.PrintBedSpec {
   if self.bed_size == "" {
     return @cad.PrintBedSpec::default()
   }
+
+  //
   match @cad.PrintBedSpec::parse(self.bed_size) {
     Some(bed) => bed
     None =>
@@ -655,6 +669,8 @@ pub fn OutputPaths::thread_rep(
   if self.threads == "" {
     return None
   }
+
+  //
   match @cad.parse_thread_rep(self.threads) {
     Some(rep) => Some(rep)
     None =>
@@ -724,6 +740,8 @@ fn has_file_output(output : OutputPaths) -> Bool {
 ///|
 fn analysis_number(value : Double) -> String {
   let rounded = (value * 1000.0).round() / 1000.0
+
+  //
   rounded.to_string()
 }
 
@@ -818,6 +836,8 @@ pub async fn load_supplier_links(
       _ => ""
     }
   }
+
+  //
   @cad.merge_supplier_links(
     @cad.parse_supplier_links(catalog_text),
     @cad.parse_supplier_links(example_text),
@@ -880,6 +900,8 @@ pub async fn derive_explode_plan(dir : String) -> Bool {
       }
     }
   }
+
+  //
   true
 }
 
@@ -911,6 +933,8 @@ fn explode_offsets_json(
     }
     nodes.push(node)
   }
+
+  //
   @cad.ExplodeOffsets::freeform(nodes).to_json() catch {
     @cad.ExplodeError(msg) => abort(msg)
   }
@@ -979,6 +1003,8 @@ async fn run_fit_check(
     @cli.eprintln("error: solids share positive volume (see overlap list)")
     return false
   }
+
+  //
   true
 }
 

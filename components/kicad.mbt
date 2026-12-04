@@ -96,6 +96,8 @@ fn parse_kicad_number(text : String) -> Double? {
   if digits == 0 {
     return None
   }
+
+  //
   Some(sign * value)
 }
 
@@ -105,6 +107,8 @@ fn kicad_fields(line : String) -> Array[String] {
   for field in line.split(",") {
     fields.push(field.to_owned().replace(old="\"", new="").trim().to_owned())
   }
+
+  //
   fields
 }
 
@@ -151,12 +155,16 @@ pub fn parse_kicad_pos(text : String) -> Array[KiCadFootprint] {
       None => ()
     }
   }
+
+  //
   out
 }
 
 ///|
 fn kicad_port_name(value : String, reference : String) -> String {
   let raw = if value == "" { reference } else { value }
+
+  //
   raw.replace(old=" ", new="_")
 }
 
@@ -373,5 +381,7 @@ pub fn pcb_from_kicad(
       ),
     )
   }
+
+  //
   comp
 }

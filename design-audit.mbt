@@ -57,6 +57,8 @@ pub fn Component::audit_bodies(
   let (links, _, _) = self.compile_links()
   let robot = self.to_robot()
   let fk = robot.forward_kinematics(joint_positions~)
+
+  //
   let out : Array[BodyAudit] = []
 
   //
@@ -103,6 +105,8 @@ fn audit_num(value : Double) -> String {
   let whole = (tenths / 10.0).floor().to_int()
   let digit = (tenths % 10.0).to_int()
   let sign = if value < 0.0 { "-" } else { "" }
+
+  //
   "\{sign}\{whole}.\{digit}"
 }
 
@@ -140,6 +144,8 @@ fn audit_gap(a : BodyAudit, b : BodyAudit) -> Double {
   //
   let gx = audit_max(audit_max(ax0 - bx1, bx0 - ax1), 0.0)
   let gy = audit_max(audit_max(ay0 - by1, by0 - ay1), 0.0)
+
+  //
   let gz = audit_max(audit_max(az0 - bz1, bz0 - az1), 0.0)
   (gx * gx + gy * gy + gz * gz).sqrt()
 }
@@ -151,6 +157,8 @@ fn audit_pad(text : String, width : Int32) -> String {
   while out.length() < width {
     out = " " + out
   }
+
+  //
   out
 }
 
@@ -158,6 +166,8 @@ fn audit_pad(text : String, width : Int32) -> String {
 /// audit_label right-aligns `label` and leaves at least one space after it.
 fn audit_label(label : String, width : Int32) -> String {
   let room = label.length() + 1
+
+  //
   audit_pad(label, if width > room { width } else { room })
 }
 
@@ -201,6 +211,8 @@ pub fn Component::audit_report(
   // 2. Inertials that no longer describe the placed shape.
   let mut errors = 0
   let mut warnings = 0
+
+  //
   for a in all {
     if a.solid_mass_kg > 0.0 {
       let ratio = a.mass_kg / a.solid_mass_kg
@@ -254,6 +266,8 @@ pub fn Component::audit_neighbors(
   })
   let mut text = ""
   let mut errors = 0
+
+  //
   if targets.is_empty() {
     errors = 1
     text = "ERROR no body matches '\{filter}'\n"

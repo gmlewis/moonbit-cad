@@ -15,6 +15,8 @@ fn check_actuator(comp : @cad.Component) -> Unit raise {
   if !step.contains("ISO-10303-21;") {
     fail("missing STEP header for " + comp.name)
   }
+
+  //
   assert_true(comp.to_design().nodes.length() >= 2)
 }
 
@@ -431,6 +433,8 @@ fn node_world_z_range(node : @step_cad.SceneNode) -> (Double, Double) {
   ]
   let mut min_z = 1.0e30
   let mut max_z = -1.0e30
+
+  //
   for c in corners {
     let (_, _, wz) = xf.apply(c)
     if wz < min_z {

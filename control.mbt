@@ -62,6 +62,8 @@ pub fn ControlBinding::new(
 pub fn Component::control_bindings(self : Component) -> Array[ControlBinding] {
   let bindings : Array[ControlBinding] = []
   self.collect_control_bindings(bindings)
+
+  //
   bindings
 }
 
@@ -85,6 +87,8 @@ pub fn Component::add_control_binding(
   binding : ControlBinding,
 ) -> Component {
   self.control.push(binding)
+
+  //
   self
 }
 
@@ -184,6 +188,8 @@ pub fn Component::to_ros2_control_yaml(
         "\n"
     }
   }
+
+  //
   out
 }
 
@@ -219,6 +225,8 @@ pub fn Component::to_pin_map_csv(self : Component) -> String {
       ]),
     )
   }
+
+  //
   rows.fold(init="", fn(acc, row) { acc + row + "\n" })
 }
 
@@ -348,6 +356,8 @@ pub fn Component::control_checks(self : Component) -> Array[String] {
       warnings.push("robot joint '" + joint.name + "' has no control binding")
     }
   }
+
+  //
   warnings
 }
 
@@ -364,6 +374,8 @@ fn c_string(value : String) -> String {
 ///|
 fn c_float(value : Double) -> String {
   let text = value.to_string()
+
+  //
   if text.contains(".") || text.contains("e") || text.contains("E") {
     text + "f"
   } else {
@@ -472,6 +484,8 @@ pub fn Component::firmware_header(self : Component) -> String {
       "},\n"
   }
   out = out + "};\n"
+
+  //
   out
 }
 
@@ -622,6 +636,8 @@ pub fn Component::lqr_poses(
       0
     }
   })
+
+  //
   out
 }
 
@@ -670,6 +686,8 @@ pub fn Component::control_constants(
     }
     ground_z = lowest
   }
+
+  //
   {
     robot_name: self.display_name(),
     total_mass_kg: pose.total_mass_kg,
@@ -789,12 +807,16 @@ pub fn Component::control_params_header(
     out = out + c_float(pose.com_height_m)
   }
   out = out + "};\n"
+
+  //
   out
 }
 
 ///|
 fn py_number(value : Double) -> String {
   let text = value.to_string()
+
+  //
   if text.contains(".") || text.contains("e") || text.contains("E") {
     text
   } else {
@@ -943,6 +965,8 @@ pub fn Component::lqr_model_python(
     "            t = 0.0 if span <= 0.0 else (com_height_m - lo[1]) / span\n" +
     "            return tuple(a + t * (b - a) for a, b in zip(lo[2], hi[2]))\n" +
     "    return last[2]\n"
+
+  //
   out
 }
 

@@ -191,6 +191,8 @@ pub fn nema_stepper(
       0.35
     },
   )
+
+  //
   stator
   .with_actuator(spec)
   .add_port(@cad.Port::new("power", @cad.PortKind::Power, spec="24 V, 1.5 A"))
@@ -362,6 +364,8 @@ pub fn qdd_actuator_pod(
     interface="CAN",
     encoder="magnetic 14-bit",
   )
+
+  //
   stator
   .with_actuator(spec)
   .add_port(@cad.Port::new("power", @cad.PortKind::Power, spec="48 V, 8 A"))
@@ -490,6 +494,8 @@ pub fn hub_motor_assembly(
     interface="CAN",
     encoder="hall",
   )
+
+  //
   hub
   .with_actuator(spec)
   .add_port(@cad.Port::new("power", @cad.PortKind::Power, spec="36 V, 10 A"))
@@ -1033,6 +1039,8 @@ pub fn low_kv_bldc_motor(
     interface="CAN",
     encoder="AS5047P on the rotor (rear magnet) via a controller such as a moteus C1",
   )
+
+  //
   stator
   .with_param("phase_resistance_ohm", (0.18 * 360.0 / p.kv).to_string())
   .with_param("thermal_resistance_c_per_w", "2.5")
@@ -1095,6 +1103,8 @@ pub fn planetary_reduction(
     (sun_teeth.to_double() + 2.0 * planet_teeth.to_double()) /
     sun_teeth.to_double()
   let count = if stages < 1 { 1 } else { stages }
+
+  //
   if count == 1 {
     per_stage
   } else {
@@ -1126,6 +1136,8 @@ fn actuator_plate_body(
       arc_segments_at(@step_gears.arc_circle_segments(hole.2), hole.0, hole.1),
     )
   }
+
+  //
   arc_profile_body(
     name, outer, thickness_mm, hole_profiles, density, color, z0_mm,
   )
@@ -1189,6 +1201,8 @@ fn keyed_housing_body_mm(
       arc_segments_at(@step_gears.arc_circle_segments(eh.2), eh.0, eh.1),
     )
   }
+
+  //
   arc_profile_body(name, outer, height_mm, all_holes, density, color, z0_mm)
 }
 
@@ -1215,6 +1229,8 @@ fn hex_prism_body_mm(
       ),
     )
   }
+
+  //
   arc_profile_body(name, segs, height_mm, [], density, color, z0_mm)
 }
 
@@ -1317,6 +1333,8 @@ pub fn sun_clamp_hub(
       ),
     )
   let _ = detail
+
+  //
   comp
 }
 
@@ -1341,6 +1359,8 @@ fn brushless_motor_spec_for_preset(
   } else {
     min_stator_hub
   }
+
+  //
   {
     bell_outer_diameter_mm: p.diameter_mm,
     bell_wall_thickness_mm: base.bell_wall_thickness_mm * radial,
@@ -1504,6 +1524,8 @@ pub fn step_brushless_motor(
     )
     .add_mate_mm_deg("base")
     .add_mate_mm_deg("shaft", z=p.shaft_length_mm)
+
+  //
   stator.attach(
     rotor_joint,
     parent_mate="front_face",
@@ -1670,6 +1692,8 @@ pub fn step_a12_motor(
       z=body_len,
     )
   }
+
+  //
   stator.attach(
     rotor_joint,
     parent_mate="origin",
@@ -3142,6 +3166,8 @@ pub fn planetary_bldc_actuator(
   if high_torque_output && is_a12 {
     out = out.add_fea_load_case(act_housing_fea_case(housing_inner))
   }
+
+  //
   out
 }
 
@@ -3303,6 +3329,8 @@ pub fn planetary_actuator_cartridge(
     }
     cartridge = cartridge.add_body(lug_assigned)
   }
+
+  //
   cartridge
 }
 
@@ -3347,6 +3375,8 @@ fn hex_hole_segments(
   for i in 0..<6 {
     segs.push(@step_cad.ProfileSegment::SegmentLine(pts[i], pts[(i + 1) % 6]))
   }
+
+  //
   segs
 }
 
@@ -3396,6 +3426,8 @@ fn vesa_flange_outer_segments(
     let b_out = pt_on(r_barrel, theta + alpha)
     segs.push(@step_cad.ProfileSegment::SegmentArc(e_out, b_out, f_out))
   }
+
+  //
   segs
 }
 
@@ -3431,6 +3463,8 @@ fn ramped_ring_key_node(
   // Y = 0, then swing to `ang_deg` around Z.
   let rad = ang_deg * @math.PI / 180.0
   let half_w = key_width / 2.0
+
+  //
   prof
   .with_name(name)
   .with_color(@step_cad.Rgb::grey())

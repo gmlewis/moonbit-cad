@@ -65,6 +65,8 @@ pub fn Component::has_explode_spec(self : Component) -> Bool {
       return true
     }
   }
+
+  //
   false
 }
 
@@ -129,6 +131,8 @@ pub fn PrintBedSpec::parse(text : String) -> PrintBedSpec? {
     }
     values.push(value)
   }
+
+  //
   Some({ width_mm: values[0], depth_mm: values[1], height_mm: values[2], })
 }
 
@@ -178,6 +182,8 @@ pub fn Component::with_print_bed_orient(
       None => body
     }
   })
+
+  //
   { ..self, part, bodies, }
 }
 
@@ -348,6 +354,8 @@ fn supplier_link_for(
       return Some(link)
     }
   }
+
+  //
   None
 }
 
@@ -407,6 +415,8 @@ pub fn Component::with_supplier_links(
   let attachments = self.attachments.map(fn(att) {
     { ..att, child: att.child.with_supplier_links(links), }
   })
+
+  //
   { ..self, bodies, fasteners, part, attachments, }
 }
 
@@ -695,6 +705,8 @@ pub fn Bom::to_csv(self : Bom) -> String {
       ]),
     )
   }
+
+  //
   rows.fold(init="", fn(acc, row) { acc + row + "\n" })
 }
 
@@ -708,6 +720,8 @@ pub fn Bom::to_csv(self : Bom) -> String {
 pub fn Component::bom(self : Component) -> Bom {
   let bom = Bom::new()
   self.collect_bom(bom, false)
+
+  //
   bom
 }
 
@@ -769,6 +783,8 @@ pub fn Component::with_part(self : Component, part : PartMeta) -> Component {
 /// Adds a typed interface port.
 pub fn Component::add_port(self : Component, port : Port) -> Component {
   self.ports.push(port)
+
+  //
   self
 }
 
@@ -779,6 +795,8 @@ pub fn Component::add_fastener(
   fastener : Fastener,
 ) -> Component {
   self.fasteners.push(fastener)
+
+  //
   self
 }
 
@@ -786,6 +804,8 @@ pub fn Component::add_fastener(
 /// Adds an explicit fit record.
 pub fn Component::add_fit(self : Component, fit : Fit) -> Component {
   self.fits.push(fit)
+
+  //
   self
 }
 
@@ -842,6 +862,8 @@ pub fn AssemblyStep::to_line(self : AssemblyStep) -> String {
     " [" + array_join(self.tools, ", ") + "]"
   }
   let notes = if self.notes == "" { "" } else { " -- " + self.notes }
+
+  //
   self.sequence.to_string() +
   ". " +
   self.title +
@@ -915,6 +937,8 @@ fn fastener_note(fastener : Fastener) -> String {
   } else {
     ""
   }
+
+  //
   quantity + " x" + thread + length + torque
 }
 
@@ -958,6 +982,8 @@ pub fn Component::assembly_plan(self : Component) -> Array[AssemblyStep] {
   self.collect_component_names(component_names)
   let steps : Array[AssemblyStep] = []
   self.collect_assembly_steps(self.name, component_names, steps)
+
+  //
   steps
 }
 
@@ -1086,6 +1112,8 @@ pub fn Component::assembly_checks(
   for warning in self.rl_task_checks() {
     warnings.push(warning)
   }
+
+  //
   warnings
 }
 

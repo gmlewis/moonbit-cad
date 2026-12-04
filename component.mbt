@@ -70,6 +70,8 @@ pub fn BodyPart::box_mm(
     name=Some(name),
     origin~,
   )
+
+  //
   {
     name,
     node,
@@ -120,6 +122,8 @@ pub fn BodyPart::cylinder_mm(
     name=Some(name),
     origin~,
   )
+
+  //
   {
     name,
     node,
@@ -172,6 +176,8 @@ pub fn BodyPart::tube_mm(
     name=Some(name),
     origin~,
   )
+
+  //
   {
     name,
     node,
@@ -251,6 +257,8 @@ pub fn BodyPart::extruded_profile_mm(
     name=Some(name),
     origin=center_origin,
   )
+
+  //
   {
     name,
     node,
@@ -328,6 +336,8 @@ pub fn BodyPart::extruded_sketch_mm(
     name=Some(name),
     origin=center_origin,
   )
+
+  //
   {
     name,
     node,
@@ -390,6 +400,8 @@ pub fn BodyPart::transform_by(
   let print_cutters = self.print_cutters.map(fn(cutter) {
     transform_scene_node_urdf(cutter, urdf_xform)
   })
+
+  //
   { ..self, node, inertial, collisions, print_cutters, }
 }
 
@@ -516,6 +528,8 @@ pub fn JointSpec::revolute_deg(
   velocity~ : Double,
 ) -> JointSpec {
   let deg_to_rad = @math.PI / 180.0
+
+  //
   JointSpec::revolute(
     @urdf.JointLimit::new(
       effort~,
@@ -651,6 +665,8 @@ pub(all) struct Component {
 pub fn Component::new(name : String, description~ : String = "") -> Component {
   let mates : Map[String, @step_common.MateConnector] = Map([])
   mates.set("origin", @step_common.MateConnector::new("origin"))
+
+  //
   {
     name,
     description,
@@ -699,6 +715,8 @@ pub fn Component::add_loop_constraint(
   )
   let loops = self.loops.copy()
   loops.push(constraint)
+
+  //
   { ..self, loops, }
 }
 
@@ -753,6 +771,8 @@ pub fn Component::with_collision_cylinder_mm(
       bodies.push({ ..body, collisions: [], })
     }
   }
+
+  //
   { ..self, bodies, }
 }
 
@@ -773,6 +793,8 @@ pub fn Component::with_param(
   value : String,
 ) -> Component {
   self.parameters.set(key, value)
+
+  //
   self
 }
 
@@ -780,6 +802,8 @@ pub fn Component::with_param(
 /// Appends a body to this component.
 pub fn Component::add_body(self : Component, body : BodyPart) -> Component {
   self.bodies.push(body)
+
+  //
   self
 }
 
@@ -792,6 +816,8 @@ pub fn Component::add_bodies(
   for body in bodies {
     self.bodies.push(body)
   }
+
+  //
   self
 }
 
@@ -802,6 +828,8 @@ pub fn Component::add_mate(
   mate : @step_common.MateConnector,
 ) -> Component {
   self.mates.set(mate.name, mate)
+
+  //
   self
 }
 
@@ -864,6 +892,8 @@ pub fn Component::attach(
   )
   let spec = { ..spec, pair, }
   self.attachments.push({ joint_name, child, spec, bom_external, explode, })
+
+  //
   self
 }
 
@@ -909,6 +939,8 @@ pub fn Component::attach_to(
     )
     self.attachments[i] = { ..att, child: updated, }
   }
+
+  //
   self
 }
 
@@ -922,6 +954,8 @@ pub fn Component::total_mass_kg(self : Component) -> Double {
   for att in self.attachments {
     mass = mass + att.child.total_mass_kg()
   }
+
+  //
   mass
 }
 
@@ -934,6 +968,8 @@ pub fn Component::add_fea_load_case(
 ) -> Component {
   let cases = self.fea_load_cases.copy()
   cases.push(load_case)
+
+  //
   { ..self, fea_load_cases: cases, }
 }
 
@@ -949,6 +985,8 @@ pub fn Component::fea_load_cases(self : Component) -> Array[FeaLoadCase] {
       cases.push(load_case)
     }
   }
+
+  //
   cases
 }
 

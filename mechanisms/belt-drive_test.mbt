@@ -110,6 +110,8 @@ fn expected_pitch_length() -> Double {
   let r2 = pd2 / 2.0
   let dr = r2 - r1
   let c = 90.0
+
+  //
   @math.PI * (r1 + r2) +
   2.0 * @math.asin(dr / c) * dr +
   2.0 * (c * c - dr * dr).sqrt()

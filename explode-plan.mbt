@@ -10,6 +10,8 @@
 ///|
 fn snap1(v : Double) -> Double {
   let r = (v * 10.0).round() / 10.0
+
+  //
   if r == 0.0 {
     0.0
   } else {
@@ -30,6 +32,8 @@ fn fmt_one(v : Double) -> String {
 ///|
 fn fmt_g(v : Double) -> String {
   let i = v.to_int()
+
+  //
   if i.to_double() == v {
     i.to_string()
   } else {
@@ -289,6 +293,8 @@ pub fn validate_explode_offsets(doc : @json.Json) -> Array[String] {
       }
     }
   }
+
+  //
   problems
 }
 
@@ -434,6 +440,8 @@ fn bucket_layers(nodes : Array[@json.Json]) -> Array[@json.Json] {
     )
     index = index + 1
   }
+
+  //
   layers
 }
 
@@ -459,6 +467,8 @@ fn sorted_layers(layers : Array[@json.Json]) -> Array[@json.Json] {
       cmp_int(a.0, b.0)
     }
   })
+
+  //
   decorated.map(fn(entry) { entry.2 })
 }
 
@@ -491,6 +501,8 @@ pub fn build_explode_plan(
     bucket_layers(nodes_array(doc))
   }
   let sorted = sorted_layers(layers)
+
+  //
   offsets_json_object([
     ("schema", @json.Json::string("gmlewis/cad/explode-plan@1")),
     ("example", @json.Json::string(example)),
@@ -625,6 +637,8 @@ pub fn explode_plan_markdown(plan : @json.Json) -> String {
     )
     i = i + 1
   }
+
+  //
   lines.join("\n") + "\n"
 }
 
@@ -712,6 +726,8 @@ pub fn explode_plan_strip(plan : @json.Json) -> String {
   }
   lines.push("")
   lines.push("\{sorted.length()} layers, \{total} parts")
+
+  //
   lines.join("\n") + "\n"
 }
 
@@ -726,6 +742,8 @@ pub fn embed_explode_plan_section(
     return guide
   }
   let trimmed = guide.trim().to_owned()
+
+  //
   trimmed +
   "\n\n## Exploded view\n\nGenerated from the declared `explode-offsets.json`; do not edit by hand.\n\n" +
   plan_markdown

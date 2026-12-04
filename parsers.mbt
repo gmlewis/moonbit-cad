@@ -46,6 +46,8 @@ pub fn parse_double_list(
   if values.length() == 0 {
     return Err("--" + label + " needs at least one value")
   }
+
+  //
   Ok(extend_repeating_last(values, count))
 }
 
@@ -74,6 +76,8 @@ pub fn parse_int_list(
   if values.length() == 0 {
     return Err("--" + label + " needs at least one value")
   }
+
+  //
   Ok(extend_repeating_last(values, count))
 }
 
@@ -96,6 +100,8 @@ pub fn parse_string_list(
   if values.length() == 0 {
     return Err("--" + label + " needs at least one value")
   }
+
+  //
   Ok(extend_repeating_last(values, count))
 }
 
@@ -136,6 +142,8 @@ pub fn parse_supplier_links(text : String) -> Array[SupplierLink] {
       ),
     )
   }
+
+  //
   out
 }
 
@@ -186,5 +194,7 @@ pub fn merge_supplier_links(
       out.push(link)
     }
   }
+
+  //
   out
 }

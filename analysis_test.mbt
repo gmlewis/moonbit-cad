@@ -91,6 +91,8 @@ fn analysis_arm(effort : Double) -> @cad.Component {
     axis=(0.0, 1.0, 0.0),
   )
   let arm = @cad.Component::new("arm").add_body(arm_body)
+
+  //
   base.attach(
     "arm_joint",
     parent_mate="joint",

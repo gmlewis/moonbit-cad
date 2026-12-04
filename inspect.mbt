@@ -47,6 +47,8 @@ fn inspect_object(entries : Array[(String, @json.Json)]) -> @json.Json {
   for entry in entries {
     map.set(entry.0, entry.1)
   }
+
+  //
   @json.Json::object(map)
 }
 
@@ -225,6 +227,7 @@ pub fn Component::inspect_json(
     ("min_clearance_mm", inspect_opt_number(min_clearance)),
   ])
 
+  //
   inspect_object([
     ("name", @json.Json::string(self.display_name())),
     ("total_mass_kg", @json.Json::number(pose.total_mass_kg)),

@@ -166,6 +166,8 @@ pub fn WbrParams::new(
   let min_bw = 2.0 * (act_depth + wall_est) + 36.0
   let raw_bw = if body_width_mm > 0.0 { body_width_mm } else { 220.0 * s }
   let bw = if raw_bw < min_bw { min_bw } else { raw_bw }
+
+  //
   {
     scale: s,
     body_len_mm: if body_len_mm > 0.0 {
@@ -237,6 +239,8 @@ pub fn wbr_chassis_pivots(
   params : WbrParams,
 ) -> (Double, Double, Double, Double) {
   let sx = params.body_len_mm / 280.0
+
+  //
   let sz = params.body_height_mm / 175.0
   (-88.0 * sx, -18.0 * sz, 12.0 * sx, -70.0 * sz)
 }
@@ -245,6 +249,8 @@ pub fn wbr_chassis_pivots(
 /// Maps the WBR dimensions onto the reusable planar four-bar parameters.
 pub fn wbr_four_bar_params(params : WbrParams) -> @mechanisms.FourBarParams {
   let (ax, az, cx, cz) = wbr_chassis_pivots(params)
+
+  //
   @mechanisms.FourBarParams::new(
     ax~,
     az~,
@@ -304,6 +310,8 @@ pub fn pose_positions(
   positions.set("r_guide_joint", sol.guide_joint_rad)
   positions.set("l_wheel_joint", wheel_spin_deg * deg)
   positions.set("r_wheel_joint", wheel_spin_deg * deg)
+
+  //
   positions
 }
 
@@ -324,6 +332,8 @@ fn circle_poly_2d(
     let theta = two_pi * idx.to_double() / segs.to_double()
     pts.push((cx + r * @math.cos(theta), cy + r * @math.sin(theta)))
   }
+
+  //
   pts
 }
 
@@ -334,6 +344,8 @@ fn ensure_winding(
   ccw : Bool,
 ) -> Array[(Double, Double)] {
   let area = @step_cad.polygon_area_2d(pts)
+
+  //
   if (ccw && area < 0.0) || (!ccw && area > 0.0) {
     pts.rev()
   } else {
@@ -374,6 +386,8 @@ fn side_plate_profile(params : WbrParams) -> Array[(Double, Double)] {
   pts.push((-92.0 * sx, 88.0 * sz))
   pts.push((-154.0 * sx, 38.0 * sz))
   pts.push((-154.0 * sx, -24.0 * sz))
+
+  //
   ensure_winding(pts, true)
 }
 
@@ -414,6 +428,8 @@ fn hip_crank_profile(
     let a = -0.5 * @math.PI + @math.PI * i.to_double() / 8.0
     pts.push((r_a * @math.cos(a), r_a * @math.sin(a)))
   }
+
+  //
   ensure_winding(pts, true)
 }
 
@@ -454,6 +470,8 @@ fn guide_link_profile(
     let a = 0.5 * @math.PI + @math.PI * i.to_double() / 8.0
     pts.push((r_end * @math.cos(a), r_end * @math.sin(a)))
   }
+
+  //
   ensure_winding(pts, true)
 }
 
@@ -496,6 +514,8 @@ fn calf_strut_profile(
     let a = -0.5 * @math.PI - @math.PI * i.to_double() / 8.0
     pts.push((r_knee * @math.cos(a), r_knee * @math.sin(a)))
   }
+
+  //
   ensure_winding(pts, true)
 }
 
@@ -581,6 +601,8 @@ fn wbr_actuator_dims(params : WbrParams) -> WbrActuatorDims {
   let total_len = cap_z0 + 10.0
   let flange_r = outer_r + 7.5
   let flange_bcd = 2.0 * (outer_r + 3.8)
+
+  //
   {
     layout,
     step_params,
@@ -611,6 +633,8 @@ pub fn build_planetary_cartridge(params : WbrParams) -> @cad.Component {
     "PETG / PLA",
     9.50,
   )
+
+  //
   @cad.Component::from_step_component(
     "wbr_gear_cartridge",
     step_gb,
@@ -950,6 +974,8 @@ fn build_a12_planetary_actuator(
     }
   }
   ignore(flange_d)
+
+  //
   act
 }
 
@@ -1003,6 +1029,8 @@ fn build_wbr_wheel(name : String, params : WbrParams) -> @cad.Component {
       rim_holes.push(win)
     }
   }
+
+  //
   @cad.Component::new(
     name,
     description="10-spoke printable wheel rim and rubber tire",
@@ -1775,6 +1803,8 @@ pub fn build_wbr(
         gear_ratio=reduction,
       ),
     )
+
+  //
   base.with_rl_task(
     @cad.RlTaskSpec::new(
       kind=@cad.RlTaskKind::Balance,
@@ -1806,6 +1836,8 @@ fn wbr_rl_scales() -> Map[String, Double] {
   for joint in ["l_wheel_joint", "r_wheel_joint"] {
     scales.set(joint, 4.0)
   }
+
+  //
   scales
 }
 

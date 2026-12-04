@@ -9,6 +9,8 @@ fn check_component(comp : @cad.Component, mates : Array[String]) -> Unit raise {
     }
     fail(msg)
   }
+
+  //
   for mate in mates {
     if comp.get_mate(mate) is None {
       fail("missing mate " + mate + " on " + comp.name)
@@ -218,6 +220,8 @@ fn check_step_and_gltf(
   let comp = @cad.Component::from_step_component(name, step_comp)
   assert_true(comp.to_step_file().contains("ISO-10303-21;"))
   let gltf = @cad.gltf_safe_design(comp.to_design()).to_gltf()
+
+  //
   assert_true(gltf.contains("\"2.0\""))
 }
 

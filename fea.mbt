@@ -101,6 +101,8 @@ pub fn MaterialProperties::steel_mild() -> MaterialProperties {
 /// its property set. Unknown names fall back to PLA.
 pub fn MaterialProperties::from_name(name : String) -> MaterialProperties {
   let lower = name.to_lower()
+
+  //
   if lower.contains("carbon fiber nylon") ||
     lower.contains("pa-cf") ||
     lower.contains("pa_cf") {
@@ -228,6 +230,8 @@ pub fn FeaLoadCase::with_fixed(
 ) -> FeaLoadCase {
   let constraints = self.constraints.copy()
   constraints.push(region)
+
+  //
   { ..self, constraints, }
 }
 
@@ -267,6 +271,8 @@ pub fn FeaLoadCase::with_pressure(
 fn FeaLoadCase::add_load(self : FeaLoadCase, load : FeaLoad) -> FeaLoadCase {
   let loads = self.loads.copy()
   loads.push(load)
+
+  //
   { ..self, loads, }
 }
 

@@ -115,6 +115,8 @@ pub(all) struct FourBarSolution {
 ///|
 fn fb_dist(x0 : Double, z0 : Double, x1 : Double, z1 : Double) -> Double {
   let dx = x1 - x0
+
+  //
   let dz = z1 - z0
   (dx * dx + dz * dz).sqrt()
 }
@@ -194,6 +196,8 @@ pub fn solve_four_bar(
     raw_cos
   }
   let trans_deg = @math.acos(clamped_cos) * 180.0 / @math.PI
+
+  //
   Ok({
     ax: params.ax,
     az: params.az,
@@ -223,6 +227,8 @@ pub fn loop_closure_residual(
   params.coupler_len_mm).abs()
   let guide_err = (fb_dist(solution.dx, solution.dz, params.cx, params.cz) -
   params.guide_len_mm).abs()
+
+  //
   if coupler_err > guide_err {
     coupler_err
   } else {
@@ -252,6 +258,8 @@ pub fn FourBarParams::grashof(self : FourBarParams) -> Bool {
       longest = link
     }
   }
+
+  //
   shortest + longest <= total - shortest - longest + 1.0e-9
 }
 
@@ -335,6 +343,8 @@ pub fn sweep_four_bar(
       errors.length().to_string() + " crank angle(s) hit a dead point",
     )
   }
+
+  //
   {
     solutions,
     errors,

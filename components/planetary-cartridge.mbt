@@ -171,6 +171,8 @@ fn motorized_carrier(
     child_mate="origin",
     spec=@cad.JointSpec::merge_rigid(),
   )
+
+  //
   comp
 }
 
@@ -258,6 +260,8 @@ fn motorized_sun(
         ),
       )
   }
+
+  //
   comp
 }
 
@@ -297,6 +301,8 @@ fn cut_sun_drive_features(
       .translate(z=counterbore_z0_mm),
     )
   }
+
+  //
   {
     ..body,
     node: @step_cad.difference(body.node, cutters, name=body.name).with_color(
@@ -488,6 +494,8 @@ fn build_stage_casing_comp(
   let shell_node = @step_cad.difference(raw_shell, cutters, name=shell_name).with_color(
     color,
   )
+
+  //
   module_comp.add_body(
     @cad.BodyPart::from_scene_node(
       shell_node,
@@ -791,6 +799,8 @@ pub fn motorized_stage_cartridge(
       part: Some(part),
     })
   }
+
+  //
   comp
 }
 
@@ -849,6 +859,8 @@ fn flanged_bearing_component(
       ).with_part(part),
     )
   }
+
+  //
   comp
   .add_mate_mm_deg("flange_top")
   .add_mate_mm_deg("flange_top_reversed", rx_deg=180.0)
@@ -970,5 +982,7 @@ fn build_stage_sun_coupler(
         spec=@cad.JointSpec::merge_rigid(),
       )
   }
+
+  //
   comp
 }

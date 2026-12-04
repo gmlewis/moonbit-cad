@@ -280,6 +280,8 @@ pub fn solve_leg_ik(params : RaiwayParams, dz_mm : Double) -> LegIK {
   let hip_rad = alpha
   let knee_rad = -(@math.PI - gamma)
   let knee_x = -l1 * @math.sin(alpha)
+
+  //
   { hip_rad, knee_rad, vertical_drop_mm: dz, knee_offset_x_mm: knee_x, }
 }
 
@@ -567,6 +569,8 @@ fn build_torso_enclosure(params : RaiwayParams) -> @cad.Component {
         )
     }
   }
+
+  //
   torso
 }
 
@@ -578,6 +582,8 @@ fn build_thigh(params : RaiwayParams, side : String) -> @cad.Component {
   let beam_x = 46.0
   let beam_y = 24.0
   let sign = if side == "left" { 1.0 } else { -1.0 }
+
+  //
   @cad.Component::new("thigh_\{side}")
   .add_mate_mm_deg("origin", axis=(0.0, 1.0, 0.0))
   .add_mate_mm_deg("knee", x=0.0, y=0.0, z=-l, axis=(0.0, 1.0, 0.0))
@@ -651,8 +657,10 @@ fn build_shin(
   let beam_y = 22.0
   let sign = if side == "left" { 1.0 } else { -1.0 }
   let act_rx = if side == "left" { -90.0 } else { 90.0 }
+
   let wheel_y_offset = sign * 68.0
 
+  //
   @cad.Component::new("shin_\{side}")
   .add_mate_mm_deg("origin", axis=(0.0, 1.0, 0.0))
   .add_mate_mm_deg(
@@ -826,6 +834,8 @@ fn build_large_wheel(params : RaiwayParams, side : String) -> @cad.Component {
       ),
     )
   }
+
+  //
   wheel
 }
 
@@ -992,6 +1002,7 @@ pub fn build_raiway(
       ),
     )
 
+  //
   @cad.Component::new("raiway_biped")
   .with_param("total_height_mm", params.total_height_mm.to_string())
   .with_param("torso_height_mm", params.torso_height_mm.to_string())
@@ -1034,6 +1045,8 @@ pub fn pose_positions(
   pos.set("hip_right", ik_r.hip_rad)
   pos.set("knee_right", ik_r.knee_rad)
   pos.set("wheel_right", spin)
+
+  //
   pos
 }
 
@@ -1062,6 +1075,8 @@ fn build_gear_cartridge(
     planet_count=act.planet_count,
     planet_teeth=act.planet_teeth,
   ).unwrap()
+
+  //
   @step_planetary.herringbone_planetary_gearbox(gp).unwrap()
 }
 

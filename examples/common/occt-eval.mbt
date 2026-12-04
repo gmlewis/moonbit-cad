@@ -22,6 +22,8 @@ pub fn prefix_body_names(
     let name = prefix + "_" + body.name
     { ..body, name, node: body.node.with_name(name), }
   })
+
+  //
   { ..comp, bodies, }
 }
 
@@ -53,6 +55,8 @@ fn json_quote(s : String) -> String {
     }
   }
   b.write_char('"')
+
+  //
   b.to_string()
 }
 
@@ -86,6 +90,8 @@ fn imported_diff_spec(
   let base_step = base_design.to_step_file()
   let cut_step = cut_design.to_step_file()
   let cache_key = base_step + "\n---CUTTERS---\n" + cut_step
+
+  //
   Some((base_step, cut_step, cache_key, cutter_names))
 }
 
@@ -194,6 +200,8 @@ async fn run_imported_difference(
   @fs.rmdir(temp_dir, recursive=true) catch {
     _ => ()
   }
+
+  //
   res
 }
 
@@ -205,6 +213,8 @@ async fn run_csg_difference(
 ) -> @step_cad.ImportedStep? {
   let design = @step_cad.Design::new(name=body_name).add(node)
   let evaluated = Some(design.to_step_evaluated()) catch { _ => None }
+
+  //
   match evaluated {
     Some(raw_text) => {
       let step_text = raw_text.replace_all(old="\r\n", new="\n")
@@ -261,6 +271,8 @@ fn collect_boolean_tasks(
       }
     }
   }
+
+  //
   for att in comp.attachments {
     collect_boolean_tasks(att.child, cache, queued, csg_results, tasks)
   }
@@ -318,6 +330,8 @@ fn apply_boolean_caches(
       child: apply_boolean_caches(att.child, cache, csg_results),
     })
   }
+
+  //
   { ..comp, bodies, attachments, }
 }
 
@@ -346,6 +360,8 @@ pub async fn eval_boolean_component_cached(
       }
     }
   }
+
+  //
   apply_boolean_caches(comp, cache, csg_results)
 }
 
@@ -369,6 +385,8 @@ fn radial_offset(
   let x = (x0 + x1) / 2.0
   let y = (y0 + y1) / 2.0
   let r = (x * x + y * y).sqrt()
+
+  //
   if r < 1.0e-6 {
     (distance, 0.0, 0.0)
   } else {
@@ -408,6 +426,8 @@ fn gearbox_explode_offset(
     }
     return (rx, ry, parent_z)
   }
+
+  //
   if name.contains("tire_bolt") {
     (0.0, 0.0, 655.0)
   } else if name.contains("tire_mount") || name.contains("tire-mount") {
@@ -601,6 +621,8 @@ fn trace_sticks(
     out.push(stick)
     continue s + dash + gap, i + 1
   }
+
+  //
   out
 }
 
@@ -625,6 +647,8 @@ pub fn gearbox_explode_offsets(
       ),
     )
   }
+
+  //
   @cad.ExplodeOffsets::freeform(nodes)
 }
 
@@ -663,5 +687,7 @@ pub fn gearbox_exploded_design(
       .translate(x=dx, y=dy, z=dz),
     )
   }
+
+  //
   out
 }

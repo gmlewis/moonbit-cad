@@ -35,6 +35,8 @@ pub fn Component::profile_holes(
   let (links, _, _) = self.compile_links()
   let robot = self.to_robot()
   let fk = robot.forward_kinematics(joint_positions~)
+
+  //
   let out : Array[HoleInfo] = []
 
   //
@@ -122,6 +124,8 @@ pub fn Component::hole_report(
   //
   // 2. Profile validity: a bad profile emits no STEP geometry at all.
   let (links, _, _) = self.compile_links()
+
+  //
   for link in links {
     for body in link.bodies {
       match body.node.shape {

@@ -16,6 +16,8 @@ fn two_link_arm() -> @cad.Component {
   let arm = @cad.Component::new("arm")
     .add_body(@cad.BodyPart::box_mm("arm_body", 100.0, 20.0, 20.0, x_mm=50.0))
     .add_mate_mm_deg("tip", x=100.0)
+
+  //
   base.attach(
     "shoulder_joint",
     parent_mate="shoulder",

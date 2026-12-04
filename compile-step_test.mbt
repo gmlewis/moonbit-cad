@@ -18,6 +18,8 @@ fn arm_assembly() -> @cad.Component {
   let link = @cad.Component::new("link1")
     .add_body(@cad.BodyPart::box_mm("link1_body", 100.0, 20.0, 20.0, x_mm=50.0))
     .add_mate_mm_deg("tip", x=100.0)
+
+  //
   base.attach(
     "elbow",
     parent_mate="shoulder",
@@ -37,6 +39,8 @@ fn find_node_box(
       return Some(node.bounding_box())
     }
   }
+
+  //
   None
 }
 
@@ -126,6 +130,8 @@ fn explodable_assembly(wheel_spec : @cad.ExplodeSpec) -> @cad.Component {
   let wheel = @cad.Component::new("wheel").add_body(
     @cad.BodyPart::box_mm("wheel_body", 6.0, 6.0, 6.0),
   )
+
+  //
   base
   .attach(
     "bracket_joint",
@@ -154,6 +160,8 @@ fn rotated_explode_assembly(spec : @cad.ExplodeSpec) -> @cad.Component {
   let child = @cad.Component::new("child").add_body(
     @cad.BodyPart::box_mm("child_body", 10.0, 10.0, 10.0),
   )
+
+  //
   base.attach(
     "child_joint",
     parent_mate="pivot",

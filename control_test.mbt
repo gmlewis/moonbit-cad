@@ -202,6 +202,8 @@ fn lqr_fixture() -> @cad.Component {
     axis=(0.0, 1.0, 0.0),
   )
   let arm = @cad.Component::new("lqr_arm").add_body(arm_body)
+
+  //
   base
   .attach(
     "arm_joint",

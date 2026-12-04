@@ -92,6 +92,8 @@ fn build_test_component() -> @cad.Component {
   root = root.add_control_binding(
     @cad.ControlBinding::new("arm_joint", actuator="arm", channel="can0:1"),
   )
+
+  //
   root
 }
 
@@ -203,6 +205,8 @@ fn design_bbox(
       max_z = if z1 > max_z { z1 } else { max_z }
     }
   }
+
+  //
   if first {
     None
   } else {
@@ -218,6 +222,8 @@ fn vertical_plate_component(orient : @cad.PrintBedOrient) -> @cad.Component {
     (50.0, 50.0),
     (-50.0, 50.0),
   ]
+
+  //
   @cad.Component::new("plate").add_body(
     @cad.BodyPart::extruded_profile_mm(
       "plate_body",

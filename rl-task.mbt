@@ -373,6 +373,8 @@ pub fn Component::rl_task_checks(self : Component) -> Array[String] {
   if spec.domain_rand.obs_noise_std < 0.0 {
     warnings.push(self.name + ": rl task observation noise must be >= 0")
   }
+
+  //
   warnings
 }
 
@@ -405,6 +407,8 @@ pub fn Component::rl_task_json(
   for name, value in joint_positions {
     home.set(name, @json.Json::number(value))
   }
+
+  //
   inspect_object([
     ("name", @json.Json::string(self.display_name())),
     ("kind", @json.Json::string(spec.kind.to_string())),

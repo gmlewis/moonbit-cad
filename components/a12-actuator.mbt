@@ -94,6 +94,8 @@ fn a12_layout_params(
   outer_thickness_mm : Double,
 ) -> @step_planetary.HerringbonePlanetaryParams {
   let bearing = flanged_bearing_fr8_2rs()
+
+  //
   match
     @step_planetary.HerringbonePlanetaryParams::new(
       module_mm=params.gear_module_mm,
@@ -132,6 +134,8 @@ fn a12_trial_layout(
 pub fn A12ActuatorParams::outer_radius_mm(self : A12ActuatorParams) -> Double {
   let layout = a12_trial_layout(self)
   let min_outer_r = 55.0
+
+  //
   if layout.ring_outer_radius_mm > min_outer_r {
     layout.ring_outer_radius_mm
   } else {
@@ -144,6 +148,8 @@ pub fn A12ActuatorParams::outer_radius_mm(self : A12ActuatorParams) -> Double {
 fn A12ActuatorParams::ring_wall_mm(self : A12ActuatorParams) -> Double {
   let layout = a12_trial_layout(self)
   let wall = self.outer_radius_mm() - layout.ring_outer_radius_mm + 6.0
+
+  //
   if wall < 6.0 {
     6.0
   } else {
@@ -188,6 +194,8 @@ fn a12_circle(
     let a = 2.0 * @math.PI * i.to_double() / n.to_double()
     out.push((cx + r * @math.cos(a), cy + r * @math.sin(a)))
   }
+
+  //
   out
 }
 
@@ -749,5 +757,7 @@ pub fn a12_planetary_actuator(params : A12ActuatorParams) -> @cad.Component {
       ),
     )
   }
+
+  //
   result
 }

@@ -25,6 +25,8 @@ fn joint_names(comp : @cad.Component) -> Array[String] {
     }
   }
   walk(comp)
+
+  //
   names
 }
 

@@ -31,6 +31,7 @@
 /// housing first; `ExplodeStack` spaces them collision-free from the anchor.
 fn planetary_explode_stack() -> @cad.ExplodeStack {
   @cad.ExplodeStack::z_axis(anchor="_housing", gap_mm=10.0)
+  // Below the housing: motor, encoder and controller, nearest the motor first.
   .group(
     @cad.ExplodeLayer::new(label="motor cap screws", patterns=[
       "M4-8", "M4-14", "motor_cap_screw",
@@ -89,6 +90,7 @@ fn planetary_explode_stack() -> @cad.ExplodeStack {
     )
     .with_color(@step_cad.Rgb::new(0.10, 0.60, 0.25)),
   )
+  // Above the housing: fasteners, gear train and output hardware.
   .group(
     @cad.ExplodeLayer::new(label="front heat-set inserts", patterns=[
       "HEATSET", "cover_insert", "rear_insert",
@@ -185,6 +187,8 @@ fn exploded_design(
   for node in applied.nodes() {
     out = out.add(node)
   }
+
+  //
   out
 }
 

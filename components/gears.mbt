@@ -136,6 +136,8 @@ fn pgb_elbows(
   detail : @step_common.DetailLevel,
 ) -> Int32 {
   let _ = detail
+
+  //
   if smooth {
     0
   } else {
@@ -154,6 +156,8 @@ fn pgb_resolution(
     @step_common.DetailLevel::Detailed => 6
     @step_common.DetailLevel::FullyModeled => 9
   }
+
+  //
   if params.resolution > base {
     params.resolution
   } else {
@@ -192,6 +196,8 @@ fn pgb_step_params(
   } else {
     ("None", 0.0, 0.0)
   }
+
+  //
   expect_step(
     "planetary gearbox parameters",
     @step_planetary.HerringbonePlanetaryParams::new(
@@ -227,6 +233,8 @@ fn pgb_gear_body(comp : @cad.Component, smooth : Bool) -> @cad.Component {
   }
   let xform = @cad.urdf_transform_from_mm_deg(rx_deg=90.0)
   let bodies = comp.bodies.map(fn(body) { body.transform_by(xform) })
+
+  //
   { ..comp, bodies, }
 }
 
@@ -255,6 +263,8 @@ fn pgb_gear_part(
   )
   let bodies = comp.bodies.map(fn(body) { body.with_part(part) })
   let comp = { ..comp, bodies, }
+
+  //
   pgb_gear_body(comp, smooth)
   .add_mate_mm_deg("bottom")
   .add_mate_mm_deg("top", z=length_mm)
@@ -663,6 +673,8 @@ fn pgb_carrier_component(
         rz_deg=-planet.phi_deg,
       )
   }
+
+  //
   comp
   .add_mate_mm_deg("bottom")
   .add_mate_mm_deg("output_flange", z=thickness)
@@ -895,6 +907,8 @@ fn pgb_build(
       )
     }
   }
+
+  //
   comp
 }
 
@@ -942,6 +956,8 @@ pub fn involute_gear_component(
     "3D print",
     gear_cost_usd,
   )
+
+  //
   @cad.Component::from_step_component(
     name,
     step_comp,
@@ -1029,6 +1045,8 @@ pub fn planetary_print_in_place(
       comp = comp.add_body(shoulder)
     }
   }
+
+  //
   comp
 }
 
@@ -1072,6 +1090,8 @@ pub fn spur_gear_part(
     "3D print",
     3.0,
   )
+
+  //
   @cad.Component::from_step_component(
     name,
     step_comp,
@@ -1138,6 +1158,8 @@ pub fn planetary_gearset_stage(
     outer_thickness_mm: 6.0,
     include_carrier: true,
   }
+
+  //
   pgb_build(
     name,
     params,

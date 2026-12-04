@@ -72,6 +72,8 @@ fn design_from_bodies(
       design = design.add(body.node)
     }
   }
+
+  //
   design
 }
 
@@ -106,6 +108,8 @@ fn design_bbox(
       max_z = if z1 > max_z { z1 } else { max_z }
     }
   }
+
+  //
   if first {
     None
   } else {
@@ -177,6 +181,8 @@ pub fn orient_print_design(
   for node in rotated.nodes {
     out = out.add(node.translate(x=dx, y=dy, z=dz))
   }
+
+  //
   out
 }
 
@@ -191,12 +197,16 @@ fn fmt1(value : Double) -> String {
   let scaled = (value * 10.0).round().to_int()
   let whole = scaled / 10
   let tenths = (scaled % 10).abs()
+
+  //
   whole.to_string() + "." + tenths.to_string()
 }
 
 ///|
 fn bbox_label(bbox : (Double, Double, Double)) -> String {
   let (w, d, h) = bbox
+
+  //
   fmt1(w) + "x" + fmt1(d) + "x" + fmt1(h)
 }
 
@@ -207,6 +217,8 @@ fn printable_infill_fraction(line : BomLine) -> Double {
     return 1.0
   }
   let percent = @string.parse_double(text) catch { _ => 100.0 }
+
+  //
   percent / 100.0
 }
 
@@ -270,6 +282,8 @@ pub fn PrintablePart::est_print_min(
   if !line.process.contains("print") {
     return 0.0
   }
+
+  //
   round1(self.est_mass_g(line) * PRINT_MIN_PER_GRAM)
 }
 
@@ -281,6 +295,8 @@ fn printable_part_map(
   for part in parts {
     map.set(part.part_number, part)
   }
+
+  //
   map
 }
 
@@ -295,6 +311,8 @@ pub fn Component::printable_parts(self : Component) -> Array[PrintablePart] {
   let out : Array[PrintablePart] = []
   let seen : Map[String, Bool] = Map([])
   self.collect_printable_parts(out, seen)
+
+  //
   out
 }
 
@@ -348,6 +366,8 @@ fn make_printable_part(
       volume_mm3 = volume_mm3 + body.inertial.mass / density * 1.0e9
     }
   }
+
+  //
   {
     part_number: meta.part_number,
     component_name,
@@ -443,6 +463,8 @@ pub fn Component::sourcing_csv(self : Component) -> String {
       ]),
     )
   }
+
+  //
   rows.fold(init="", fn(acc, row) { acc + row + "\n" })
 }
 
@@ -479,6 +501,8 @@ fn print_infill(line : BomLine) -> String {
   if !line.process.contains("print") {
     return ""
   }
+
+  //
   if line.material.contains("TPU") {
     "100"
   } else if line.part_number.contains("GEAR") ||
@@ -499,6 +523,8 @@ fn print_profile(line : BomLine) -> String {
   }
   let pn = line.part_number
   let desc = line.description
+
+  //
   if pn.contains("SHROUD") ||
     pn.contains("FAIRING") ||
     pn.contains("COSMETIC") ||
@@ -607,6 +633,8 @@ pub fn Component::print_settings_line(
       (print_layer_height(line), print_infill(line), print_support(line))
     None => ("0.20", "20", "tree if overhang > 45 deg")
   }
+
+  //
   Some(
     "maker=\{self.display_name()}; layer_height_mm=\{layer_height}; infill_pct=\{infill}; support=\{support}; nozzle_mm=0.4",
   )
@@ -691,6 +719,8 @@ pub fn Component::print_list_csv(
       ]),
     )
   }
+
+  //
   rows.fold(init="", fn(acc, row) { acc + row + "\n" })
 }
 
@@ -726,6 +756,8 @@ pub fn Component::fastener_table_csv(self : Component) -> String {
       ]),
     )
   }
+
+  //
   rows.fold(init="", fn(acc, row) { acc + row + "\n" })
 }
 
@@ -733,6 +765,8 @@ pub fn Component::fastener_table_csv(self : Component) -> String {
 fn Component::fastener_entry_count(self : Component) -> Int32 {
   let entries : Array[(String, Fastener)] = []
   self.collect_fasteners(self.name, entries)
+
+  //
   entries.length()
 }
 
@@ -743,6 +777,8 @@ fn Component::fastener_table_text(self : Component) -> String {
   if entries.length() == 0 {
     return "(none)\n"
   }
+
+  //
   entries.fold(init="", fn(acc, entry) {
     let path = entry.0
     let fastener = entry.1
@@ -822,6 +858,8 @@ pub fn Component::build_procedure_text(self : Component) -> String {
   out = out +
     "4. Run the power/IO report and confirm each bus stays within the\n"
   out = out + "   rated current totals.\n"
+
+  //
   out
 }
 
@@ -885,6 +923,8 @@ pub fn Component::link_parts_csv(self : Component) -> String {
       ]),
     )
   }
+
+  //
   rows.fold(init="", fn(acc, row) { acc + row + "\n" })
 }
 
@@ -911,6 +951,8 @@ fn Component::pcb_placement_count(self : Component) -> Int32 {
   for entry in rows {
     count = count + entry.1.placements.length()
   }
+
+  //
   count
 }
 
@@ -940,6 +982,8 @@ pub fn Component::pcb_placements_csv(self : Component) -> String {
       )
     }
   }
+
+  //
   rows.fold(init="", fn(acc, row) { acc + row + "\n" })
 }
 
@@ -963,6 +1007,8 @@ fn parse_cartridges(raw : String) -> Array[String] {
       out.push(trimmed)
     }
   }
+
+  //
   out
 }
 
@@ -1002,6 +1048,8 @@ fn is_gearset_layer_for(
       }
     }
   }
+
+  //
   false
 }
 
@@ -1018,6 +1066,8 @@ pub fn Component::is_gearset_layer(
   let cartridges = parse_cartridges(
     self.parameters.get("print_in_place_gearset").unwrap_or(""),
   )
+
+  //
   is_gearset_layer_for(part_number, cartridges)
 }
 
@@ -1142,6 +1192,8 @@ fn viewer_display_name(raw_name : String) -> String {
   } else {
     sanitized
   }
+
+  //
   trimmed.replace_all(old="_", new=" ")
 }
 
@@ -1174,6 +1226,8 @@ fn Component::part_viewer_name_map(
       }
     }
   }
+
+  //
   out
 }
 
@@ -1192,6 +1246,8 @@ fn format_viewer_names_cell(names : Array[String]) -> String {
     esc +
     "</a>"
   })
+
+  //
   links.join(", ")
 }
 
@@ -1237,6 +1293,8 @@ fn Component::collect_focus_targets(self : Component) -> Map[String, String] {
     }
   }
   walk(self)
+
+  //
   targets
 }
 
@@ -1302,6 +1360,8 @@ fn linkify_procedure_line(
       i = i + 1
     }
   }
+
+  //
   out.to_string()
 }
 
@@ -1346,6 +1406,8 @@ fn render_interactive_procedure_html(
     i = i + 1
   }
   out.write_string("</section>\n```\n\n")
+
+  //
   out.to_string()
 }
 
@@ -1378,6 +1440,8 @@ fn view_gallery_html() -> String {
       view.1 +
       "</figcaption></figure>\n"
   }
+
+  //
   out + "</div>\n\n"
 }
 
@@ -1425,6 +1489,8 @@ fn Component::embedded_part_labels_html(self : Component) -> String {
   if entries.length() == 0 {
     return ""
   }
+
+  //
   "<script id=\"embedded-part-labels\" type=\"application/json\">{" +
   entries.join(",") +
   "}</script>\n"
@@ -1662,6 +1728,8 @@ pub fn Component::start_here_text(
   out = out +
     "---\n\nAdvanced files: `README.md` (manifest), `bom.csv`, `sourcing.csv`, " +
     "`print-list.csv`, `fasteners.csv`, `assembly.txt`, and `bundle/` (URDF/glTF).\n"
+
+  //
   out
 }
 
@@ -1694,6 +1762,8 @@ pub fn Component::name_key_text(
   }
   out = out +
     "\nFiles: `print-list.csv` (printed parts), `bom.csv` (all parts), `assembly.txt` (steps).\n"
+
+  //
   out
 }
 
@@ -1795,6 +1865,8 @@ pub fn Component::build_manifest(
   out = out +
     "python3 scripts/validate_control.py control.yaml bundle/urdf/*.urdf --pins pins.csv\n"
   out = out + "```\n"
+
+  //
   out
 }
 
@@ -1853,5 +1925,7 @@ pub fn Component::build_package_files(
       ),
     )
   }
+
+  //
   files
 }

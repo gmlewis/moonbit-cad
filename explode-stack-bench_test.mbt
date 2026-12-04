@@ -10,6 +10,8 @@
 ///|
 fn bench_arc_circle(d : Double) -> Array[@step_cad.ProfileSegment] {
   let r = d / 2.0
+
+  //
   [
     @step_cad.ProfileSegment::SegmentArc((r, 0.0), (0.0, r), (0.0, 0.0)),
     @step_cad.ProfileSegment::SegmentArc((0.0, r), (-r, 0.0), (0.0, 0.0)),
@@ -46,6 +48,8 @@ fn bench_design(nodes_per_layer : Int32) -> @step_cad.Design {
       .translate(z=-40.0 - i.to_double() * 12.0 - 20.0),
     )
   }
+
+  //
   design
 }
 

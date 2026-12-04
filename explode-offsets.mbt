@@ -98,6 +98,8 @@ fn offsets_json_object(entries : Array[(String, @json.Json)]) -> @json.Json {
   for entry in entries {
     map.set(entry.0, entry.1)
   }
+
+  //
   @json.Json::object(map)
 }
 
@@ -120,6 +122,8 @@ fn offset_node_json(n : ExplodeOffsetNode) -> @json.Json {
     Some(c) => offsets_json_vec3(c.channels())
     None => @json.Json::null()
   }
+
+  //
   offsets_json_object([
     ("name", @json.Json::string(n.name)),
     ("offset_mm", offsets_json_vec3(n.offset_mm)),
@@ -164,6 +168,8 @@ pub fn ExplodeOffsets::validate(self : ExplodeOffsets) -> Array[String] {
       None => ()
     }
   }
+
+  //
   problems
 }
 
@@ -182,6 +188,8 @@ pub fn ExplodeOffsets::to_json(
     }
     raise ExplodeError(msg)
   }
+
+  //
   offsets_json_object([
     ("schema", @json.Json::string("gmlewis/cad/explode-offsets@1")),
     ("layout", @json.Json::string(self.layout)),

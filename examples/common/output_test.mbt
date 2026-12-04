@@ -12,6 +12,8 @@ fn cap_fixture() -> @cad.Component {
   let plain = @cad.BodyPart::box_mm("plain_body", 8.0, 8.0, 8.0).with_part(
     @cad.PartMeta::new("PLAIN-1", process="print"),
   )
+
+  //
   @cad.Component::new("cap_fixture").add_body(tagged).add_body(plain)
 }
 

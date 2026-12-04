@@ -7,6 +7,8 @@ fn offsets_doc(
   let doc = try! @json.parse(
     "{\"schema\":\"gmlewis/cad/explode-offsets@1\",\"layout\":\"\{layout}\",\"source\":\"declared\",\"nodes\":[\{nodes_json}]}",
   )
+
+  //
   doc
 }
 

@@ -13,6 +13,8 @@ fn two_spec_assembly(
   let wheel = @cad.Component::new("wheel").add_body(
     @cad.BodyPart::box_mm("wheel_body", 6.0, 6.0, 6.0),
   )
+
+  //
   base
   .attach(
     "bracket_joint",

@@ -126,6 +126,8 @@ fn annular_arc_profile(
     let a = (start_deg + (end_deg - start_deg) * frac) * deg
     pts.push((inner_r * @math.sin(a), inner_r * @math.cos(a)))
   }
+
+  //
   pts
 }
 
@@ -149,6 +151,8 @@ fn u_arch_profile(
   let hs = span_mm / 2.0
   let ihs = hs - bar_mm
   let ih = height_mm - bar_mm
+
+  //
   [
     (-hs, 0.0),
     (-ihs, 0.0),
@@ -296,6 +300,8 @@ fn roadrunner_qdd_actuator(
       transmission_reduction=Some(reduction),
     )
   }
+
+  //
   stator
   .with_actuator(spec)
   .add_port(@cad.Port::new("power", @cad.PortKind::Power, spec="48 V, 60 A"))
@@ -380,6 +386,8 @@ fn roadrunner_wheel(
       ).with_part(wheel_part),
     )
   }
+
+  //
   wheel.add_mate_mm_deg("hub_mount", z=-width_mm * 0.5, axis=(0.0, 0.0, -1.0))
 }
 
@@ -569,6 +577,8 @@ fn build_roadrunner_torso(
       ),
     )
     .add_mate_mm_deg("mount", z=-0.8, axis=(0.0, 0.0, -1.0))
+
+  //
   torso
   .add_mate_mm_deg("imu_mount", z=26.0)
   .attach(
@@ -843,6 +853,8 @@ fn build_roadrunner_leg(
       child_mate="proximal_mount",
       spec=@cad.JointSpec::fixed(),
     )
+
+  //
   hip_roll_drive
   .attach_to(
     prefix + "_hip_roll_drive_rotor",
@@ -992,6 +1004,8 @@ pub fn build_roadrunner(
       channel = channel + 1
     }
   }
+
+  //
   base
 }
 
@@ -1016,6 +1030,8 @@ pub fn pose_positions(
   positions.set("r_knee_joint", -knee_deg.unwrap_or(r_knee) * deg)
   positions.set("l_wheel_joint", wheel_spin_deg * deg)
   positions.set("r_wheel_joint", -wheel_spin_deg * deg)
+
+  //
   positions
 }
 

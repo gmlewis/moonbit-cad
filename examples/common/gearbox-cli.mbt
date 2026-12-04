@@ -540,6 +540,8 @@ async fn build_gearbox_component_with_cache(
     spec=@cad.JointSpec::merge_rigid(),
   )
   let links_text = @fs.read_file(config.links_path).text() catch { _ => "" }
+
+  //
   let evaluated = eval_boolean_component_cached(assembly, bool_cache)
     .with_supplier_links(@cad.parse_supplier_links(links_text))
     .with_param("exploded_view", "exploded.step")

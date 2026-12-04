@@ -466,6 +466,8 @@ pub fn PowerBudget::to_text(self : PowerBudget) -> String {
       array_join(route.wire_names, ", ") +
       "\n"
   }
+
+  //
   out
 }
 
@@ -506,6 +508,8 @@ fn port_kind_name(kind : PortKind) -> String {
 ///|
 fn round2(value : Double) -> Double {
   let scale = 100.0
+
+  //
   let scaled = value * scale
   (scaled + 0.5).to_int().to_double() / scale
 }
@@ -525,6 +529,8 @@ fn push_unique_voltage(voltages : Array[Double], voltage : Double) -> Unit {
 pub fn Component::power_budget(self : Component) -> PowerBudget {
   let budget = PowerBudget::new()
   self.collect_power_budget(self.name, budget)
+
+  //
   budget
 }
 
@@ -595,6 +601,8 @@ pub fn Component::with_pcb(self : Component, pcb : PcbSpec) -> Component {
 /// Adds a point-to-point cable run to this component's harness.
 pub fn Component::add_wire_run(self : Component, run : WireRun) -> Component {
   self.wiring.push(run)
+
+  //
   self
 }
 

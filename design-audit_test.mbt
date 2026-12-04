@@ -26,6 +26,8 @@ fn audit_test_plate(name : String) -> @cad.BodyPart {
     )
     .as_shape()
     .with_name(name)
+
+  //
   @cad.BodyPart::from_scene_node(
     node.rotate_x(-90.0).translate(x=5.0, y=20.0, z=-10.0),
     density=@urdf.Density::petg(),

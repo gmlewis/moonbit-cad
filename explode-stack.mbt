@@ -232,6 +232,8 @@ pub fn ExplodeStack::with_anchor(
 ) -> ExplodeStack {
   let anchors = self.anchor_patterns.copy()
   anchors.push(pattern)
+
+  //
   { ..self, anchor_patterns: anchors, }
 }
 
@@ -246,6 +248,8 @@ pub fn ExplodeStack::allow_unmatched(
   for pat in patterns {
     allowed.push(pat)
   }
+
+  //
   { ..self, allowed_unmatched: allowed, }
 }
 
@@ -256,6 +260,8 @@ fn ExplodeStack::push_above(
 ) -> ExplodeStack {
   let layers = self.above_layers.copy()
   layers.push(layer)
+
+  //
   { ..self, above_layers: layers, }
 }
 
@@ -266,6 +272,8 @@ fn ExplodeStack::push_below(
 ) -> ExplodeStack {
   let layers = self.below_layers.copy()
   layers.push(layer)
+
+  //
   { ..self, below_layers: layers, }
 }
 
@@ -311,6 +319,8 @@ priv struct NodeBounds {
 ///|
 fn node_bounds(node : @step_cad.SceneNode) -> NodeBounds {
   let (x0, x1, y0, y1, z0, z1) = node.bounding_box()
+
+  //
   {
     lo: z0,
     hi: z1,
@@ -323,6 +333,8 @@ fn node_bounds(node : @step_cad.SceneNode) -> NodeBounds {
 fn find_from(hay : String, needle : String, start : Int32) -> Int32? {
   let h = hay.length()
   let n = needle.length()
+
+  //
   for i = start; i + n <= h; {
     if String::unsafe_substring(hay, start=i, end=i + n) == needle {
       break Some(i)
@@ -342,6 +354,8 @@ fn glob_match(pattern : String, name : String) -> Bool {
   }
   let leading_star = parts.length() > 0 && parts[0] == ""
   let trailing_star = parts.length() > 0 && parts[parts.length() - 1] == ""
+
+  //
   for part in parts; pos = 0 {
     if part == "" {
       continue pos
@@ -381,6 +395,8 @@ fn layer_matches(layer : ExplodeLayer, node : @step_cad.SceneNode) -> Bool {
   if !name_ok {
     return false
   }
+
+  //
   match layer.predicate {
     Some(pred) => pred(node)
     None => true
@@ -614,6 +630,7 @@ fn ExplodeStack::compute(
     })
   }
 
+  //
   {
     above,
     below,
@@ -649,6 +666,8 @@ pub fn ExplodeStack::offsets(
   if !diag.is_ok() {
     raise ExplodeError(diagnostics_message(diag))
   }
+
+  //
   offsets_from(comp, design)
 }
 
@@ -673,6 +692,8 @@ fn offsets_from(
     }
     out.push((nodes[i].name, vector))
   }
+
+  //
   out
 }
 
@@ -741,6 +762,8 @@ fn ExplodeStack::placements_from(
   for k in 0..<comp.above.length() {
     out.push(to_placement(self.default_gap_mm, comp.above[k]))
   }
+
+  //
   out
 }
 
@@ -835,6 +858,8 @@ fn find_prefix_collisions(
       }
     }
   }
+
+  //
   out
 }
 
@@ -847,6 +872,8 @@ fn ExplodeStack::is_allowed(self : ExplodeStack, name : String) -> Bool {
       break
     }
   }
+
+  //
   allowed
 }
 
@@ -1005,6 +1032,7 @@ fn ExplodeStack::diagnostics_from(
     }
   }
 
+  //
   {
     unmatched,
     empty_layers,
@@ -1059,6 +1087,8 @@ fn diagnostics_message(diag : ExplodeDiagnostics) -> String {
       shadowed +
       "'; use exact()/glob() or declare the specific pattern first"
   }
+
+  //
   msg
 }
 
@@ -1106,6 +1136,8 @@ pub fn ExplodeStack::describe(
       out = out + "\n" + label + ": " + p.reason + "\n\n"
     }
   }
+
+  //
   out
 }
 
@@ -1115,6 +1147,8 @@ fn json_object(entries : Array[(String, @json.Json)]) -> @json.Json {
   for entry in entries {
     map.set(entry.0, entry.1)
   }
+
+  //
   @json.Json::object(map)
 }
 
@@ -1147,6 +1181,8 @@ fn placement_json(p : LayerPlacement) -> @json.Json {
     Some(c) => json_vec3(c.channels())
     None => @json.Json::null()
   }
+
+  //
   json_object([
     ("index", @json.Json::number(p.index.to_double())),
     ("side", @json.Json::number(p.side.to_double())),
@@ -1174,6 +1210,8 @@ pub fn ExplodeStack::plan_json(
   let comp = self.compute(design)
   let diag = self.diagnostics_from(design, comp)
   let ps = self.placements_from(comp)
+
+  //
   json_object([
     ("schema", @json.Json::string("gmlewis/cad/explode-plan@1")),
     ("example", @json.Json::string(example)),
@@ -1286,6 +1324,8 @@ pub fn ExplodeStack::apply(
     }
     out = out.add(node.translate(x=vector.0, y=vector.1, z=vector.2))
   }
+
+  //
   out
 }
 
@@ -1332,5 +1372,7 @@ pub fn ExplodeStack::to_offsets(
     }
     out.push(node)
   }
+
+  //
   ExplodeOffsets::coaxial(out, layers=self.placements_from(comp))
 }

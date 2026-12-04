@@ -36,6 +36,8 @@ fn json_object(entries : Array[(String, @json.Json)]) -> @json.Json {
   for entry in entries {
     map.set(entry.0, entry.1)
   }
+
+  //
   @json.Json::object(map)
 }
 
@@ -103,6 +105,8 @@ fn collect_dead_zones(
     Some(s) => zones.push({ start_deg: s, end_deg: last + step, })
     None => ()
   }
+
+  //
   zones
 }
 
@@ -149,6 +153,8 @@ pub fn four_bar_workspace(
     min_reach = 0.0
     min_trans = 0.0
   }
+
+  //
   {
     samples: n,
     solved,
@@ -207,6 +213,8 @@ pub fn five_bar_workspace(
     min_reach = 0.0
     min_trans = 0.0
   }
+
+  //
   {
     samples: n * n,
     solved,

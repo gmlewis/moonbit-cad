@@ -12,6 +12,8 @@ fn gear_node(name : String) -> @step_cad.SceneNode {
 ///|
 fn z_offset(name : String) -> Double {
   let (_, _, dz) = gearbox_explode_offset(gear_node(name))
+
+  //
   dz
 }
 

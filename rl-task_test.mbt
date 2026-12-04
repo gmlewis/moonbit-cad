@@ -40,6 +40,8 @@ fn rl_fixture() -> @cad.Component {
       channel="can0:2",
     ),
   )
+
+  //
   comp
 }
 
@@ -48,6 +50,8 @@ fn rl_spec() -> @cad.RlTaskSpec {
   let scales : Map[String, Double] = Map([])
   scales.set("arm_joint", 0.5)
   scales.set("wheel_joint", 4.0)
+
+  //
   @cad.RlTaskSpec::new(
     kind=@cad.RlTaskKind::Balance,
     control_dt_s=0.01,

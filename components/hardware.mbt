@@ -51,6 +51,8 @@ pub fn iso_shcs_screw(
     Ok(dims) => dims
     Err(error) => step_error("ISO 4762 dimensions", error)
   }
+
+  //
   let part = purchased_part(
     "ISO4762-\{size.designation()}x\{length_mm}",
     "ISO 4762 socket head cap screw \{size.designation()} x \{length_mm} mm",
@@ -96,6 +98,8 @@ pub fn iso_cs_screw(
     0.35,
     supplier_url="https://www.mcmaster.com/screws/flat-head-socket-cap-screws/",
   )
+
+  //
   @cad.Component::from_step_component(name, step_comp, part=Some(part))
   .add_mate_mm_deg("head_top")
   .add_mate_mm_deg("head_seat", z=-dims.head_height_mm)
@@ -122,6 +126,8 @@ pub fn iso_hex_bolt(
     Ok(spec) => spec
     Err(error) => step_error("ISO 4017 dimensions", error)
   }
+
+  //
   let part = purchased_part(
     "ISO4017-\{size.designation()}x\{length_mm}",
     "ISO 4017 hex bolt \{size.designation()} x \{length_mm} mm",
@@ -160,6 +166,8 @@ pub fn iso_hex_nut(
     "steel",
     0.10,
   )
+
+  //
   @cad.Component::from_step_component(name, step_comp, part=Some(part))
   .add_mate_mm_deg("bottom")
   .add_mate_mm_deg("top", z=dims.height_mm)
@@ -187,6 +195,8 @@ pub fn iso_flat_washer(
     "steel",
     0.03,
   )
+
+  //
   @cad.Component::from_step_component(name, step_comp, part=Some(part))
   .add_mate_mm_deg("bottom")
   .add_mate_mm_deg("top", z=dims.thickness_mm)
@@ -212,6 +222,8 @@ pub fn din976_stud(
     "steel",
     0.60,
   )
+
+  //
   @cad.Component::from_step_component(
     name,
     step_comp,
@@ -243,6 +255,8 @@ pub fn hex_standoff(
     "brass",
     1.20,
   )
+
+  //
   @cad.Component::from_step_component(
     name,
     step_comp,
@@ -274,6 +288,8 @@ pub fn cylindrical_spacer(
     "aluminum",
     0.80,
   )
+
+  //
   @cad.Component::from_step_component(
     name,
     step_comp,
@@ -304,6 +320,8 @@ pub fn sleeve_bushing(
     "bronze",
     1.50,
   )
+
+  //
   @cad.Component::from_step_component(
     name,
     step_comp,
@@ -362,6 +380,8 @@ pub fn ball_bearing(
     "steel",
     4.50,
   )
+
+  //
   @cad.Component::from_step_component(
     name,
     step_comp,
@@ -399,6 +419,8 @@ pub fn tslot_extrusion_strut(
     2.40,
   )
   let (width, height) = profile.size()
+
+  //
   @cad.Component::from_step_component(
     name,
     step_comp,
@@ -472,6 +494,8 @@ fn component_from_assembly(
       )
     }
   }
+
+  //
   comp
 }
 
@@ -496,6 +520,8 @@ pub fn tslot_frame(
     Ok(assembly) => assembly
     Err(error) => step_error("extrusion frame", error)
   }
+
+  //
   component_from_assembly(name, "T-slot extrusion frame", assembly)
   .with_param("width_mm", width_mm.to_string())
   .with_param("depth_mm", depth_mm.to_string())
@@ -533,6 +559,8 @@ pub fn compression_spring_part(
     "spring steel",
     2.00,
   )
+
+  //
   @cad.Component::from_step_component(
     name,
     step_comp,
@@ -576,6 +604,8 @@ pub fn shaft_coupler(
     6.0,
     supplier_url="https://www.mcmaster.com/shaft-couplings/",
   )
+
+  //
   @cad.Component::new(name, description="Shaft coupler")
   .with_param("outer_diam_mm", outer_diam_mm.to_string())
   .with_param("bore_in_mm", bore_in_mm.to_string())
@@ -616,6 +646,8 @@ fn arc_segments_at(
   dy : Double,
 ) -> Array[@step_cad.ProfileSegment] {
   let shift = fn(point : (Double, Double)) { (point.0 + dx, point.1 + dy) }
+
+  //
   segments.map(fn(segment) {
     match segment {
       @step_cad.SegmentLine(a, b) => @step_cad.SegmentLine(shift(a), shift(b))
@@ -637,6 +669,8 @@ fn rect_arc_segments(
   let p1 : (Double, Double) = (hx, -hy)
   let p2 : (Double, Double) = (hx, hy)
   let p3 : (Double, Double) = (-hx, hy)
+
+  //
   [
     @step_cad.SegmentLine(p0, p1),
     @step_cad.SegmentLine(p1, p2),
@@ -684,6 +718,8 @@ fn arc_profile_body(
     name=Some(name),
     origin=@urdf.Origin::from_mm_deg(z=(z0 + z1) / 2.0),
   )
+
+  //
   @cad.BodyPart::custom(name, node, inertial, collisions=[collision], density~)
 }
 
@@ -752,6 +788,8 @@ pub fn flange_plate(
       y=radius * @math.sin(theta),
     )
   }
+
+  //
   comp.with_part(part)
 }
 
@@ -803,6 +841,8 @@ pub fn l_bracket(
   } else {
     []
   }
+
+  //
   @cad.Component::new(name, description="L bracket")
   .with_param("width_mm", width_mm.to_string())
   .with_param("leg_a_mm", leg_a_mm.to_string())
@@ -867,6 +907,8 @@ pub fn u_bracket(
     "3D print / CNC",
     16.0,
   )
+
+  //
   @cad.Component::new(name, description="U bracket")
   .with_param("inner_span_mm", inner_span_mm.to_string())
   .with_param("arm_length_mm", arm_length_mm.to_string())
@@ -951,6 +993,8 @@ pub fn heat_set_insert(
       .with_param("outer_diam_mm", outer_diam_mm.to_string())
       .with_param("length_mm", length_mm.to_string())
   }
+
+  //
   @cad.Component::new(name, description="Heat-set insert")
   .with_param("inner_diam_mm", inner_diam_mm.to_string())
   .add_body(
@@ -990,6 +1034,8 @@ fn hardware_from_step(
   for mate in mates {
     comp = comp.add_mate_mm_deg(mate)
   }
+
+  //
   comp.with_description(description)
 }
 
@@ -1014,6 +1060,8 @@ fn fabricated_from_step(
   for mate in mates {
     comp = comp.add_mate_mm_deg(mate)
   }
+
+  //
   comp.with_description(description)
 }
 
@@ -1037,6 +1085,8 @@ pub fn vslot_extrusion_strut(
     3.0,
   )
   let (width, height) = profile.size()
+
+  //
   hardware_from_step(
     name,
     step_comp,
@@ -1076,6 +1126,8 @@ pub fn extrusion_tnut_part(
     "steel",
     0.25,
   )
+
+  //
   hardware_from_step(name, step_comp, "Extrusion T-nut", part, [
     "seat", "thread",
   ]).with_param("thread", thread)
@@ -1122,6 +1174,8 @@ pub fn shaft_collar(
     1.50,
     supplier_url="https://www.mcmaster.com/shaft-collars/",
   )
+
+  //
   hardware_from_step(
     name,
     step_comp,
@@ -1158,6 +1212,8 @@ pub fn flanged_bearing_block(
     "3D print / CNC",
     7.0,
   )
+
+  //
   hardware_from_step(
     name,
     step_comp,
@@ -1194,6 +1250,8 @@ pub fn gt2_pulley_part(
     "aluminum",
     2.20,
   )
+
+  //
   hardware_from_step(
     name,
     step_comp,
@@ -1222,6 +1280,8 @@ pub fn stepped_shaft_part(
     6.0,
   )
   let total = segments.fold(init=0.0, fn(acc, seg) { acc + seg.1 })
+
+  //
   hardware_from_step(
     name,
     step_comp,
@@ -1252,6 +1312,8 @@ pub fn key_part(
     "steel",
     0.40,
   )
+
+  //
   hardware_from_step(
     name,
     step_comp,
@@ -1284,6 +1346,8 @@ pub fn stock_plate_part(
     "3D print / CNC",
     8.0,
   )
+
+  //
   fabricated_from_step(name, step_comp, "Stock plate", part, ["top", "bottom"])
   .add_mate_mm_deg("top", z=thickness_mm)
   .add_mate_mm_deg("bottom")
@@ -1315,6 +1379,8 @@ pub fn bearing_plate_part(
     "3D print / CNC",
     10.0,
   )
+
+  //
   fabricated_from_step(name, step_comp, "Bearing plate", part, [
     "top", "bottom", "bearing_bore",
   ])
@@ -1353,6 +1419,8 @@ pub fn angle_bar_part(
     "6061-T6",
     6.0,
   )
+
+  //
   fabricated_from_step(
     name,
     step_comp,
@@ -1383,6 +1451,8 @@ pub fn vslot_corner_bracket_part(
     "aluminum",
     1.10,
   )
+
+  //
   hardware_from_step(
     name,
     step_comp,
@@ -1416,6 +1486,8 @@ pub fn vslot_joining_plate_part(
     "aluminum",
     1.40,
   )
+
+  //
   hardware_from_step(
     name,
     step_comp,
@@ -1444,6 +1516,8 @@ pub fn rigid_coupling_part(
     "aluminum",
     6.0,
   )
+
+  //
   hardware_from_step(
     name,
     step_comp,
@@ -1475,6 +1549,8 @@ pub fn deep_groove_bearing_part(
     "steel",
     4.50,
   )
+
+  //
   hardware_from_step(
     name,
     step_comp,
@@ -1515,6 +1591,8 @@ pub fn counterbored_plate_part(
     "3D print / CNC",
     9.0,
   )
+
+  //
   fabricated_from_step(
     name,
     step_comp,
@@ -1555,6 +1633,8 @@ pub fn nema_mount_plate_part(
     "3D print / CNC",
     9.0,
   )
+
+  //
   fabricated_from_step(name, step_comp, "NEMA mounting plate", part, [
     "top", "bottom", "motor_face",
   ])
@@ -1625,6 +1705,8 @@ pub fn makerstore_l_plate(
     price,
     supplier_url="https://makerstore.cc/product/joining-plates/",
   )
+
+  //
   @cad.Component::from_step_component(
     name,
     step_comp,
@@ -1659,6 +1741,8 @@ pub fn makerstore_aluminum_spacer(
     0.25,
     supplier_url="https://makerstore.cc/product/metric-aluminum-spacers/",
   )
+
+  //
   @cad.Component::from_step_component(
     name,
     step_comp,
@@ -1686,6 +1770,8 @@ pub fn makerstore_hex_tnut(
     0.65,
     supplier_url="https://makerstore.cc/product/sliding-t-nut/",
   )
+
+  //
   @cad.Component::from_step_component(
     name,
     step_comp,
@@ -1714,6 +1800,8 @@ pub fn makerstore_sliding_tnut(
     0.65,
     supplier_url="https://makerstore.cc/product/hard-40s-tnut-steel-slid-18-1pc/",
   )
+
+  //
   @cad.Component::from_step_component(
     name,
     step_comp,
@@ -1747,6 +1835,8 @@ pub fn makerstore_corner_bracket(
     price,
     supplier_url="https://makerstore.cc/product/cast-90-degree-corner-bracket/",
   )
+
+  //
   @cad.Component::from_step_component(
     name,
     step_comp,
@@ -1777,6 +1867,8 @@ pub fn makerstore_thrust_bearing(
     3.45,
     supplier_url="https://makerstore.cc/product/thrust-bearings/",
   )
+
+  //
   @cad.Component::from_step_component(
     name,
     step_comp,
@@ -1792,6 +1884,8 @@ fn zero_pad_left(value : Int32, width : Int32) -> String {
   while text.length() < width {
     text = "0" + text
   }
+
+  //
   text
 }
 
@@ -1820,6 +1914,8 @@ pub fn gobilda_u_channel(
     supplier_url="https://www.gobilda.com/1120-series-u-channel",
     supplier="goBILDA",
   )
+
+  //
   @cad.Component::from_step_component(
     name,
     step_comp,
@@ -1849,6 +1945,8 @@ pub fn gobilda_square_beam(
     supplier_url="https://www.gobilda.com/1106-series-square-beam-4-hole-32mm-length",
     supplier="goBILDA",
   )
+
+  //
   @cad.Component::from_step_component(
     name,
     step_comp,
@@ -1876,6 +1974,8 @@ pub fn gobilda_sonic_hub(
     supplier_url="https://www.gobilda.com/1309-series-sonic-hub-8mm-rex-bore",
     supplier="goBILDA",
   )
+
+  //
   @cad.Component::from_step_component(
     name,
     step_comp,
@@ -1909,6 +2009,8 @@ pub fn motedis_b_profile(
     supplier_url="https://www.motedis.com/en/B-Type-slot-\{slot}/Slot-profiles",
     supplier="MotEDis",
   )
+
+  //
   @cad.Component::from_step_component(
     name,
     step_comp,
@@ -1939,6 +2041,8 @@ pub fn hiwin_hgr_rail(
     supplier_url="https://www.hiwin.com/linear-guideways.html",
     supplier="Hiwin",
   )
+
+  //
   @cad.Component::from_step_component(
     name,
     step_comp,
@@ -1968,6 +2072,8 @@ pub fn hiwin_hgh_block(
     supplier_url="https://www.hiwin.com/linear-guideways.html",
     supplier="Hiwin",
   )
+
+  //
   @cad.Component::from_step_component(
     name,
     step_comp,
@@ -1995,6 +2101,8 @@ pub fn makerstore_low_profile_screw(
     supplier_url="https://makerstore.cc/product/m5-low-profile-screws/",
     supplier="Maker Store USA",
   )
+
+  //
   @cad.Component::from_step_component(
     name,
     step_comp,
@@ -2033,6 +2141,8 @@ pub fn rev_15mm_extrusion(
     supplier_url="https://www.revrobotics.com/15mm-extrusions/",
     supplier="REV Robotics",
   )
+
+  //
   @cad.Component::from_step_component(
     name,
     step_comp,
@@ -2074,6 +2184,8 @@ pub fn rev_45mm_uchannel(
     supplier_url="https://www.revrobotics.com/45mm-u-channels/",
     supplier="REV Robotics",
   )
+
+  //
   @cad.Component::from_step_component(
     name,
     step_comp,

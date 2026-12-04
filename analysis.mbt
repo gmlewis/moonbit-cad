@@ -100,6 +100,8 @@ pub fn Component::placed_shapes(
       })
     }
   }
+
+  //
   shapes
 }
 
@@ -132,6 +134,8 @@ pub fn Component::collision_checks(
       warnings.push(report.summary())
     }
   }
+
+  //
   warnings
 }
 
@@ -170,6 +174,8 @@ pub fn Component::collision_report_text(
       @step_collision.CollisionKind::Clearance => ()
     }
   }
+
+  //
   out +
   "summary: " +
   collisions.to_string() +
@@ -223,6 +229,8 @@ fn vec3_dot(
 /// Strips a left/right prefix so `l_wheel_link` and `r_wheel_link` group.
 fn contact_group_key(name : String) -> String {
   let n = name.to_lower()
+
+  //
   if n.has_prefix("left_") {
     String::unsafe_substring(n, start=5, end=n.length())
   } else if n.has_prefix("right_") {
@@ -258,6 +266,8 @@ fn contact_link_min_z(
       found = true
     }
   }
+
+  //
   if found {
     Some(min_z)
   } else {
@@ -423,6 +433,7 @@ fn analyze_pose(
     }
   }
 
+  //
   {
     name: pose_name,
     total_mass_kg: total_mass,
@@ -489,5 +500,7 @@ pub fn analyze_robot(
       )
     }
   }
+
+  //
   { total_mass_kg: total_mass, poses: pose_analyses, warnings, }
 }

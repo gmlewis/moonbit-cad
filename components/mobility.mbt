@@ -51,6 +51,8 @@ fn leg_motor_cup_body(
       ),
     )
   }
+
+  //
   actuator_plate_body(
     name,
     leg_motor_cup_outer_mm,
@@ -88,6 +90,8 @@ pub fn box_tube_strut(
     "3D print / CNC",
     8.0,
   )
+
+  //
   @cad.Component::new(name, description="Box tube strut")
   .with_param("width_mm", width_mm.to_string())
   .with_param("height_mm", height_mm.to_string())
@@ -320,6 +324,8 @@ pub fn robot_leg_segment(
       spec=@cad.JointSpec::merge_rigid(),
     )
   }
+
+  //
   if detail is @step_common.DetailLevel::FullyModeled {
     for i in 0..<2 {
       let insert = heat_set_insert(
@@ -526,6 +532,8 @@ pub fn treaded_wheel(
       spec=@cad.JointSpec::merge_rigid(),
     )
   }
+
+  //
   wheel
 }
 
@@ -778,6 +786,8 @@ pub fn quadruped_leg_assembly(
       spec=@cad.JointSpec::merge_rigid(),
     )
   }
+
+  //
   if wheeled {
     let wheel_drive = new_drive(
       prefix + "_wheel_drive",
@@ -1016,6 +1026,8 @@ pub fn suspension_fork_module(
     radius_mm=wheel_diam_mm / 2.0,
     detail~,
   )
+
+  //
   fork.attach(
     "\{name}_wheel_joint",
     parent_mate="front_axle",
@@ -1101,6 +1113,8 @@ pub fn flattened_geometry(
   flatten_bodies_into(comp, xform, bodies)
   let mates : Map[String, @step_common.MateConnector] = Map([])
   mates.set("origin", @step_common.MateConnector::new("origin"))
+
+  //
   {
     ..comp,
     name,
@@ -1204,6 +1218,8 @@ pub fn actuator_pod_geometry(
       )
     }
   }
+
+  //
   pod
   .add_mate_mm_deg("mount")
   .add_mate_mm_deg("output", z=gear_length_mm + 16.0)
@@ -1287,6 +1303,8 @@ pub fn planetary_wheel_drive_unit(
     child_mate="origin",
     spec=@cad.JointSpec::fixed(offset_mm=-5.0),
   )
+
+  //
   out
 }
 
@@ -1387,6 +1405,8 @@ pub fn caster_fork_assembly(
     hub_bore_mm=10.0,
     detail~,
   )
+
+  //
   fork.attach(
     "\{name}_wheel_joint",
     parent_mate="front_axle",

@@ -60,6 +60,8 @@ fn cable_segment_length(
 ) -> Double {
   let dx = to.0 - from.0
   let dy = to.1 - from.1
+
+  //
   let dz = to.2 - from.2
   (dx * dx + dy * dy + dz * dz).sqrt()
 }
@@ -67,6 +69,8 @@ fn cable_segment_length(
 ///|
 fn route_label(path : String, name : String) -> String {
   let component = leaf_name(path)
+
+  //
   if component == name {
     name
   } else {
@@ -81,6 +85,8 @@ pub fn CableRoute::length_mm(self : CableRoute) -> Double {
   for i in 1..<self.points.length() {
     total = total + cable_segment_length(self.points[i - 1], self.points[i])
   }
+
+  //
   total
 }
 
@@ -100,6 +106,8 @@ pub fn Component::add_cable_route(
   route : CableRoute,
 ) -> Component {
   self.cables.push(route)
+
+  //
   self
 }
 
@@ -108,6 +116,8 @@ pub fn Component::add_cable_route(
 pub fn Component::cable_routes(self : Component) -> Array[CableRoute] {
   let routes : Array[CableRoute] = []
   self.collect_cable_routes(routes)
+
+  //
   routes
 }
 
@@ -159,6 +169,8 @@ fn wire_named(wires : Array[(String, WireRun)], name : String) -> WireRun? {
       return Some(entry.1)
     }
   }
+
+  //
   None
 }
 
@@ -222,6 +234,8 @@ pub fn Component::harness_checks(self : Component) -> Array[String] {
       }
     }
   }
+
+  //
   warnings
 }
 
@@ -250,6 +264,8 @@ fn ports_for(
       return Some(entry.1)
     }
   }
+
+  //
   None
 }
 
@@ -371,5 +387,7 @@ pub fn Component::wiring_checks(self : Component) -> Array[String] {
       }
     }
   }
+
+  //
   warnings
 }

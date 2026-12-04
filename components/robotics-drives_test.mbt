@@ -12,6 +12,8 @@ fn check_drive(comp : @cad.Component) -> @urdf.Robot raise {
   if !step.contains("ISO-10303-21;") {
     fail("missing STEP header for " + comp.name)
   }
+
+  //
   robot
 }
 

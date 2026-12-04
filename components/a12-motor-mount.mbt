@@ -269,6 +269,8 @@ pub fn a12_motor_mount(
     detail~,
     housing_color~,
   )
+
+  //
   comp
 }
 
@@ -423,5 +425,7 @@ fn build_a12_rotor_adapter(
         spec=@cad.JointSpec::merge_rigid(),
       )
   }
+
+  //
   comp
 }

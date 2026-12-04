@@ -62,6 +62,8 @@ fn snap_text(value : @json.Json?) -> String {
 /// snap_axis reads `[x, y, z]` from a JSON array.
 fn snap_axis(value : @json.Json?) -> (Double, Double, Double) {
   let a = snap_array(value)
+
+  //
   if a.length() >= 3 {
     (snap_num(Some(a[0])), snap_num(Some(a[1])), snap_num(Some(a[2])))
   } else {
@@ -95,6 +97,8 @@ pub fn snap_camera(
   let cy = (y0 + y1) / 2.0
   let cz = (z0 + z1) / 2.0
   let safe_zoom = if zoom > 0.05 { zoom } else { 1.0 }
+
+  //
   let framed = if diag > 1.0 { diag * 1.4 } else { 60.0 }
   // Stay far enough back that small parts are seen with some context.
   let distance = (if framed < 45.0 { 45.0 } else { framed }) / safe_zoom
@@ -142,6 +146,8 @@ pub fn snap_grow(
       lo.2
     },
   )
+
+  //
   let hi2 = (
     if bx > hi.0 {
       bx
@@ -184,6 +190,8 @@ fn snap_base(path : String) -> String {
     out = out + chars[j].to_string()
     j += 1
   }
+
+  //
   out
 }
 
