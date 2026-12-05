@@ -10,10 +10,12 @@
 #   ./publish-gh-pages.sh --only 02           # build only example 02 (great for testing)
 #   ./publish-gh-pages.sh --jobs 4            # build up to 4 examples in parallel
 #   ./publish-gh-pages.sh --no-cache          # ignore gh-pages cache and rebuild everything
-# The gh-pages cache lives in a persistent bare mirror under
-#   ${XDG_CACHE_HOME:-~/.cache}/moonbit-cad/<repo-slug>-gh-pages.git
-# `git fetch` negotiates object SHAs with the remote, so unchanged files are
-# never re-downloaded; only the small delta is transferred on each run.
+# The cache is local-first: `_site/` (gitignored) from the previous publish is
+# reused when present — no network access at all. Only if it is missing (fresh
+# clone, cleaned tree) does the script fetch a persistent bare mirror of the
+# gh-pages branch from ${XDG_CACHE_HOME:-~/.cache}/moonbit-cad/; `git fetch`
+# negotiates object SHAs with the remote, so only changed files are downloaded.
+# Pass --fetch to force the mirror path even when `_site/` exists.
 set -euo pipefail
 
 cd "$(dirname "$0")"
@@ -26,6 +28,7 @@ REUSE_BUILD=0
 STYLE_ONLY=0
 NO_CACHE=0
 NO_FETCH=0
+FORCE_FETCH=0
 JOBS=""
 ONLY=""
 
@@ -55,7 +58,8 @@ Options:
   --only LIST              Comma-separated example numbers/names (e.g. 02,05)
   --jobs N                 Number of examples to build in parallel
   --no-cache, --force      Ignore cached gh-pages artifacts and rebuild all selected examples
-  --no-fetch               Skip fetching origin/gh-pages (still uses local `_site/` if present)
+  --no-fetch               Never touch the network; use local `_site/` if present, else rebuild from scratch
+  --fetch                  Force fetching the remote gh-pages mirror even when `_site/` is present
   -h, --help               Show this help and exit
 EOF
 }
@@ -68,6 +72,7 @@ while [[ $# -gt 0 ]]; do
     --style-only) STYLE_ONLY=1; shift ;;
     --no-cache | --force) NO_CACHE=1; shift ;;
     --no-fetch) NO_FETCH=1; shift ;;
+    --fetch) FORCE_FETCH=1; shift ;;
     --jobs) JOBS="${2:-}"; [[ -n "$JOBS" ]] || die "--jobs requires an argument"; shift 2 ;;
     --jobs=*) JOBS="${1#*=}"; shift ;;
     --only) ONLY="${2:-}"; shift 2 ;;
@@ -99,14 +104,21 @@ fi
 
 if (( ! NO_CACHE && ! STYLE_ONLY )); then
   CACHE_SELECTED=""
-  if (( ! NO_FETCH )); then
+  if (( ! FORCE_FETCH )) && [[ -f "_site/manifest.json" ]]; then
+    # Local `_site/` is the exact artifact the last publish produced; the
+    # build's hash checks decide what to reuse, so it is always safe to try.
+    note "Using local _site/ as cache (pass --fetch to refresh from origin instead)."
+    CACHE_SELECTED="_site"
+  elif (( NO_FETCH )); then
+    note "No local _site/ cache and --no-fetch given; rebuilding from scratch."
+  else
+    # No usable local cache: fall back to a remote mirror. Persistent bare
+    # mirror of the gh-pages branch; `git fetch` negotiates object SHAs with
+    # the remote, so only changed files are downloaded.
     ORIGIN_URL_CACHE="$(git remote get-url origin 2>/dev/null || true)"
     if [[ -n "$ORIGIN_URL_CACHE" ]]; then
       CACHE_DIR="$(mktemp -d /tmp/gh-pages-cache-XXXXXX)"
       note "Fetching remote gh-pages cache from ${ORIGIN_URL_CACHE} ..."
-      # Persistent bare mirror of the gh-pages branch. `git fetch` negotiates
-      # object SHAs with the remote, so only files whose contents changed are
-      # downloaded; a fresh shallow clone would re-download everything.
       CACHE_KEY="$(printf '%s' "$ORIGIN_URL_CACHE" | sed -E 's#^(git@|https?://|ssh://)##; s#\.git/?$##; s#^-+##' | tr -cs 'A-Za-z0-9._-' '-')"
       MIRROR_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/moonbit-cad/${CACHE_KEY}-gh-pages.git"
       mkdir -p "$(dirname "$MIRROR_DIR")"
@@ -129,13 +141,14 @@ if (( ! NO_CACHE && ! STYLE_ONLY )); then
       if [[ -n "$MIRROR_REF" ]] && git --git-dir="$MIRROR_DIR" archive "$MIRROR_REF" | tar -x -C "$CACHE_DIR"; then
         CACHE_SELECTED="$CACHE_DIR"
       else
-        note "Remote gh-pages cache unavailable; falling back to local _site/ if present."
+        note "Remote gh-pages cache unavailable; building from scratch."
         rm -rf "$CACHE_DIR"
         CACHE_DIR=""
       fi
     fi
   fi
   if [[ -z "$CACHE_SELECTED" && -f "_site/manifest.json" ]]; then
+    note "Falling back to local _site/ cache."
     CACHE_SELECTED="_site"
   fi
   if [[ -n "$CACHE_SELECTED" ]]; then
