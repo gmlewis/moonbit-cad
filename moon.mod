@@ -1,6 +1,6 @@
 name = "gmlewis/cad"
 
-version = "0.2.40"
+version = "0.2.41"
 
 import {
   "gmlewis/step@0.2.29",
