@@ -1,0 +1,1 @@
+{"version":1,"node_count":2,"leaf_count":2,"max_offset_mm":35.0,"parts":{"rail_hiwin-HGR15-rail-400/rail":[{"center":[0.2,0.0,0.007442],"offset":[0.0,0.0,0.0],"window":[0.0,1.0],"color":[0.72,0.72,0.75]}],"carriage_hiwin-HGH15CA-block/carriage":[{"center":[0.186634,0.00157,0.027535],"offset":[0.0,0.0,0.035],"window":[0.0,0.72],"color":[0.72,0.72,0.75]}]}}
