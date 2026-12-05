@@ -16,7 +16,14 @@ so a build without SolidCraft still completes.
 
 Usage:
     ./scripts/render_views.py build/08
-    ./scripts/render_views.py build/08 --width 1280 --height 960 --jobs 5
+    ./scripts/render_views.py build/08 --width 1280 --height 960 --jobs 2
+
+Views of the same STEP file share solidcraft-cli's content-keyed import
+cache (a one-time, multi-minute CAD import per file). Rendering views in
+parallel therefore launches several imports of the *same* file at once,
+which thrashes the CPU and pushes every view past the timeout. Render
+sequentially by default: the first view pays the import, the rest are
+seconds each.
 """
 
 from __future__ import annotations
@@ -33,7 +40,10 @@ ORTHO_VIEWS = ["iso", "front", "left", "top"]
 
 
 def default_jobs() -> int:
-    return max(1, min(5, os.cpu_count() or 1))
+    # Concurrent renders of the same STEP file duplicate the expensive import
+    # instead of sharing it; sequential rendering rides the content-keyed
+    # import cache after the first view.
+    return 1
 
 
 def find_solidcraft() -> str | None:
@@ -107,14 +117,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--timeout",
         type=float,
-        default=900.0,
-        help="per-image timeout in seconds (default 900)",
+        default=3600.0,
+        help="per-image timeout in seconds (default 3600); the first view pays solidcraft-cli's cold STEP import, which can exceed 15 min for the largest assemblies",
     )
     parser.add_argument(
         "--jobs",
         type=int,
         default=default_jobs(),
-        help=f"parallel render workers (default {default_jobs()})",
+        help=f"parallel render workers (default {default_jobs()}; >1 mostly duplicates the shared STEP import)",
     )
     args = parser.parse_args(argv)
 

@@ -682,16 +682,15 @@ def build_example_package(
     repo_root: Path,
     ex_dir: Path,
     reuse_build: bool,
-    render_jobs: int = 1,
 ) -> Path:
     prefix = example_prefix(ex_dir)
     build_dir = repo_root / "build" / prefix
     if reuse_build and (build_dir / "START-HERE.md").exists() and (build_dir / "assembly.glb").exists():
         print(f"==> Reusing existing build package: build/{prefix}/")
         return build_dir
-    print(f"==> Building {ex_dir.name} via ./build-part.sh {prefix} --no-html --render-jobs {render_jobs} ...")
+    print(f"==> Building {ex_dir.name} via ./build-part.sh {prefix} --no-html ...")
     subprocess.run(
-        ["./build-part.sh", prefix, "--no-html", "--render-jobs", str(render_jobs)],
+        ["./build-part.sh", prefix, "--no-html"],
         cwd=str(repo_root),
         check=True,
     )
@@ -922,7 +921,6 @@ def _process_example_worker(
     repo_url: str,
     reuse_build: bool,
     no_cache: bool,
-    render_jobs: int,
 ) -> tuple[str, dict[str, str], dict[str, str], str]:
     """Build or Tier-2-reuse a single example. Returns (slug, card, manifest_entry, tier)."""
     slug = ex_dir.name
@@ -931,7 +929,7 @@ def _process_example_worker(
     site_ex_dir = site_dir / "examples" / slug
 
     if reuse_build:
-        build_example_package(repo_root, ex_dir, reuse_build=True, render_jobs=render_jobs)
+        build_example_package(repo_root, ex_dir, reuse_build=True)
         geometry_hash = compute_geometry_hash(repo_root, build_dir, tool_versions)
         card = render_example_page(repo_root, ex_dir, build_dir, site_ex_dir, repo_url)
         entry = {
@@ -968,12 +966,9 @@ def _process_example_worker(
             }
             return slug, card, entry, "tier2"
 
-        print(
-            f"==> [Tier 3] Geometry changed for {slug}; running ./build-part.sh {prefix} "
-            f"--post-only --no-html --render-jobs {render_jobs} ..."
-        )
+        print(f"==> [Tier 3] Geometry changed for {slug}; running ./build-part.sh {prefix} --post-only --no-html ...")
         subprocess.run(
-            ["./build-part.sh", prefix, "--post-only", "--no-html", "--render-jobs", str(render_jobs)],
+            ["./build-part.sh", prefix, "--post-only", "--no-html"],
             cwd=str(repo_root),
             check=True,
         )
@@ -986,9 +981,9 @@ def _process_example_worker(
         return slug, card, entry, "tier3"
 
     # Cold miss / --no-cache -> Tier 3 full build
-    print(f"==> [Tier 3] Building {slug} via ./build-part.sh {prefix} --no-html --render-jobs {render_jobs} ...")
+    print(f"==> [Tier 3] Building {slug} via ./build-part.sh {prefix} --no-html ...")
     subprocess.run(
-        ["./build-part.sh", prefix, "--no-html", "--render-jobs", str(render_jobs)],
+        ["./build-part.sh", prefix, "--no-html"],
         cwd=str(repo_root),
         check=True,
     )
@@ -1155,7 +1150,6 @@ def main(argv: list[str] | None = None) -> int:
     if pending_work:
         pending_work.sort(key=lambda item: _schedule_key(repo_root, item[0]))
         effective_jobs = min(jobs, len(pending_work))
-        render_jobs = max(1, (os.cpu_count() or 1) // max(1, effective_jobs))
 
         with ThreadPoolExecutor(max_workers=effective_jobs) as pool:
             futures = [
@@ -1172,7 +1166,6 @@ def main(argv: list[str] | None = None) -> int:
                     args.repo_url,
                     args.reuse_build,
                     args.no_cache,
-                    render_jobs,
                 )
                 for ex_dir, source_hash, template_hash, cached_entry in pending_work
             ]
