@@ -518,8 +518,8 @@ pub fn Component::to_design(
   joint_positions~ : Map[String, Double] = Map([]),
   cap~ : @step_common.DetailLevel? = None,
 ) -> @step_cad.Design {
-  let (links, _, _) = self.compile_links()
-  let robot = self.to_robot()
+  let (links, joints, transmissions) = self.compile_links()
+  let robot = robot_from_compiled(self, links, joints, transmissions)
   let fk = robot.forward_kinematics(joint_positions~)
   let mut design = @step_cad.Design::new(
     name=self.display_name(),
@@ -848,8 +848,8 @@ pub fn Component::to_exploded_design(
   trace_lines~ : Bool = false,
   cap~ : @step_common.DetailLevel? = None,
 ) -> @step_cad.Design {
-  let (links, _, _) = self.compile_links()
-  let robot = self.to_robot()
+  let (links, joints, transmissions) = self.compile_links()
+  let robot = robot_from_compiled(self, links, joints, transmissions)
   let fk = robot.forward_kinematics(joint_positions~)
   let root_world = match fk.get(self.name) {
     Some(t) => urdf_to_step_transform(t)

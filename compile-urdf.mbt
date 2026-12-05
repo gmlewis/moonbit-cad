@@ -326,29 +326,34 @@ pub fn Component::compile_links(
 }
 
 ///|
+// Both geometry analysis and robot output consume the same compiled model.
+fn robot_from_compiled(
+  component : Component,
+  links : Array[CompiledLink],
+  joints : Array[@urdf.Joint],
+  transmissions : Array[@urdf.Transmission],
+) -> @urdf.Robot {
+  let robot = @urdf.Robot::new(
+    component.display_name(),
+    documentation=component.description,
+  )
+  {
+    ..robot,
+    links: links.map(fn(link) { link.urdf_link }),
+    joints,
+    transmissions,
+    loop_constraints: component.loops.copy(),
+  }
+}
+
+///|
 /// Builds a complete URDF robot from the component tree.
 pub fn Component::to_robot(
   self : Component,
   package_name~ : String? = None,
 ) -> @urdf.Robot {
   let (links, joints, transmissions) = self.compile_links(package_name~)
-  let mut robot = @urdf.Robot::new(
-    self.display_name(),
-    documentation=self.description,
-  )
-  for link in links {
-    robot = robot.add_link(link.urdf_link)
-  }
-  robot = robot.add_joints(joints)
-  for transmission in transmissions {
-    robot = robot.add_transmission(transmission)
-  }
-  for constraint in self.loops {
-    robot = robot.add_loop_constraint(constraint)
-  }
-
-  //
-  robot
+  robot_from_compiled(self, links, joints, transmissions)
 }
 
 ///|
@@ -472,11 +477,13 @@ pub fn Component::to_urdf_bundle(
   joint_positions~ : Map[String, Double] = Map([]),
 ) -> @urdf.UrdfBundle {
   let pkg = if package_name == "" { self.display_name() } else { package_name }
-  let robot = self.to_robot(package_name=Some(pkg))
+  let (links, joints, transmissions) = self.compile_links(
+    package_name=Some(pkg),
+  )
+  let robot = robot_from_compiled(self, links, joints, transmissions)
   let mut bundle = @urdf.UrdfBundle::new(pkg, robot).with_mjcf_options(
     self.mjcf_options(joint_positions),
   )
-  let (links, _, _) = self.compile_links(package_name=Some(pkg))
   for link in links {
     if link.bodies.length() > 0 {
       let mut design = @step_cad.Design::new(name=link.name)

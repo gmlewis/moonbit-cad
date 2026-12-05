@@ -63,11 +63,11 @@ pub fn Component::inspect_json(
   bed~ : PrintBedSpec = PrintBedSpec::default(),
   joint_positions~ : Map[String, Double] = Map([]),
 ) -> String {
-  let robot = self.to_robot()
+  let (links, joints, transmissions) = self.compile_links()
+  let robot = robot_from_compiled(self, links, joints, transmissions)
   let analysis = analyze_robot(self, [("default", joint_positions)])
   let pose = analysis.poses[0]
   let design = self.to_design(joint_positions~)
-  let (links, _, _) = self.compile_links()
   let bom = self.bom()
 
   let links_json : Array[@json.Json] = []

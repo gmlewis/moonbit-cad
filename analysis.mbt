@@ -77,8 +77,8 @@ pub fn Component::placed_shapes(
   self : Component,
   joint_positions~ : Map[String, Double] = Map([]),
 ) -> Array[@step_collision.PlacedShape] {
-  let (links, _, _) = self.compile_links()
-  let robot = self.to_robot()
+  let (links, joints, transmissions) = self.compile_links()
+  let robot = robot_from_compiled(self, links, joints, transmissions)
   let fk = robot.forward_kinematics(joint_positions~)
   let shapes : Array[@step_collision.PlacedShape] = []
   for link in links {
@@ -283,16 +283,20 @@ fn analyze_pose(
   pose_name : String,
 ) -> PoseAnalysis {
   let fk = robot.forward_kinematics(joint_positions~)
+  // Transform each link's inertial once; both the combined total and the
+  // per-link world map consume the same result.
   let world_inertials : Array[@urdf.Inertial] = []
+  let link_world : Map[String, @urdf.Inertial] = Map([])
   for link in robot.links {
     match link.inertial {
-      Some(inertial) =>
-        world_inertials.push(
-          world_inertial(
-            inertial,
-            fk.get(link.name).unwrap_or(@urdf.Transform::identity()),
-          ),
+      Some(inertial) => {
+        let transformed = world_inertial(
+          inertial,
+          fk.get(link.name).unwrap_or(@urdf.Transform::identity()),
         )
+        world_inertials.push(transformed)
+        link_world.set(link.name, transformed)
+      }
       None => ()
     }
   }
@@ -306,21 +310,6 @@ fn analyze_pose(
     match children.get(joint.parent) {
       Some(names) => names.push(joint.child)
       None => children.set(joint.parent, [joint.child])
-    }
-  }
-  // Link inertials in world, keyed by link, for subtree sums.
-  let link_world : Map[String, @urdf.Inertial] = Map([])
-  for link in robot.links {
-    match link.inertial {
-      Some(inertial) =>
-        link_world.set(
-          link.name,
-          world_inertial(
-            inertial,
-            fk.get(link.name).unwrap_or(@urdf.Transform::identity()),
-          ),
-        )
-      None => ()
     }
   }
   let gravity = 9.80665
@@ -457,8 +446,8 @@ pub fn analyze_robot(
   component : Component,
   poses : Array[(String, Map[String, Double])],
 ) -> RobotAnalysis {
-  let robot = component.to_robot()
-  let (links, _, _) = component.compile_links()
+  let (links, joints, transmissions) = component.compile_links()
+  let robot = robot_from_compiled(component, links, joints, transmissions)
   let requested = if poses.length() == 0 {
     component.analysis_poses()
   } else {

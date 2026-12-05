@@ -54,8 +54,8 @@ pub fn Component::audit_bodies(
   self : Component,
   joint_positions~ : Map[String, Double] = Map([]),
 ) -> Array[BodyAudit] {
-  let (links, _, _) = self.compile_links()
-  let robot = self.to_robot()
+  let (links, joints, transmissions) = self.compile_links()
+  let robot = robot_from_compiled(self, links, joints, transmissions)
   let fk = robot.forward_kinematics(joint_positions~)
 
   //
