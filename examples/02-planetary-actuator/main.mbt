@@ -27,8 +27,9 @@
 ///|
 /// The exploded view's declarative layer order, bottom-to-top. Every layer is
 /// named and reasoned so `diagnostics()` catches a mis-specified stack and
-/// `describe()` generates the guide prose. Below layers are declared nearest the
-/// housing first; `ExplodeStack` spaces them collision-free from the anchor.
+/// `plan_json()` carries the labels and reasons into `explode-plan.json`.
+/// Layers are declared nearest the housing first; `ExplodeStack` spaces them
+/// collision-free from the anchor.
 fn planetary_explode_stack() -> @cad.ExplodeStack {
   @cad.ExplodeStack::z_axis(anchor="_housing", gap_mm=10.0)
   // Below the housing: motor, encoder and controller, nearest the motor first.

@@ -179,7 +179,7 @@ Traps and rules learned:
   unclassified nodes, empty layers, or a broken `with_host` assertion — an
   unmatched node is an error, not a silent zero offset. Declare intentionally
   stationary parts with `allow_unmatched()`, and use `diagnostics()`,
-  `placements()`, `describe()` and `plan_json()` for introspection that must not
+  `placements()` and `plan_json()` for introspection that must not
   raise.
 - **Side-mounted parts** keep their layer but may need an extra slide; declare
   it with `with_slide` on the layer (and give the layer a `label` so the slide

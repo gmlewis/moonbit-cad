@@ -103,15 +103,6 @@ test "declared layers pass through verbatim and keep their order key" {
 }
 
 ///|
-test "markdown renders the offset vector and header" {
-  let doc = offsets_doc("{\"name\":\"a\",\"offset_mm\":[24.0,3.0,475.0]}")
-  let plan = @cad.build_explode_plan(doc, example="demo")
-  let md = @cad.explode_plan_markdown(plan)
-  assert_true(md.contains("| # | Layer | Parts |"))
-  assert_true(md.contains("24.0, 3.0, 475.0"))
-}
-
-///|
 test "strip renders sorted layers with part counts and slide marker" {
   let doc = try! @json.parse(
     "{\"schema\":\"gmlewis/cad/explode-plan@1\",\"example\":\"demo\",\"axis\":\"z\",\"layout\":\"freeform\",\"source\":\"declared\",\"gap_mm\":0.0,\"layers\":[" +
@@ -128,16 +119,6 @@ test "strip renders sorted layers with part counts and slide marker" {
   let bottom = strip.find("bottom plate").unwrap()
   let bearing = strip.find("bearing").unwrap()
   assert_true(bottom < bearing)
-}
-
-///|
-test "embed inserts the section once and is idempotent" {
-  let guide = "# Start\n\nBody text.\n"
-  let once = @cad.embed_explode_plan_section(guide, "| a |\n")
-  let twice = @cad.embed_explode_plan_section(once, "| a |\n")
-  assert_eq(once, twice)
-  assert_true(once.contains("## Exploded view"))
-  assert_true(once.contains("Body text."))
 }
 
 ///|

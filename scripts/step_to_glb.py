@@ -19,9 +19,9 @@ Usage:
     python3 scripts/step_to_glb.py assembly.step --exploded exploded.step -o assembly.glb
 
 This script only produces `assembly.glb` and `explode.json` (the glTF animation
-metadata consumed by the viewer). The canonical `explode-plan.json` /
-`explode-plan.md` are derived separately with
-`moon run scripts/explode_plan.mbtx <package-dir>` (build-part.sh invokes it).
+metadata consumed by the viewer). The canonical `explode-plan.json` is derived
+separately with
+`moon run scripts/explode_plan <package-dir>` (build-part.sh invokes it).
 """
 
 from __future__ import annotations

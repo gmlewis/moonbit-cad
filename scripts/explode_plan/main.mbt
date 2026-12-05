@@ -1,6 +1,6 @@
 ///|
-/// Derive `explode-plan.json` and `explode-plan.md` for build packages from
-/// their declared `explode-offsets.json`.
+/// Derive `explode-plan.json` for build packages from their declared
+/// `explode-offsets.json`.
 ///
 /// Usage:
 ///   moon run scripts/explode_plan [--all] [build/<example> ...]
@@ -10,10 +10,7 @@ fn usage() -> Unit {
   println("usage: moon run scripts/explode_plan [--all] [build/<example> ...]")
   println("")
   println(
-    "Derives explode-plan.json / explode-plan.md from each package's declared",
-  )
-  println(
-    "explode-offsets.json and refreshes the START-HERE.md 'Exploded view' section.",
+    "Derives explode-plan.json from each package's declared explode-offsets.json.",
   )
 }
 
@@ -58,26 +55,6 @@ async fn derive_one(dir : String) -> Bool {
     err => {
       println("error: cannot write \{dir}/explode-plan.json: \{err}")
       return false
-    }
-  }
-  let plan_md = @cad.explode_plan_markdown(plan)
-  @fs.write_file(dir + "/explode-plan.md", plan_md) catch {
-    err => {
-      println("error: cannot write \{dir}/explode-plan.md: \{err}")
-      return false
-    }
-  }
-  let guide_path = dir + "/START-HERE.md"
-  let guide = @fs.read_file(guide_path).text() catch { _ => "" }
-  if guide != "" {
-    let embedded = @cad.embed_explode_plan_section(guide, plan_md)
-    if embedded != guide {
-      @fs.write_file(guide_path, embedded) catch {
-        err => {
-          println("error: cannot write \{guide_path}: \{err}")
-          return false
-        }
-      }
     }
   }
   println("  wrote \{dir}/explode-plan.json")

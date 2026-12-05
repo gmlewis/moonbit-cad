@@ -67,13 +67,6 @@ class ToolingTest(unittest.TestCase):
         plan["layout"] = "coaxial"
         self.assertIn("coaxial", self._run_checker(plan).stdout)
 
-    def test_markdown_shows_the_full_offset_vector(self):
-        plan_path = REPO / "build" / "14" / "explode-plan.md"
-        if not plan_path.is_file():
-            self.skipTest("build/14 not generated; run ./build-part.sh 14")
-        text = plan_path.read_text(encoding="utf-8")
-        self.assertIn("| # | Layer |", text)
-
     def test_test_all_runs_moon_check_and_moon_doc(self):
         text = (REPO / "test-all.sh").read_text(encoding="utf-8")
         self.assertIn("moon check", text)

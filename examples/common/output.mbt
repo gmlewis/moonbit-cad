@@ -845,9 +845,8 @@ pub async fn load_supplier_links(
 }
 
 ///|
-/// Derives `explode-plan.json` and `explode-plan.md` for a build package from
-/// the declared `explode-offsets.json`, and refreshes the "Exploded view"
-/// section in `START-HERE.md`. Returns false when the offsets are missing or
+/// Derives `explode-plan.json` for a build package from the declared
+/// `explode-offsets.json`. Returns false when the offsets are missing or
 /// invalid; callers decide whether that is fatal (the package build wants
 /// it to be).
 pub async fn derive_explode_plan(dir : String) -> Bool {
@@ -882,25 +881,6 @@ pub async fn derive_explode_plan(dir : String) -> Bool {
       return false
     }
   }
-  let plan_md = @cad.explode_plan_markdown(plan)
-  @fs.write_file(dir + "/explode-plan.md", plan_md) catch {
-    err => {
-      @cli.eprintln("error: cannot write \{dir}/explode-plan.md: \{err}")
-      return false
-    }
-  }
-  let guide_path = dir + "/START-HERE.md"
-  let guide = @fs.read_file(guide_path).text() catch { _ => return true }
-  let embedded = @cad.embed_explode_plan_section(guide, plan_md)
-  if embedded != guide {
-    @fs.write_file(guide_path, embedded) catch {
-      err => {
-        @cli.eprintln("error: cannot write \{guide_path}: \{err}")
-        return false
-      }
-    }
-  }
-
   //
   true
 }

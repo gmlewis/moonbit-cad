@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests that a build package emits and consumes the explode plan sidecars.
+"""Tests that a build package emits and consumes the explode plan sidecar.
 
 Usage:
     python3 scripts/plan_files_test.py
@@ -13,14 +13,13 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 PLAN = REPO / "build" / "14" / "explode-plan.json"
-MD = REPO / "build" / "14" / "explode-plan.md"
 
 CHECKER = REPO / "scripts" / "check_explode.py"
 STRIP = REPO / "scripts" / "explode_strip"
 
 # build/ is generated (gitignored) and absent on a fresh clone. These tests
-# verify the emitted artifacts, so they run only after ./build-part.sh 14.
-HAS_ARTIFACTS = PLAN.is_file() and MD.is_file()
+# verify the emitted artifact, so they run only after ./build-part.sh 14.
+HAS_ARTIFACTS = PLAN.is_file()
 
 
 @unittest.skipUnless(
@@ -28,9 +27,8 @@ HAS_ARTIFACTS = PLAN.is_file() and MD.is_file()
     "generated build/14 artifacts absent; run ./build-part.sh 14 to exercise these",
 )
 class PlanFilesTest(unittest.TestCase):
-    def test_plan_files_exist(self):
+    def test_plan_file_exists(self):
         self.assertTrue(PLAN.is_file(), f"missing {PLAN}")
-        self.assertTrue(MD.is_file(), f"missing {MD}")
 
     def test_plan_schema_and_layers(self):
         plan = json.loads(PLAN.read_text(encoding="utf-8"))
@@ -69,12 +67,6 @@ class PlanFilesTest(unittest.TestCase):
         self.assertEqual(len(slides), 1)
         self.assertEqual(slides[0]["label"], "controller")
         self.assertLess(slides[0]["slide_mm"][1], 0.0)
-
-    def test_generated_markdown_has_layer_table(self):
-        md = MD.read_text(encoding="utf-8")
-        self.assertIn("Final Z (mm)", md)
-        self.assertIn("motor core", md)
-        self.assertIn("shaft m3x30 screws", md)
 
     def test_checker_and_strip_accept_the_real_plan(self):
         import subprocess

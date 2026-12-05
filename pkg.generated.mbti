@@ -34,10 +34,6 @@ pub fn detail_level_name(@common.DetailLevel) -> String
 
 pub fn detail_level_with_threads(@common.DetailLevel, @common.ThreadRepresentation?) -> @common.DetailLevel
 
-pub fn embed_explode_plan_section(String, String) -> String
-
-pub fn explode_plan_markdown(@json.Json) -> String
-
 pub fn explode_plan_strip(@json.Json) -> String
 
 pub fn explode_role_color(String, String) -> @gmlewis/step/cad.Rgb
@@ -522,7 +518,6 @@ pub struct ExplodeStack {
 }
 pub fn ExplodeStack::allow_unmatched(Self, Array[String]) -> Self
 pub fn ExplodeStack::apply(Self, @gmlewis/step/cad.Design) -> @gmlewis/step/cad.Design raise ExplodeError
-pub fn ExplodeStack::describe(Self, @gmlewis/step/cad.Design) -> String
 pub fn ExplodeStack::diagnostics(Self, @gmlewis/step/cad.Design) -> ExplodeDiagnostics
 pub fn ExplodeStack::group(Self, ExplodeLayer) -> Self
 pub fn ExplodeStack::offsets(Self, @gmlewis/step/cad.Design) -> Array[(String, (Double, Double, Double))] raise ExplodeError

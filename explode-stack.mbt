@@ -32,7 +32,7 @@
 /// `offsets()` and `apply()` are strict — they raise `ExplodeError` on
 /// unclassified nodes, empty layers or a broken host assertion; use
 /// `allow_unmatched()` for intentionally stationary parts and
-/// `diagnostics()`/`placements()`/`describe()`/`plan_json()` to introspect
+/// `diagnostics()`/`placements()`/`plan_json()` to introspect
 /// without raising.
 
 ///|
@@ -69,9 +69,9 @@ pub struct ExplodeLayer {
   gap_override_mm : Double?
   predicate : ((@step_cad.SceneNode) -> Bool)?
   match_mode : MatchMode
-  /// Short human name for this layer, used by `describe()` and `plan_json()`.
+  /// Short human name for this layer, used by `plan_json()`.
   label : String
-  /// Why this layer sits where it does; emitted by `describe()`.
+  /// Why this layer sits where it does; emitted by `plan_json()`.
   reason : String
   /// Extra translation applied to every node in the layer, in millimeters.
   slide_mm : (Double, Double, Double)
@@ -143,7 +143,7 @@ pub fn ExplodeLayer::with_predicate(
 }
 
 ///|
-/// Why this layer sits where it does; emitted by `describe()`.
+/// Why this layer sits where it does; emitted by `plan_json()`.
 pub fn ExplodeLayer::with_reason(
   self : ExplodeLayer,
   reason : String,
@@ -438,7 +438,7 @@ priv struct LayerComputation {
 
 ///|
 /// The single classification + offset pass shared by `offsets()`,
-/// `placements()`, `diagnostics()`, `describe()` and `plan_json()`.
+/// `placements()`, `diagnostics()` and `plan_json()`.
 priv struct ExplodeComputation {
   above : Array[LayerComputation]
   below : Array[LayerComputation]
@@ -1090,55 +1090,6 @@ fn diagnostics_message(diag : ExplodeDiagnostics) -> String {
 
   //
   msg
-}
-
-///|
-fn fmt_mm(v : Double) -> String {
-  "\{(v * 10.0).round() / 10.0}"
-}
-
-///|
-fn span_text(span : (Double, Double)) -> String {
-  fmt_mm(span.0) + " .. " + fmt_mm(span.1)
-}
-
-///|
-/// Renders the layer plan as Markdown from `placements()`. Generated prose
-/// belongs in `build/<n>/explode-plan.md`, not in committed README files.
-pub fn ExplodeStack::describe(
-  self : ExplodeStack,
-  design : @step_cad.Design,
-) -> String {
-  let ps = self.placements(design)
-  let mut out = "| # | Layer | Parts | Offset (x,y,z) mm | Assembled Z (mm) | Final Z (mm) | Gap (mm) |\n"
-  out = out + "| --- | --- | --- | --- | --- | --- | --- |\n"
-  for k in 0..<ps.length() {
-    let p = ps[k]
-    let label = if p.label == "" { "layer \{p.index}" } else { p.label }
-    let off = fmt_mm(p.offset_mm.0) +
-      ", " +
-      fmt_mm(p.offset_mm.1) +
-      ", " +
-      fmt_mm(p.offset_mm.2)
-    out = out +
-      "| \{k} | " +
-      label +
-      " | \{p.matched_names.length()} | " +
-      off +
-      " | " +
-      span_text(p.assembled_span_mm) +
-      " | " +
-      span_text(p.final_span_mm) +
-      " | " +
-      fmt_mm(p.declared_gap_mm) +
-      " |\n"
-    if p.reason != "" {
-      out = out + "\n" + label + ": " + p.reason + "\n\n"
-    }
-  }
-
-  //
-  out
 }
 
 ///|

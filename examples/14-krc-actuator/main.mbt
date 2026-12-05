@@ -2217,9 +2217,9 @@ fn screw_group(name : String) -> ScrewGroup {
 
 ///|
 /// The exploded view's ordered layers. Every layer carries a label and a
-/// reason, so `describe()` generates the guide text from this spec instead of
-/// a hand-written bullet list. Screw layers read their host and reason from
-/// `krc_screw_groups()`; `diagnostics()` validates every one.
+/// reason, so `plan_json()` emits them into `explode-plan.json`. Screw
+/// layers read their host and reason from `krc_screw_groups()`;
+/// `diagnostics()` validates every one.
 fn krc_explode_stack() -> @cad.ExplodeStack {
   let m3x16 = screw_group("housing_m3x16_screws")
   let m3x8 = screw_group("housing_m3x8_screws")

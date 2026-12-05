@@ -248,21 +248,6 @@ test "with_predicate splits nodes sharing one name pattern" {
 }
 
 ///|
-test "describe emits layer labels and final spans as Markdown" {
-  let design = es_design()
-  let md = ExplodeStack::z_axis(anchor="base", gap_mm=10.0)
-    .group(
-      ExplodeLayer::new(label="bearing layer", patterns=["bearing"]).with_reason(
-        "lift off the seat",
-      ),
-    )
-    .describe(design)
-  assert_true(md.contains("bearing layer"))
-  assert_true(md.contains("lift off the seat"))
-  assert_true(md.contains("Final Z"))
-}
-
-///|
 test "diagnostics explains a Contains pattern shadowing a longer name" {
   let design = @step_cad.Design::new(name="es")
     .add(@step_cad.Cylinder::new(10.0, 5.0).with_name("base").translate(z=0.0))
@@ -295,15 +280,6 @@ test "diagnostics skips prefix collisions already handled by a predicate" {
     .group(ExplodeLayer::new(label="cap cover", patterns=["cap_cover"]))
   let diag = stack.diagnostics(design)
   assert_eq(diag.prefix_collisions.length(), 0)
-}
-
-///|
-test "describe names the Z axis in the generated table" {
-  let md = ExplodeStack::z_axis(anchor="base", gap_mm=10.0)
-    .group(ExplodeLayer::new(label="bearing", patterns=["bearing"]))
-    .describe(es_design())
-  assert_true(md.contains("Assembled Z (mm)"))
-  assert_true(md.contains("Final Z (mm)"))
 }
 
 ///|

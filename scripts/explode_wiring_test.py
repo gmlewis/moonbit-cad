@@ -29,11 +29,12 @@ class ExplodeWiringTest(unittest.TestCase):
         self.assertIn("check_explode.py", text)
         self.assertIn("explode-plan.json", text)
 
-    def test_explode_plan_derives_prose_into_guide(self):
+    def test_explode_plan_keeps_generated_prose_out_of_package(self):
         text = (REPO / "examples" / "common" / "output.mbt").read_text(encoding="utf-8")
-        self.assertIn("explode-plan.md", text)
-        self.assertIn("embed_explode_plan_section", text)
-        self.assertIn("START-HERE.md", text)
+        self.assertIn("explode-plan.json", text)
+        self.assertNotIn("explode-plan.md", text)
+        self.assertNotIn("embed_explode_plan_section", text)
+        self.assertNotIn("## Exploded view", text)
 
     def test_agents_documents_the_rule(self):
         text = (REPO / "AGENTS.md").read_text(encoding="utf-8")

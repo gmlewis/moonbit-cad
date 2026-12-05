@@ -4,8 +4,7 @@
 // never reconstructed from the exploded STEP. Stack-authored plans pass their
 // declared layers through verbatim; otherwise layers are derived by grouping
 // nodes whose offset vectors coincide. Both paths produce the same schema and
-// are consumed by `scripts/check_explode.py`, `scripts/explode_strip.mbtx` and
-// the `START-HERE.md` "Exploded view" section.
+// are consumed by `scripts/check_explode.py` and `scripts/explode_strip`.
 
 ///|
 fn snap1(v : Double) -> Double {
@@ -620,29 +619,6 @@ fn layer_host(layer : @json.Json) -> String? {
 }
 
 ///|
-/// Render the plan as the Markdown table embedded in `START-HERE.md`.
-pub fn explode_plan_markdown(plan : @json.Json) -> String {
-  let lines = [
-    "| # | Layer | Parts | Offset (x,y,z) mm | Assembled Z (mm) | Final Z (mm) | Gap (mm) |",
-    "| --- | --- | --- | --- | --- | --- | --- |",
-  ]
-  let mut i = 0
-  for layer in plan_layers(plan) {
-    let (dx, dy, dz) = layer_vec3(layer, "offset_mm")
-    let (alo, ahi) = layer_span(layer, "assembled_span_mm")
-    let (flo, fhi) = layer_span(layer, "final_span_mm")
-    let offset = "\{fmt_one(dx)}, \{fmt_one(dy)}, \{fmt_one(dz)}"
-    lines.push(
-      "| \{i} | \{layer_string(layer, "label", "")} | \{layer_names(layer).length()} | \{offset} | \{fmt_one(alo)} .. \{fmt_one(ahi)} | \{fmt_one(flo)} .. \{fmt_one(fhi)} | 0.0 |",
-    )
-    i = i + 1
-  }
-
-  //
-  lines.join("\n") + "\n"
-}
-
-///|
 /// Render the ASCII layer strip used for quick terminal/CI review.
 pub fn explode_plan_strip(plan : @json.Json) -> String {
   let (example, axis, gap) = match j_as_object(plan) {
@@ -729,22 +705,4 @@ pub fn explode_plan_strip(plan : @json.Json) -> String {
 
   //
   lines.join("\n") + "\n"
-}
-
-///|
-/// Insert the "Exploded view" section into a `START-HERE.md` text. Idempotent:
-/// text that already contains the section is returned unchanged.
-pub fn embed_explode_plan_section(
-  guide : String,
-  plan_markdown : String,
-) -> String {
-  if guide.contains("## Exploded view") {
-    return guide
-  }
-  let trimmed = guide.trim().to_owned()
-
-  //
-  trimmed +
-  "\n\n## Exploded view\n\nGenerated from the declared `explode-offsets.json`; do not edit by hand.\n\n" +
-  plan_markdown
 }

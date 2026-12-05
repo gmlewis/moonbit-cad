@@ -273,7 +273,7 @@ generated artifacts are disposable.
   `offsets()` and `apply()` are strict by default: they raise `ExplodeError` on
   unclassified nodes, empty layers, or a broken host assertion; use
   `allow_unmatched()` for intentionally stationary nodes, and
-  `placements()`/`diagnostics()`/`plan_json()`/`describe()` for
+  `placements()`/`diagnostics()`/`plan_json()` for
   introspection that must not raise. Stack-based views never hand-write
   `if name.contains(...)` offset or color chains — declare an `ExplodeLayer`
   instead.
@@ -295,15 +295,15 @@ generated artifacts are disposable.
   `Component::explode_diagnostics()` validates joint-tree specs; only
   non-finite offsets and duplicate links fail `--check-explode`, while
   ineffective specs and order regressions are advisory.
-- Every example that emits `exploded.step` also emits `explode-plan.json` and
-  `explode-plan.md` into `build/<n>/`. Stack-authored plans carry labels,
+- Every example that emits `exploded.step` also emits `explode-plan.json`
+  into `build/<n>/`. Stack-authored plans carry labels,
   hosts and reasons; `moon run scripts/explode_plan` derives one from the
   declared `explode-offsets.json` for examples exploded from joint
   `ExplodeSpec`s instead of a declared stack (`./build-part.sh` runs it).
   `scripts/check_explode.py` validates every plan, and
-  `moon run scripts/explode_strip` prints the layer strip. Generated prose is
-  embedded in `START-HERE.md`; do not restate layer order in committed
-  Markdown. `--check-explode` is handled by the shared `write_output`.
+  `moon run scripts/explode_strip` prints the layer strip. Do not restate
+  layer order in committed Markdown. `--check-explode` is handled by the
+  shared `write_output`.
 - `./test-all.sh` also runs the remaining Python tool tests and
   `moon run scripts/check_docs` and `scripts/check_explode.py --all`.
 - User documentation lives in `README.md`, `ROADMAP.md`, and `docs/`.
