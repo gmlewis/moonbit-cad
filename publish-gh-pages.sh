@@ -107,7 +107,7 @@ if (( ! NO_CACHE && ! STYLE_ONLY )); then
       # Persistent bare mirror of the gh-pages branch. `git fetch` negotiates
       # object SHAs with the remote, so only files whose contents changed are
       # downloaded; a fresh shallow clone would re-download everything.
-      CACHE_KEY="$(printf '%s' "$ORIGIN_URL_CACHE" | sed -E 's#^(git@|https?://|ssh://)##; s#\.git/?$##' | tr -cs 'A-Za-z0-9._-' '-')"
+      CACHE_KEY="$(printf '%s' "$ORIGIN_URL_CACHE" | sed -E 's#^(git@|https?://|ssh://)##; s#\.git/?$##; s#^-+##' | tr -cs 'A-Za-z0-9._-' '-')"
       MIRROR_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/moonbit-cad/${CACHE_KEY}-gh-pages.git"
       mkdir -p "$(dirname "$MIRROR_DIR")"
       if [[ ! -d "$MIRROR_DIR" ]]; then
