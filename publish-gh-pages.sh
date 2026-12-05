@@ -10,6 +10,10 @@
 #   ./publish-gh-pages.sh --only 02           # build only example 02 (great for testing)
 #   ./publish-gh-pages.sh --jobs 4            # build up to 4 examples in parallel
 #   ./publish-gh-pages.sh --no-cache          # ignore gh-pages cache and rebuild everything
+# The gh-pages cache lives in a persistent bare mirror under
+#   ${XDG_CACHE_HOME:-~/.cache}/moonbit-cad/<repo-slug>-gh-pages.git
+# `git fetch` negotiates object SHAs with the remote, so unchanged files are
+# never re-downloaded; only the small delta is transferred on each run.
 set -euo pipefail
 
 cd "$(dirname "$0")"
@@ -100,8 +104,29 @@ if (( ! NO_CACHE && ! STYLE_ONLY )); then
     if [[ -n "$ORIGIN_URL_CACHE" ]]; then
       CACHE_DIR="$(mktemp -d /tmp/gh-pages-cache-XXXXXX)"
       note "Fetching remote gh-pages cache from ${ORIGIN_URL_CACHE} ..."
-      if git fetch --depth=1 "$ORIGIN_URL_CACHE" gh-pages >/dev/null 2>&1 &&
-         git archive FETCH_HEAD | tar -x -C "$CACHE_DIR"; then
+      # Persistent bare mirror of the gh-pages branch. `git fetch` negotiates
+      # object SHAs with the remote, so only files whose contents changed are
+      # downloaded; a fresh shallow clone would re-download everything.
+      CACHE_KEY="$(printf '%s' "$ORIGIN_URL_CACHE" | sed -E 's#^(git@|https?://|ssh://)##; s#\.git/?$##' | tr -cs 'A-Za-z0-9._-' '-')"
+      MIRROR_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/moonbit-cad/${CACHE_KEY}-gh-pages.git"
+      mkdir -p "$(dirname "$MIRROR_DIR")"
+      if [[ ! -d "$MIRROR_DIR" ]]; then
+        if ! git clone --bare --single-branch --branch gh-pages "$ORIGIN_URL_CACHE" "$MIRROR_DIR" >/dev/null 2>&1; then
+          # First-ever publish: remote branch does not exist yet.
+          rm -rf -- "$MIRROR_DIR"
+        fi
+      fi
+      MIRROR_REF=""
+      if [[ -d "$MIRROR_DIR" ]]; then
+        if git --git-dir="$MIRROR_DIR" fetch "$ORIGIN_URL_CACHE" '+gh-pages:gh-pages' >/dev/null 2>&1; then
+          MIRROR_REF="gh-pages"
+          git --git-dir="$MIRROR_DIR" gc --prune=now --quiet >/dev/null 2>&1 || true
+        elif git --git-dir="$MIRROR_DIR" rev-parse --verify --quiet refs/heads/gh-pages >/dev/null; then
+          note "Fetch failed; reusing last mirrored gh-pages snapshot."
+          MIRROR_REF="gh-pages"
+        fi
+      fi
+      if [[ -n "$MIRROR_REF" ]] && git --git-dir="$MIRROR_DIR" archive "$MIRROR_REF" | tar -x -C "$CACHE_DIR"; then
         CACHE_SELECTED="$CACHE_DIR"
       else
         note "Remote gh-pages cache unavailable; falling back to local _site/ if present."
