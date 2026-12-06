@@ -407,6 +407,158 @@ pub fn BlindsParams::capstan_center_x_mm(self : BlindsParams) -> Double {
 }
 
 ///|
+/// Axial length and tip reach of the selected motor's output shaft, measured
+/// from the motor's local origin (its stator mounting face). The exploded view
+/// has to clear the whole motor, shaft included: the shaft reaches past the
+/// rotor bell and into the gear cartridge.
+priv struct MotorShaft {
+  length_mm : Double
+  tip_mm : Double
+}
+
+///|
+/// The selected motor's output shaft in the motor's own frame. `build_motor`
+/// places the shaft from these values, so the geometry and the exploded view
+/// cannot drift apart.
+fn BlindsParams::motor_shaft(self : BlindsParams) -> MotorShaft {
+  match self.motor {
+    Micro3Ph => { length_mm: 10.0, tip_mm: 23.5, }
+    A2212 => { length_mm: 10.0, tip_mm: 36.5, }
+    Bldc5010 => { length_mm: 12.0, tip_mm: 30.0, }
+  }
+}
+
+///|
+/// URDF link name of the selected motor sub-assembly.
+fn motor_component_name(kind : BlindMotorKind) -> String {
+  match kind {
+    Micro3Ph => "motor_micro3ph"
+    A2212 => "motor_a2212"
+    Bldc5010 => "motor_5010"
+  }
+}
+
+///|
+/// Clearance between consecutive exploded-view stations, in millimetres.
+let explode_gap_mm : Double = 8.0
+
+///|
+/// Air kept between the chassis front rim (and its latch magnets) and the first
+/// exploded station, so the train reads as pulled out of the pod rather than
+/// still sitting inside it.
+let explode_rim_clear_mm : Double = 6.0
+
+///|
+/// +X exploded-view offsets (mm) for every serviceable link, keyed by link
+/// name.
+///
+/// The pod is a closed box with exactly one opening — the front, behind the
+/// magnet cover — so every serviceable part is installed and removed along +X.
+/// The exploded view therefore spreads the parts along that one axis, in
+/// assembly order, each station cleared of the one before it. Nothing is
+/// exploded backwards into the drywall, sideways through a side wall, or down
+/// through the bay floor.
+///
+/// The drive bay and the electronics bay are separated by the bay divider in Z,
+/// so a part from one can never meet a part from the other; each bay is laid
+/// out on its own, and the cover — which wraps both bays — goes last.
+fn blinds_explode_offsets(p : BlindsParams) -> Map[String, Double] {
+  let lay = blinds_layout(p)
+  let geared = p.uses_gearbox()
+  let wall = p.wall_thickness_mm
+  let half_wheel = p.capstan_width_mm / 2.0
+  let motor_rear = wall + motor_standoff_mm
+  let shaft = p.motor_shaft()
+  let axis_x = lay.capstan_axis_x
+
+  //
+  // Drive bay, deepest part first. The two pinch idler arms — and then the two
+  // springs — are mirror-symmetric and sit at opposite Y, so each pair shares
+  // one station.
+  let drive : Array[(Array[String], Double, Double)] = [
+    ([motor_component_name(p.motor)], motor_rear, motor_rear + shaft.tip_mm),
+  ]
+  if geared {
+    // The carrier's integral planet pins reach back into the cartridge and its
+    // hex nose reaches forward, through the gear web, to the drive wheel.
+    let nose_local = axis_x -
+      lay.carrier_x0 -
+      half_wheel +
+      (p.capstan_width_mm - 0.5)
+    drive.push((["gear_cartridge"], lay.gear_x0, lay.gear_x1))
+    drive.push((["carrier"], lay.carrier_x0 - 7.5, lay.carrier_x0 + nose_local))
+    drive.push((["gear_web"], lay.web_x0 - 1.0, lay.web_x0 + 3.5))
+    drive.push((["bearing_688_2rs"], lay.web_x0, lay.web_x0 + 5.0))
+    drive.push(
+      (["drive_wheel"], axis_x - half_wheel, axis_x + half_wheel + 6.0),
+    )
+  } else {
+    // Direct drive: the wheel carries a 3 mm rear spacer boss onto the rotor.
+    drive.push(
+      (["drive_wheel"], axis_x - half_wheel - 3.0, axis_x + half_wheel + 6.0),
+    )
+  }
+  drive.push((["idler_arm_l", "idler_arm_r"], axis_x - 5.5, axis_x + 3.0))
+  drive.push((["idler_spring_l", "idler_spring_r"], axis_x - 2.5, axis_x + 2.5))
+
+  //
+  // Electronics bay: the cells, the taped PCBs and the retainer bar all sit at
+  // different Y or Z inside one bay, so they share a single station.
+  let electronics : Array[(Array[String], Double, Double)] = [
+    (["battery_2s_14500", "electronics_stack", "cell_retainer"], 3.0, 21.5),
+  ]
+
+  //
+  // The cover wraps both bays, so it clears whichever train runs further out.
+  let out : Map[String, Double] = Map([])
+  let first_start = lay.cover_inner_x - 1.7 + explode_rim_clear_mm
+  let drive_end = lay_explode_station(drive, first_start, out)
+  let electronics_end = lay_explode_station(electronics, first_start, out)
+  let cover_start = if drive_end > electronics_end {
+    drive_end
+  } else {
+    electronics_end
+  }
+  out.set(
+    "front_cover",
+    cover_start + explode_gap_mm - (lay.cover_inner_x - 10.4),
+  )
+
+  //
+  out
+}
+
+///|
+/// Places one group's stations along +X so each clears the station before it,
+/// and returns the group's exploded front face in millimetres.
+fn lay_explode_station(
+  stations : Array[(Array[String], Double, Double)],
+  first_start : Double,
+  out : Map[String, Double],
+) -> Double {
+  let mut cursor = first_start
+  for i in 0..<stations.length() {
+    let (links, x0, x1) = stations[i]
+    let start = if i == 0 {
+      first_start
+    } else if cursor > x0 {
+      cursor
+    } else {
+      x0
+    }
+    for link in links {
+      out.set(link, start - x0)
+    }
+
+    //
+    cursor = start + (x1 - x0) + explode_gap_mm
+  }
+
+  //
+  cursor - explode_gap_mm
+}
+
+///|
 /// Total pod depth from the wall face (`X = 0`) to the outside face of the cover.
 pub fn BlindsParams::pod_depth_mm(self : BlindsParams) -> Double {
   blinds_layout(self).pod_depth_mm
@@ -2015,6 +2167,7 @@ fn build_cell_retainer() -> @cad.Component {
 /// the rear stationary stator mounting face (`X = 0`, shaft pointing along `+X`).
 /// Every motor is an outrunner bolted strictly by its stationary rear base.
 fn build_motor(p : BlindsParams) -> @cad.Component {
+  let shaft = p.motor_shaft()
   match p.motor {
     Micro3Ph =>
       @cad.Component::new(
@@ -2093,10 +2246,10 @@ fn build_motor(p : BlindsParams) -> @cad.Component {
         @cad.BodyPart::cylinder_mm(
           "micro3ph_shaft",
           3.0,
-          10.0,
+          shaft.length_mm,
           density=@urdf.Density::steel(),
           color=steel_grey(),
-          x_mm=18.5,
+          x_mm=shaft.tip_mm - shaft.length_mm / 2.0,
           ry_deg=90.0,
         ),
       )
@@ -2186,10 +2339,10 @@ fn build_motor(p : BlindsParams) -> @cad.Component {
         @cad.BodyPart::cylinder_mm(
           "a2212_shaft",
           3.17,
-          10.0,
+          shaft.length_mm,
           density=@urdf.Density::steel(),
           color=steel_grey(),
-          x_mm=31.5,
+          x_mm=shaft.tip_mm - shaft.length_mm / 2.0,
           ry_deg=90.0,
         ),
       )
@@ -2278,10 +2431,10 @@ fn build_motor(p : BlindsParams) -> @cad.Component {
         @cad.BodyPart::cylinder_mm(
           "m5010_shaft",
           4.0,
-          12.0,
+          shaft.length_mm,
           density=@urdf.Density::steel(),
           color=steel_grey(),
-          x_mm=24.0,
+          x_mm=shaft.tip_mm - shaft.length_mm / 2.0,
           ry_deg=90.0,
         ),
       )
@@ -2335,11 +2488,11 @@ pub fn build_home_blinds(
   let travel_rad = params.capstan_travel_rad()
   let capstan_effort_nm = params.peak_cord_force_n() *
     (params.capstan_pitch_diam_mm / 2000.0)
-  let motor_comp_name = match params.motor {
-    Micro3Ph => "motor_micro3ph"
-    A2212 => "motor_a2212"
-    Bldc5010 => "motor_5010"
-  }
+  let motor_comp_name = motor_component_name(params.motor)
+  //
+  // Every serviceable part is removed along +X, the pod's only opening; these
+  // are the per-link distances that lay the exploded view out in that order.
+  let ex = blinds_explode_offsets(params)
   let bearing_center_x = lay.web_x0 + 2.5
   let wall = params.wall_thickness_mm
   let d_outer = lay.cover_inner_x - 3.2
@@ -2620,7 +2773,13 @@ pub fn build_home_blinds(
     motor,
     child_mate="mount",
     spec=@cad.JointSpec::fixed(),
-    explode=Some(@cad.ExplodeSpec::offset_mm(dx=-28.0, dy=0.0, dz=0.0)),
+    explode=Some(
+      @cad.ExplodeSpec::offset_mm(
+        dx=ex.get(motor_comp_name).unwrap_or(0.0),
+        dy=0.0,
+        dz=0.0,
+      ),
+    ),
   )
 
   if params.uses_gearbox() {
@@ -2655,13 +2814,21 @@ pub fn build_home_blinds(
       params=cartridge_params,
       detail=@step_common.DetailLevel::Detailed,
     )
+    // The cartridge is a separate printed part that seats over the shaft, so it
+    // is its own link (not merged) and the exploded view can show it removed.
     root = root.attach(
       "cartridge_merge",
       parent_mate="gear_seat",
       cartridge,
       child_mate="mount",
-      spec=@cad.JointSpec::merge_rigid(),
-      explode=Some(@cad.ExplodeSpec::offset_mm(dx=42.0, dy=0.0, dz=0.0)),
+      spec=@cad.JointSpec::fixed(),
+      explode=Some(
+        @cad.ExplodeSpec::offset_mm(
+          dx=ex.get("gear_cartridge").unwrap_or(0.0),
+          dy=0.0,
+          dz=0.0,
+        ),
+      ),
     )
     // Carrier is the revolute output link (integral Ø8 journal + 6 mm hex nose)
     let carrier = build_carrier(params)
@@ -2680,9 +2847,16 @@ pub fn build_home_blinds(
         dynamics=Some(@urdf.JointDynamics::new(damping=0.002, friction=0.005)),
         transmission_reduction=Some(params.gear_ratio()),
       ),
-      explode=Some(@cad.ExplodeSpec::offset_mm(dx=66.0, dy=0.0, dz=0.0)),
+      explode=Some(
+        @cad.ExplodeSpec::offset_mm(
+          dx=ex.get("carrier").unwrap_or(0.0),
+          dy=0.0,
+          dz=0.0,
+        ),
+      ),
     )
-    // Gear web and 688-2RS output bearing
+    // Gear web and 688-2RS output bearing. Both are separate installed parts,
+    // so they are their own links and the exploded view can show them removed.
     match web_plate {
       Some(web) =>
         root = root
@@ -2691,28 +2865,50 @@ pub fn build_home_blinds(
             parent_mate="web_mount",
             web,
             child_mate="mount",
-            spec=@cad.JointSpec::merge_rigid(),
-            explode=Some(@cad.ExplodeSpec::offset_mm(dx=50.0, dy=0.0, dz=0.0)),
+            spec=@cad.JointSpec::fixed(),
+            explode=Some(
+              @cad.ExplodeSpec::offset_mm(
+                dx=ex.get("gear_web").unwrap_or(0.0),
+                dy=0.0,
+                dz=0.0,
+              ),
+            ),
           )
           .attach(
             "bearing_688_merge",
             parent_mate="bearing_mount",
             bearing_688,
             child_mate="origin",
-            spec=@cad.JointSpec::merge_rigid(),
-            explode=Some(@cad.ExplodeSpec::offset_mm(dx=56.0, dy=0.0, dz=0.0)),
+            spec=@cad.JointSpec::fixed(),
+            explode=Some(
+              @cad.ExplodeSpec::offset_mm(
+                dx=ex.get("bearing_688_2rs").unwrap_or(0.0),
+                dy=0.0,
+                dz=0.0,
+              ),
+            ),
           )
       None => ()
     }
-    // Central drive wheel mates onto the carrier's 6 mm hex nose
+    // Central drive wheel slides onto the carrier's 6 mm hex nose and is held
+    // by its own screw, so it is a separate link that explodes on its own. The
+    // carrier's frame is turned 90 deg about Y, so its local +Z is world +X:
+    // the wheel's separation is written as `dz` to land on the +X axis.
     root = root.attach_to(
       "carrier",
       "drive_wheel_merge",
       parent_mate="capstan_seat",
       drive_wheel,
       child_mate="axis",
-      spec=@cad.JointSpec::merge_rigid(),
-      explode=Some(@cad.ExplodeSpec::offset_mm(dx=10.0, dy=0.0, dz=0.0)),
+      spec=@cad.JointSpec::fixed(),
+      explode=Some(
+        @cad.ExplodeSpec::offset_mm(
+          dx=0.0,
+          dy=0.0,
+          dz=ex.get("drive_wheel").unwrap_or(0.0) -
+            ex.get("carrier").unwrap_or(0.0),
+        ),
+      ),
     )
   } else {
     // 5010 direct drive: central drive wheel bolts straight onto the 4-bolt rotor face
@@ -2731,7 +2927,13 @@ pub fn build_home_blinds(
         dynamics=Some(@urdf.JointDynamics::new(damping=0.002, friction=0.005)),
         transmission_reduction=Some(1.0),
       ),
-      explode=Some(@cad.ExplodeSpec::offset_mm(dx=10.0, dy=0.0, dz=0.0)),
+      explode=Some(
+        @cad.ExplodeSpec::offset_mm(
+          dx=ex.get("drive_wheel").unwrap_or(0.0),
+          dy=0.0,
+          dz=0.0,
+        ),
+      ),
     )
   }
 
@@ -2743,7 +2945,13 @@ pub fn build_home_blinds(
       idler_l,
       child_mate="pivot",
       spec=@cad.JointSpec::fixed(),
-      explode=Some(@cad.ExplodeSpec::offset_mm(dx=18.0, dy=-16.0, dz=0.0)),
+      explode=Some(
+        @cad.ExplodeSpec::offset_mm(
+          dx=ex.get("idler_arm_l").unwrap_or(0.0),
+          dy=0.0,
+          dz=0.0,
+        ),
+      ),
     )
     .attach(
       "idler_arm_r_joint",
@@ -2751,7 +2959,13 @@ pub fn build_home_blinds(
       idler_r,
       child_mate="pivot",
       spec=@cad.JointSpec::fixed(),
-      explode=Some(@cad.ExplodeSpec::offset_mm(dx=18.0, dy=16.0, dz=0.0)),
+      explode=Some(
+        @cad.ExplodeSpec::offset_mm(
+          dx=ex.get("idler_arm_r").unwrap_or(0.0),
+          dy=0.0,
+          dz=0.0,
+        ),
+      ),
     )
     .attach(
       "idler_spring_l_joint",
@@ -2759,7 +2973,13 @@ pub fn build_home_blinds(
       spring_l,
       child_mate="mount",
       spec=@cad.JointSpec::fixed(),
-      explode=Some(@cad.ExplodeSpec::offset_mm(dx=18.0, dy=-26.0, dz=0.0)),
+      explode=Some(
+        @cad.ExplodeSpec::offset_mm(
+          dx=ex.get("idler_spring_l").unwrap_or(0.0),
+          dy=0.0,
+          dz=0.0,
+        ),
+      ),
     )
     .attach(
       "idler_spring_r_joint",
@@ -2767,7 +2987,13 @@ pub fn build_home_blinds(
       spring_r,
       child_mate="mount",
       spec=@cad.JointSpec::fixed(),
-      explode=Some(@cad.ExplodeSpec::offset_mm(dx=18.0, dy=26.0, dz=0.0)),
+      explode=Some(
+        @cad.ExplodeSpec::offset_mm(
+          dx=ex.get("idler_spring_r").unwrap_or(0.0),
+          dy=0.0,
+          dz=0.0,
+        ),
+      ),
     )
     .attach(
       "battery_mount_joint",
@@ -2775,7 +3001,13 @@ pub fn build_home_blinds(
       battery,
       child_mate="mount",
       spec=@cad.JointSpec::fixed(),
-      explode=Some(@cad.ExplodeSpec::offset_mm(dx=80.0, dy=0.0, dz=-6.0)),
+      explode=Some(
+        @cad.ExplodeSpec::offset_mm(
+          dx=ex.get("battery_2s_14500").unwrap_or(0.0),
+          dy=0.0,
+          dz=0.0,
+        ),
+      ),
     )
     .attach(
       "electronics_mount_joint",
@@ -2783,7 +3015,13 @@ pub fn build_home_blinds(
       electronics,
       child_mate="mount",
       spec=@cad.JointSpec::fixed(),
-      explode=Some(@cad.ExplodeSpec::offset_mm(dx=66.0, dy=0.0, dz=10.0)),
+      explode=Some(
+        @cad.ExplodeSpec::offset_mm(
+          dx=ex.get("electronics_stack").unwrap_or(0.0),
+          dy=0.0,
+          dz=0.0,
+        ),
+      ),
     )
     .attach(
       "cell_retainer_joint",
@@ -2791,7 +3029,13 @@ pub fn build_home_blinds(
       retainer,
       child_mate="mount",
       spec=@cad.JointSpec::fixed(),
-      explode=Some(@cad.ExplodeSpec::offset_mm(dx=0.0, dy=0.0, dz=-48.0)),
+      explode=Some(
+        @cad.ExplodeSpec::offset_mm(
+          dx=ex.get("cell_retainer").unwrap_or(0.0),
+          dy=0.0,
+          dz=0.0,
+        ),
+      ),
     )
     .attach(
       "tape_mount_joint",
@@ -2807,7 +3051,13 @@ pub fn build_home_blinds(
       cover,
       child_mate="mount",
       spec=@cad.JointSpec::fixed(),
-      explode=Some(@cad.ExplodeSpec::offset_mm(dx=96.0, dy=0.0, dz=0.0)),
+      explode=Some(
+        @cad.ExplodeSpec::offset_mm(
+          dx=ex.get("front_cover").unwrap_or(0.0),
+          dy=0.0,
+          dz=0.0,
+        ),
+      ),
     )
     .add_wire_run(
       @cad.WireRun::new(
