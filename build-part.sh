@@ -296,15 +296,23 @@ fi
 # Start multi-angle contact sheet rendering in the background so it overlaps
 # with OCCT GLB export and explode-plan derivation/validation.
 # render_views.py warns and succeeds when solidcraft-cli is unavailable.
+# The printable-mesh export only needs this build's own printable/*.step
+# files, so it runs alongside the renders instead of after them.
 RENDER_VIEWS_PID=""
-cleanup_render_views() {
+MESH_PID=""
+cleanup_background() {
   if [[ -n "${RENDER_VIEWS_PID}" ]]; then
     kill "${RENDER_VIEWS_PID}" 2>/dev/null || true
     wait "${RENDER_VIEWS_PID}" 2>/dev/null || true
     RENDER_VIEWS_PID=""
   fi
+  if [[ -n "${MESH_PID}" ]]; then
+    kill "${MESH_PID}" 2>/dev/null || true
+    wait "${MESH_PID}" 2>/dev/null || true
+    MESH_PID=""
+  fi
 }
-trap cleanup_render_views EXIT
+trap cleanup_background EXIT
 
 if [[ -f scripts/render_views.py && -f "${OUT}/assembly.step" ]]; then
   RENDER_ARGS=("${OUT}")
@@ -315,12 +323,25 @@ if [[ -f scripts/render_views.py && -f "${OUT}/assembly.step" ]]; then
   RENDER_VIEWS_PID=$!
 fi
 
+# Optional slicer-ready meshes run in the background as well. Parts are laid
+# flat by the CAD exporter; --fast skips the large print-in-place cartridges.
+# --3mf narrows the formats to 3MF only, --meshes (the default when
+# requested) writes both. Runs alongside the renders and the GLB export.
+if (( EXPORT_MESHES )); then
+  MESH_ARGS=("${OUT}" --formats "${MESH_FORMATS}")
+  if (( FAST_MESHES )); then
+    MESH_ARGS+=(--fast)
+  fi
+  python3 scripts/export_printable_meshes.py "${MESH_ARGS[@]}" &
+  MESH_PID=$!
+fi
+
 # High-quality OCCT GLB + explode animation metadata for START-HERE.html.
 # Fail the build if this fails: silently shipping a stale assembly.glb /
 # explode.json would publish a broken or flat viewer on the catalog site.
 if [[ -f scripts/step_to_glb.py && -f "${OUT}/assembly.step" ]]; then
   if ! python3 scripts/step_to_glb.py "${OUT}"; then
-    cleanup_render_views
+    cleanup_background
     echo "error: OCCT GLB export failed; refusing to package without exploding glTF metadata." >&2
     exit 1
   fi
@@ -330,7 +351,7 @@ fi
 # derive one from the declared explode-offsets.json so every package is covered.
 if [[ -f scripts/explode_plan/main.mbt && -f "${OUT}/exploded.step" ]]; then
   if ! moon run scripts/explode_plan "${OUT}"; then
-    cleanup_render_views
+    cleanup_background
     echo "error: explode-plan.json derivation failed for ${OUT}." >&2
     exit 1
   fi
@@ -340,7 +361,7 @@ fi
 # package build instead of shipping.
 if [[ -f scripts/check_explode.py && -f "${OUT}/explode-plan.json" ]]; then
   if ! python3 scripts/check_explode.py "${OUT}"; then
-    cleanup_render_views
+    cleanup_background
     echo "error: explode-plan.json failed validation." >&2
     exit 1
   fi
@@ -353,17 +374,13 @@ if [[ -n "${RENDER_VIEWS_PID}" ]]; then
   RENDER_VIEWS_PID=""
 fi
 
-# Optional slicer-ready meshes. Parts are already laid flat by the CAD
-# exporter; --fast skips the large print-in-place cartridges. --3mf narrows
-# the formats to 3MF only, --meshes (the default when requested) writes both.
-if (( EXPORT_MESHES )); then
-  MESH_ARGS=("${OUT}" --formats "${MESH_FORMATS}")
-  if (( FAST_MESHES )); then
-    MESH_ARGS+=(--fast)
-  fi
-  if ! python3 scripts/export_printable_meshes.py "${MESH_ARGS[@]}"; then
+# Collect the background mesh export started earlier (it ran concurrently
+# with the renders and the GLB export).
+if [[ -n "${MESH_PID}" ]]; then
+  if ! wait "${MESH_PID}"; then
     echo "warning: some mesh exports failed." >&2
   fi
+  MESH_PID=""
 fi
 
 # Optional structural FEA. Opt-in because Gmsh + CalculiX are not required for

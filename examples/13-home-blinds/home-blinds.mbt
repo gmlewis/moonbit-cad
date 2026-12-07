@@ -1055,11 +1055,15 @@ fn build_wall_chassis(p : BlindsParams) -> @cad.Component {
       rear_notch_half_y=11.0,
     )
   }
-  // Ø12 mm wire-grommet hole (world X = 10.5 mm, Y = +14.5 mm) for the
-  // power/I2C harnesses between the electronics bay and the drive bay. It sits
-  // outside the 5010 notch (|Y| < 11) and clears the plate's back edge.
+  // Ø12 mm wire-grommet hole (world X = 10.5 mm) for the power/I2C harnesses
+  // between the electronics bay and the drive bay. The 5010's rear
+  // bell-clearance notch removes |y| < 11 mm out to x = 24.5 mm, so its
+  // grommet must sit high enough for the r = 6 mm circle to clear the notch
+  // with a 2 mm ligament; the geared variants have no notch and keep the
+  // lower position.
+  let grommet_hole_y = if geared { 14.5 } else { 19.0 }
   let divider_holes : Array[Array[@step_cad.ProfileSegment]] = [
-    circle_segments_at(12.0, 7.5, 14.5),
+    circle_segments_at(12.0, 7.5, grommet_hole_y),
   ]
   let bay_divider = arc_plate(
       "bay_divider",

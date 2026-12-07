@@ -28,6 +28,7 @@ for a missing input or invalid arguments.
 from __future__ import annotations
 
 import argparse
+import concurrent.futures
 import datetime
 import hashlib
 import json
@@ -37,6 +38,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import xml.etree.ElementTree as ET
 import zipfile
 from pathlib import Path
@@ -615,6 +617,12 @@ def main(argv: list[str] | None = None) -> int:
         default=1800.0,
         help="per-part timeout in seconds (default 1800)",
     )
+    parser.add_argument(
+        "--jobs",
+        type=int,
+        default=min(4, os.cpu_count() or 1),
+        help="parallel solidcraft-cli export workers (default: %(default)s; 1 = sequential)",
+    )
     args = parser.parse_args(argv)
 
     if args.inspect:
@@ -666,8 +674,7 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 0
 
-    written: list[Path] = []
-    failed: list[Path] = []
+    todo: list[Path] = []
     skipped: list[Path] = []
     for step in steps:
         if args.fast and (
@@ -675,7 +682,10 @@ def main(argv: list[str] | None = None) -> int:
         ):
             skipped.append(step)
             continue
-        part_written, part_failed, detail = export_one(
+        todo.append(step)
+
+    def run_one(step: Path) -> tuple[list[Path], list[Path], str]:
+        return export_one(
             tool,
             step,
             formats,
@@ -684,6 +694,26 @@ def main(argv: list[str] | None = None) -> int:
             build_dir=build_dir,
             command_override=args.command,
         )
+
+    start = time.monotonic()
+    results: dict[Path, tuple[list[Path], list[Path], str]] = {}
+    jobs = max(1, args.jobs)
+    if jobs == 1 or len(todo) <= 1:
+        for step in todo:
+            results[step] = run_one(step)
+    else:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=jobs) as pool:
+            for step, result in zip(todo, pool.map(run_one, todo)):
+                results[step] = result
+    elapsed = time.monotonic() - start
+
+    written: list[Path] = []
+    failed: list[Path] = []
+    for step in steps:
+        outcome = results.get(step)
+        if outcome is None:
+            continue
+        part_written, part_failed, detail = outcome
         written.extend(part_written)
         failed.extend(part_failed)
         if detail:
@@ -703,7 +733,10 @@ def main(argv: list[str] | None = None) -> int:
             file=sys.stderr,
         )
         return 1
-    print(f"Exported {len(written)} mesh file(s).")
+    print(
+        f"Exported {len(written)} mesh file(s) from {len(todo)} part(s) "
+        f"in {elapsed:.1f} s ({jobs} worker(s))."
+    )
     return 0
 
 
