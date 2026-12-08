@@ -69,10 +69,9 @@ def _sha256_file(path: Path) -> str:
 def repo_version(repo_root: Path) -> str:
     """Read the version exposed by the root package's ``get_version()``.
 
-    ``publish-and-tag.sh`` keeps ``version.mbt`` in sync with ``moon.mod``; the
-    latter is the official source of truth, so it is the fallback. Generated
-    STEP files already carry this value, but a third-party STEP has no header
-    stamp, so every 3MF must also be able to record it directly.
+    ``moon.mod`` is the official source of truth, so it is the fallback.
+    Generated STEP files already carry this value, but a third-party STEP has
+    no header stamp, so every 3MF must also be able to record it directly.
     """
     try:
         text = (repo_root / "version.mbt").read_text(encoding="utf-8")
@@ -851,12 +850,127 @@ def export_via_occt(
     return True, ""
 
 
+def same_dir_out(step_path: Path) -> Path:
+    """Return the sibling `.3mf` path for a STEP file."""
+    return step_path.with_suffix(".3mf")
+
+
+def convert_one(step_path: Path, out_path: Path, args: argparse.Namespace) -> bool:
+    """Convert one STEP file, returning True on success."""
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+
+    home_sc = Path.home() / "tools" / "bin" / "solidcraft-cli"
+    sc = (
+        str(home_sc)
+        if home_sc.is_file() and os.access(home_sc, os.X_OK)
+        else shutil.which("solidcraft-cli")
+    )
+    occt = shutil.which("occt-draw") or shutil.which("DRAWEXE")
+    step_size = step_path.stat().st_size
+    auto_prefer_occt = (
+        args.backend == "auto" and occt is not None and step_size >= 15 * 1024 * 1024
+    )
+
+    if sc and args.backend != "occt" and not auto_prefer_occt:
+        sc_timeout = (
+            min(args.timeout, 45.0)
+            if (args.backend == "auto" and occt is not None)
+            else args.timeout
+        )
+        ok, err = export_via_solidcraft(
+            sc,
+            step_path,
+            out_path,
+            args.quality,
+            args.lay_flat,
+            sc_timeout,
+            wrapper_command=args.command,
+            repo_dir=args.repo_dir,
+        )
+        if ok:
+            return True
+        if args.backend == "solidcraft":
+            print(f"Error: {err}", file=sys.stderr)
+            return False
+        print(f"note: {err}; falling back to OCCT", file=sys.stderr)
+
+    if not occt:
+        print(
+            "Error: neither solidcraft-cli nor occt-draw/DRAWEXE is on PATH.",
+            file=sys.stderr,
+        )
+        return False
+
+    ok, err = export_via_occt(
+        occt,
+        step_path,
+        out_path,
+        args.deflection,
+        args.timeout,
+        wrapper_command=args.command,
+        repo_dir=args.repo_dir,
+    )
+    if not ok:
+        print(f"Error: {err}", file=sys.stderr)
+        return False
+    return True
+
+
+def convert_directory(directory: Path, args: argparse.Namespace) -> int:
+    """Convert every `*.step` file directly inside `directory`."""
+    try:
+        entries = list(directory.iterdir())
+    except OSError as exc:
+        print(f"step_to_3mf: cannot read {directory}: {exc}", file=sys.stderr)
+        return 1
+
+    files = sorted(
+        (
+            entry
+            for entry in entries
+            if entry.is_file() and entry.suffix.lower() == ".step"
+        ),
+        key=lambda entry: entry.name,
+    )
+    if not files:
+        print(f"step_to_3mf: no .step files found in {directory}", file=sys.stderr)
+        return 0
+
+    failed = 0
+    for step_path in files:
+        out_path = same_dir_out(step_path)
+        print(
+            f"step_to_3mf: {step_path.name} -> {out_path.name}",
+            file=sys.stderr,
+        )
+        if not convert_one(step_path, out_path, args):
+            failed += 1
+    if failed:
+        print(
+            f"step_to_3mf: {failed} of {len(files)} file(s) failed.",
+            file=sys.stderr,
+        )
+        return 1
+    print(f"step_to_3mf: converted {len(files)} file(s).", file=sys.stderr)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Convert a STEP file into a self-documenting OrcaSlicer-ready 3MF archive."
     )
-    parser.add_argument("step_path", type=Path, nargs="?", help="Input STEP file")
-    parser.add_argument("out_path", type=Path, nargs="?", help="Output .3mf file")
+    parser.add_argument(
+        "step_path",
+        type=Path,
+        nargs="?",
+        help="Input STEP file, or a directory whose *.step files to convert",
+    )
+    parser.add_argument(
+        "out_path",
+        type=Path,
+        nargs="?",
+        help="Output .3mf file (default: same basename beside the input)",
+    )
     parser.add_argument(
         "--inspect",
         type=Path,
@@ -911,70 +1025,24 @@ def main(argv: list[str] | None = None) -> int:
     if args.inspect is not None:
         return inspect_3mf(args.inspect)
 
-    if args.step_path is None or args.out_path is None:
-        parser.error("step_path and out_path are required unless --inspect is used")
+    if args.step_path is None:
+        parser.error("a STEP file or directory is required unless --inspect is used")
+
+    if args.step_path.is_dir():
+        if args.out_path is not None:
+            parser.error(
+                "a directory input derives output names; do not pass an output path"
+            )
+        return convert_directory(args.step_path, args)
 
     if not args.step_path.is_file():
         print(f"Error: STEP file not found: {args.step_path}", file=sys.stderr)
         return 1
 
-    args.out_path.parent.mkdir(parents=True, exist_ok=True)
-
-    home_sc = Path.home() / "tools" / "bin" / "solidcraft-cli"
-    sc = (
-        str(home_sc)
-        if home_sc.is_file() and os.access(home_sc, os.X_OK)
-        else shutil.which("solidcraft-cli")
+    out_path = (
+        args.out_path if args.out_path is not None else same_dir_out(args.step_path)
     )
-    occt = shutil.which("occt-draw") or shutil.which("DRAWEXE")
-    step_size = args.step_path.stat().st_size
-    auto_prefer_occt = (
-        args.backend == "auto" and occt is not None and step_size >= 15 * 1024 * 1024
-    )
-
-    if sc and args.backend != "occt" and not auto_prefer_occt:
-        sc_timeout = (
-            min(args.timeout, 45.0)
-            if (args.backend == "auto" and occt is not None)
-            else args.timeout
-        )
-        ok, err = export_via_solidcraft(
-            sc,
-            args.step_path,
-            args.out_path,
-            args.quality,
-            args.lay_flat,
-            sc_timeout,
-            wrapper_command=args.command,
-            repo_dir=args.repo_dir,
-        )
-        if ok:
-            return 0
-        if args.backend == "solidcraft":
-            print(f"Error: {err}", file=sys.stderr)
-            return 1
-        print(f"note: {err}; falling back to OCCT", file=sys.stderr)
-
-    if not occt:
-        print(
-            "Error: neither solidcraft-cli nor occt-draw/DRAWEXE is on PATH.",
-            file=sys.stderr,
-        )
-        return 1
-
-    ok, err = export_via_occt(
-        occt,
-        args.step_path,
-        args.out_path,
-        args.deflection,
-        args.timeout,
-        wrapper_command=args.command,
-        repo_dir=args.repo_dir,
-    )
-    if not ok:
-        print(f"Error: {err}", file=sys.stderr)
-        return 1
-    return 0
+    return 0 if convert_one(args.step_path, out_path, args) else 1
 
 
 if __name__ == "__main__":

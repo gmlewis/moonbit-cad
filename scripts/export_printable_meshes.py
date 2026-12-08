@@ -64,10 +64,9 @@ def find_solidcraft() -> str | None:
 def repo_version(repo_root: Path) -> str:
     """Read the version exposed by the root package's ``get_version()``.
 
-    ``publish-and-tag.sh`` keeps ``version.mbt`` in sync with ``moon.mod``; the
-    latter is the official source of truth, so it is the fallback. Generated
-    STEP files already carry this value, but a third-party STEP has no header
-    stamp, so every 3MF must also be able to record it directly.
+    ``moon.mod`` is the official source of truth, so it is the fallback.
+    Generated STEP files already carry this value, but a third-party STEP has
+    no header stamp, so every 3MF must also be able to record it directly.
     """
     try:
         text = (repo_root / "version.mbt").read_text(encoding="utf-8")
