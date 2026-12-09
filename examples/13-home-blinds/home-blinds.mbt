@@ -38,9 +38,10 @@
 /// - `micro3ph` (default) & `a2212`: BLDC motor -> press-fit printed sun gear
 ///   inside the **print-in-place 4:1 herringbone planetary cartridge**
 ///   (module 1.0, 12T sun / 4× 12T planets / 36T ring, 4 elbows, from
-///   `gmlewis/step/components/planetary`) -> printed carrier with integral
-///   planet pins, integral `Ø8 mm` bearing journal (riding in a `688-2RS`
-///   bearing in the gear web), and an integral **6 mm hex drive nose** that
+///   `gmlewis/step/components/planetary`) -> printed carrier plate with
+///   integral planet pins (`HB-CARRIER-01`) and a press-fit output hub
+///   (`HB-CARRIER-HUB-01`) carrying the `Ø8 mm` bearing journal (riding in a
+///   `688-2RS` bearing in the gear web) and the **6 mm hex drive nose** that
 ///   mates directly into `HB-DRIVE-WHEEL-01` (retained by 1× `M3×10` screw).
 /// - `5010` (1:1 direct drive): skips the gearbox; `HB-DRIVE-WHEEL-01` has a
 ///   `Ø4.2 mm` centering bore and 4× `Ø3.2 mm` bolt holes on a `Ø12 mm` bolt
@@ -154,6 +155,49 @@ fn purchased_part(
 }
 
 ///|
+/// Example-local heat-set insert: a plain brass tube with `seat`/`top` mates.
+fn heat_set_insert_comp(
+  name : String,
+  part_number : String,
+  od_mm : Double,
+  bore_mm : Double,
+  length_mm : Double,
+  cost_usd : Double,
+) -> @cad.Component {
+  let description = "Brass heat-set insert \{od_mm} mm OD x \{length_mm} mm long"
+  @cad.Component::new(name, description~)
+  .with_part(purchased_part(part_number, description, "Brass", cost_usd))
+  .add_body(
+    @cad.BodyPart::tube_mm(
+      name + "_body",
+      od_mm,
+      bore_mm,
+      length_mm,
+      z_mm=length_mm / 2.0,
+      density=@urdf.Density::brass(),
+      color=gold_anodized(),
+    ),
+  )
+  .add_mate_mm_deg("seat")
+  .add_mate_mm_deg("top", z=length_mm)
+}
+
+///|
+/// ISO 4762 socket-head cap screw with the existing `@components` helper.
+fn shcs_screw(
+  name : String,
+  length_mm : Double,
+  p : BlindsParams,
+) -> @cad.Component {
+  @components.iso_shcs_screw(
+    name~,
+    size=@step_standards.M3,
+    length_mm~,
+    detail=p.detail,
+  )
+}
+
+///|
 /// Supported brushless motor configurations from the user's on-hand motors.
 #derive(Eq)
 pub(all) enum BlindMotorKind {
@@ -204,6 +248,310 @@ let gear_face_mm : Double = 6.5
 ///|
 /// Tolerance applied to the herringbone flanks; 0.1 mm suits FDM PETG.
 let gear_tolerance_mm : Double = 0.1
+
+///|
+/// Support-free hole geometry: a 45-degree teardrop's roof meets its circle at
+/// `r/sqrt(2)` on each axis and peaks at `r*sqrt(2)` along the build direction.
+const SUPPORT_FREE_TANGENT_FACTOR : Double = 0.7071067811865476
+
+///|
+const SUPPORT_FREE_PEAK_FACTOR : Double = 1.4142135623730951
+
+///|
+/// M3 self-tapping pilot diameter used by the printed screw bosses.
+const M3_PILOT_DIAM_MM : Double = 2.6
+
+///|
+/// Chassis harness pass-through (bay divider) and USB-C floor slot.
+const GROMMET_HOLE_DIAM_MM : Double = 12.0
+
+///|
+const GROMMET_HOLE_PROFILE_X_MM : Double = 7.5
+
+///|
+const GROMMET_HOLE_Y_GEARED_MM : Double = 14.5
+
+///|
+const GROMMET_HOLE_Y_DIRECT_MM : Double = 19.0
+
+///|
+const USB_SLOT_W_MM : Double = 9.0
+
+///|
+const USB_SLOT_H_MM : Double = 6.0
+
+///|
+const USB_SLOT_X_MM : Double = 9.5
+
+///|
+const USB_SLOT_Y_MM : Double = 15.0
+
+///|
+/// BMS USB-C board standoff bosses on the bay floor.
+const BMS_BOSS_DIAM_MM : Double = 5.0
+
+///|
+const BMS_BOSS_PILOT_MM : Double = 2.1
+
+///|
+const BMS_BOSS_LEN_MM : Double = 1.5
+
+///|
+const BMS_BOSS_X_A_MM : Double = 6.0
+
+///|
+const BMS_BOSS_X_B_MM : Double = 18.5
+
+///|
+const BMS_BOSS_Y_MM : Double = 10.5
+
+///|
+/// Press-fit magnet collars (no adhesive): the pocket is slightly smaller
+/// than the Ø8 x 1.5 mm magnet.
+const MAGNET_COLLAR_DEPTH_MM : Double = 1.5
+
+///|
+const MAGNET_POCKET_DIAM_MM : Double = 7.95
+
+///|
+const MAGNET_GUSSET_RUN_MM : Double = 4.0
+
+///|
+const MAGNET_COLLAR_WIDTH_MM : Double = 10.5
+
+///|
+const MAGNET_COLLAR_HEIGHT_MM : Double = 12.0
+
+///|
+/// Chassis cover-magnet press-fit pads and the 45-degree gussets under them.
+const MAGNET_PAD_DEPTH_MM : Double = 3.5
+
+///|
+const MAGNET_PAD_INNER_Y_MM : Double = 24.0
+
+///|
+const MAGNET_PAD_CENTER_Y_MM : Double = 29.0
+
+///|
+const MAGNET_PAD_WIDTH_MM : Double = 10.0
+
+///|
+const MAGNET_PAD_HEIGHT_MM : Double = 12.0
+
+///|
+const MAGNET_PAD_TOP_Z_MM : Double = 18.0
+
+///|
+const MAGNET_PAD_BOTTOM_Z_MM : Double = -70.0
+
+///|
+/// Chassis pinch-idler pivot bosses and their 45-degree support wedges.
+const IDLER_PIVOT_Y_MM : Double = 25.0
+
+///|
+const IDLER_PIVOT_Z_MM : Double = -16.0
+
+///|
+const IDLER_PIVOT_BOSS_DIAM_MM : Double = 7.5
+
+///|
+const IDLER_PIVOT_BOSS_LEN_MM : Double = 3.5
+
+///|
+const IDLER_PIVOT_BOSS_BACK_MM : Double = 7.25
+
+///|
+const IDLER_PIVOT_WEB_W_MM : Double = 3.5
+
+///|
+const IDLER_PIVOT_WEB_Y_MM : Double = 5.0
+
+///|
+const IDLER_PIVOT_WEB_H_MM : Double = 6.0
+
+///|
+const IDLER_PIVOT_WEB_CENTER_Y_MM : Double = 28.5
+
+///|
+/// Split planetary carrier: plate, socket, and press-fit output hub.
+const CARRIER_PLATE_DIAM_MM : Double = 32.5
+
+///|
+const CARRIER_PLATE_THICK_MM : Double = 3.5
+
+///|
+const CARRIER_SOCKET_DIAM_MM : Double = 7.9
+
+///|
+const CARRIER_JOURNAL_DIAM_MM : Double = 7.95
+
+///|
+const CARRIER_HEX_AF_MM : Double = 6.0
+
+///|
+const CARRIER_PIN_DIAM_MM : Double = 4.9
+
+///|
+const CARRIER_PIN_LEN_MM : Double = 7.5
+
+///|
+const CARRIER_PIN_RADIUS_MM : Double = 12.0
+
+///|
+const CARRIER_HEX_NOSE_CLEARANCE_MM : Double = 0.5
+
+///|
+/// Two-layer bridging membrane across the bottom of the carrier's hub socket.
+/// The Ø7.9 mm opening is small enough for the slicer to bridge, and the
+/// membrane gives the press-fit hub a positive stop.
+const CARRIER_SOCKET_MEMBRANE_MM : Double = 0.4
+
+///|
+const CARRIER_SOCKET_MEMBRANE_LAND_MM : Double = 2.0
+
+///|
+/// Drive-wheel 45-degree print chamfers, magnet hub, and 5010 spacer.
+const WHEEL_FLANGE_THICK_MM : Double = 1.8
+
+///|
+const WHEEL_CHEEK_THICK_MM : Double = 1.2
+
+///|
+const WHEEL_CHEEK_FLANGE_ZONE_MM : Double = WHEEL_FLANGE_THICK_MM +
+  WHEEL_CHEEK_THICK_MM
+
+///|
+const WHEEL_CHAMFER_INSET_MM : Double = 1.0
+
+///|
+const WHEEL_CHAMFER_OUTER_MARGIN_MM : Double = 1.0
+
+///|
+const WHEEL_HEX_BORE_AF_MM : Double = 6.2
+
+///|
+const HEX_CIRCUMRADIUS_FACTOR : Double = 1.1547005383792515
+
+///|
+const WHEEL_5010_CENTER_BORE_MM : Double = 4.2
+
+///|
+const WHEEL_5010_BOLT_DIAM_MM : Double = 3.2
+
+///|
+const WHEEL_5010_BOLT_CIRCLE_MM : Double = 12.0
+
+///|
+const WHEEL_HUB_DIAM_MM : Double = 14.0
+
+///|
+const WHEEL_HUB_HEIGHT_MM : Double = 3.5
+
+///|
+const WHEEL_HUB_BORE_MM : Double = 3.4
+
+///|
+const WHEEL_5010_SPACER_HEIGHT_MM : Double = 3.0
+
+///|
+const WHEEL_NOOP_CUTTER_DIAM_MM : Double = 1.0
+
+///|
+const WHEEL_NOOP_CUTTER_HEIGHT_MM : Double = 1.0
+
+///|
+const WHEEL_NOOP_CUTTER_OFFSET_Z_MM : Double = 1000.0
+
+///|
+/// Cell-retainer plate: a flat bar on the cell tops, printed on its largest
+/// face. Its footprint corners are filleted so the first layer does not warp.
+const CELL_RETAINER_LEN_MM : Double = 16.0
+
+///|
+const CELL_RETAINER_WIDTH_MM : Double = 31.6
+
+///|
+const CELL_RETAINER_THICK_MM : Double = 4.5
+
+///|
+const CELL_RETAINER_CORNER_RADIUS_MM : Double = 3.0
+
+///|
+const CELL_RETAINER_BACK_X_MM : Double = 3.0
+
+///|
+const CELL_RETAINER_CENTER_Y_MM : Double = -15.0
+
+///|
+const CELL_RETAINER_BOTTOM_Z_MM : Double = -30.8
+
+///|
+/// Top of the pod (the chassis top wall's outside face).
+const POD_TOP_Z_MM : Double = 30.0
+
+///|
+/// Example-local heat-set insert standard. These are modelled as plain brass
+/// tubes so the example needs no library changes; the printed bosses use the
+/// matching hole diameters.
+const M3_INSERT_OD_MM : Double = 4.6
+
+///|
+const M3_INSERT_BORE_MM : Double = 3.2
+
+///|
+const M3_INSERT_LEN_MM : Double = 4.0
+
+///|
+const M3_INSERT_SHORT_LEN_MM : Double = 3.0
+
+///|
+/// Motor-to-sun positive coupling: a hexagonal sun bore driven by a printed
+/// clamp hub with an M2 radial set screw.
+const SUN_HEX_INRADIUS_MM : Double = 2.5
+
+///|
+const MOTOR_GEAR_GAP_MM : Double = 2.8
+
+///|
+const SUN_CLAMP_HEX_AF_MM : Double = 4.9
+
+///|
+const SUN_CLAMP_BODY_DIAM_MM : Double = 7.0
+
+///|
+const SUN_CLAMP_BODY_LEN_MM : Double = 2.5
+
+///|
+const SUN_CLAMP_HEX_LEN_MM : Double = 5.0
+
+///|
+/// Gear-web retention: two M3 screws through the web into side-wall bosses.
+const GEAR_WEB_SCREW_Y_MM : Double = 28.0
+
+///|
+const GEAR_WEB_SCREW_Z_MM : Double = -8.0
+
+///|
+const GEAR_WEB_BOSS_OD_MM : Double = 8.0
+
+///|
+const GEAR_WEB_BOSS_LEN_MM : Double = 5.0
+
+///|
+/// Idler-arm bearing post and base pad (fills the post's underside crescent).
+const IDLER_BEARING_POST_DIAM_MM : Double = 7.9
+
+///|
+const IDLER_BEARING_POST_LEN_MM : Double = 5.0
+
+///|
+const IDLER_BEARING_PAD_DIAM_MM : Double = 9.0
+
+///|
+const IDLER_ARM_PLATE_THICK_MM : Double = 3.0
+
+///|
+const IDLER_ARM_PLATE_BACK_X_MM : Double = -5.5
 
 ///|
 /// Master parametric specification for the automated blind tilter.
@@ -357,7 +705,7 @@ fn blinds_layout(p : BlindsParams) -> Layout {
   //
   if p.uses_gearbox() {
     // 0.6 mm clearance after motor rotor cap + 1.2 mm gear_rib + 1.0 mm float
-    let gear_x0 = motor_face_x + 2.8
+    let gear_x0 = motor_face_x + MOTOR_GEAR_GAP_MM
     let gear_x1 = gear_x0 + gear_face_mm
     // 0.6 mm float between gear face and carrier plate.
     let carrier_x0 = gear_x1 + 0.6
@@ -726,9 +1074,18 @@ fn slotted_plate_segments(
         (rear_notch_depth, rear_notch_half_y),
       ),
     )
+    // The notch's front edge is a 45-degree gable rather than a flat lintel:
+    // printed on the back face the notch is a doorway in a vertical plate, and
+    // a flat lintel would be a 22 mm unsupported bridge.
     segs.push(
       @step_cad.SegmentLine(
         (rear_notch_depth, rear_notch_half_y),
+        (rear_notch_depth + rear_notch_half_y, 0.0),
+      ),
+    )
+    segs.push(
+      @step_cad.SegmentLine(
+        (rear_notch_depth + rear_notch_half_y, 0.0),
         (rear_notch_depth, -rear_notch_half_y),
       ),
     )
@@ -748,8 +1105,39 @@ fn slotted_plate_segments(
 }
 
 ///|
-/// Rounded slot outline (stadium) centered at (cx, cy), width w along X.
-fn slot_segments(
+/// Teardrop hole outline: a circle of `diameter` centered at `(cx, cy)` with a
+/// 45-degree peak added on its +X side. Printed in the plate's plane, the peak
+/// points along the build direction, so the hole's crown is self-supporting.
+fn teardrop_segments(
+  diameter : Double,
+  cx : Double,
+  cy : Double,
+) -> Array[@step_cad.ProfileSegment] {
+  let r = diameter / 2.0
+  // 45-degree roof: the tangent points sit 45 degrees off +X, so the circle
+  // meets the roof right at the 45-degree overhang limit and the peak is the
+  // only surface at that limit.
+  let t45 = SUPPORT_FREE_TANGENT_FACTOR * r
+  let peak = (cx + SUPPORT_FREE_PEAK_FACTOR * r, cy)
+  let upper = (cx + t45, cy + t45)
+  let lower = (cx + t45, cy - t45)
+  let c : (Double, Double) = (cx, cy)
+
+  //
+  [
+    @step_cad.SegmentLine(peak, upper),
+    @step_cad.SegmentArc(upper, (cx, cy + r), c),
+    @step_cad.SegmentArc((cx, cy + r), (cx - r, cy), c),
+    @step_cad.SegmentArc((cx - r, cy), (cx, cy - r), c),
+    @step_cad.SegmentArc((cx, cy - r), lower, c),
+    @step_cad.SegmentLine(lower, peak),
+  ]
+}
+
+///|
+/// Rounded slot with a 45-degree teardrop peak on its +X end, so the hole can
+/// be printed in a vertical plate without a support under its crown.
+fn teardrop_slot_segments(
   w : Double,
   h : Double,
   cx : Double,
@@ -757,14 +1145,51 @@ fn slot_segments(
 ) -> Array[@step_cad.ProfileSegment] {
   let r = h / 2.0
   let hx = w / 2.0 - r
+  let rc = (cx + hx, cy)
+  let lc = (cx - hx, cy)
+  let t45 = SUPPORT_FREE_TANGENT_FACTOR * r
+  let peak = (cx + hx + SUPPORT_FREE_PEAK_FACTOR * r, cy)
+  let upper = (cx + hx + t45, cy + t45)
+  let lower = (cx + hx + t45, cy - t45)
 
   //
   [
     @step_cad.SegmentLine((cx - hx, cy - r), (cx + hx, cy - r)),
-    @step_cad.SegmentArc((cx + hx, cy - r), (cx + hx, cy + r), (cx + hx, cy)),
+    @step_cad.SegmentArc((cx + hx, cy - r), lower, rc),
+    @step_cad.SegmentLine(lower, peak),
+    @step_cad.SegmentLine(peak, upper),
+    @step_cad.SegmentArc(upper, (cx + hx, cy + r), rc),
     @step_cad.SegmentLine((cx + hx, cy + r), (cx - hx, cy + r)),
-    @step_cad.SegmentArc((cx - hx, cy + r), (cx - hx, cy - r), (cx - hx, cy)),
+    @step_cad.SegmentArc((cx - hx, cy + r), (cx - hx, cy - r), lc),
   ]
+}
+
+///|
+/// Solid triangular prism: a counter-clockwise 2D triangle in the world X-Y
+/// plane, extruded along +Z from `z0` by `thickness_mm`.
+fn tri_prism(
+  name : String,
+  p0 : (Double, Double),
+  p1 : (Double, Double),
+  p2 : (Double, Double),
+  z0 : Double,
+  thickness_mm : Double,
+  part : @cad.PartMeta?,
+) -> @cad.BodyPart {
+  arc_plate(
+    name,
+    [
+      @step_cad.SegmentLine(p0, p1),
+      @step_cad.SegmentLine(p1, p2),
+      @step_cad.SegmentLine(p2, p0),
+    ],
+    thickness_mm,
+    [],
+    @urdf.Density::petg(),
+    matte_white(),
+    part,
+  )
+  |> with_translation(z=z0)
 }
 
 ///|
@@ -789,8 +1214,9 @@ fn arc_plate(
 }
 
 ///|
-/// Four cover-latch magnets, built in the pod frame. The chassis set glues on
-/// the pod's front rim; the cover set glues onto the cover's inner face,
+/// Four cover-latch magnets, built in the pod frame. The chassis set presses
+/// into the printed collars on the pod's front rim; the cover set presses into
+/// the collars on the cover's inner face,
 /// centered on the chassis set. Each set carries the shared part number, so
 /// the BOM merges them into one 8-piece line.
 fn build_magnet_set(name : String, x_mm : Double, w : Double) -> @cad.Component {
@@ -926,7 +1352,14 @@ fn build_drive_wheel_oring() -> @cad.Component {
 /// length) pressing a pinch idler arm inward toward the central drive wheel.
 /// The spring seats between the side wall (inner face) and the arm's thumb-tab
 /// outer edge, keeping it coaxial with the tab under preload.
-fn build_idler_spring(name : String) -> @cad.Component {
+fn build_idler_spring(
+  name : String,
+  side : Double,
+  p : BlindsParams,
+) -> @cad.Component {
+  // The tension screw passes through the spring's bore and its tip meets the
+  // idler thumb tab at local y = -side * 2.25. A 0.5 mm washer under the head
+  // keeps the modelled screw on the tab's face instead of inside it.
   @cad.Component::new(
     name,
     description="Ø5 x 8 mm stainless compression spring applying constant pinch force to the idler roller",
@@ -949,6 +1382,40 @@ fn build_idler_spring(name : String) -> @cad.Component {
     ),
   )
   .add_mate_mm_deg("mount", x=0.0, y=0.0, z=0.0, axis=(1.0, 0.0, 0.0))
+  .add_mate_mm_deg(
+    "tension_washer",
+    x=0.0,
+    y=side * 5.25,
+    z=0.0,
+    axis=(0.0, side, 0.0),
+  )
+  .add_mate_mm_deg(
+    "tension_screw",
+    x=0.0,
+    y=side * 5.75,
+    z=0.0,
+    axis=(0.0, side, 0.0),
+  )
+  .attach(
+    "tension_washer_merge_\{name}",
+    parent_mate="tension_washer",
+    @components.iso_flat_washer(
+      name=name + "_washer",
+      size=@step_standards.M3,
+      detail=p.detail,
+    ),
+    child_mate="bottom",
+    spec=@cad.JointSpec::merge_rigid(),
+    bom_external=true,
+  )
+  .attach(
+    "tension_screw_merge_\{name}",
+    parent_mate="tension_screw",
+    shcs_screw(name + "_tension_screw", 8.0, p),
+    child_mate="head_seat",
+    spec=@cad.JointSpec::merge_rigid(),
+    bom_external=false,
+  )
 }
 
 ///|
@@ -1018,7 +1485,7 @@ fn build_wall_chassis(p : BlindsParams) -> @cad.Component {
   if geared {
     // M3 ring-gear anti-rotation set-screw pilot directly above the ring crown
     let rcx = (lay.gear_x0 + lay.gear_x1) / 2.0 - wall
-    top_holes.push(circle_segments_at(2.6, rcx, 0.0))
+    top_holes.push(teardrop_segments(M3_INSERT_OD_MM, rcx, 0.0))
   }
   let top_wall = arc_plate(
       "top_wall",
@@ -1061,9 +1528,21 @@ fn build_wall_chassis(p : BlindsParams) -> @cad.Component {
   // grommet must sit high enough for the r = 6 mm circle to clear the notch
   // with a 2 mm ligament; the geared variants have no notch and keep the
   // lower position.
-  let grommet_hole_y = if geared { 14.5 } else { 19.0 }
+  let grommet_hole_y = if geared {
+    GROMMET_HOLE_Y_GEARED_MM
+  } else {
+    GROMMET_HOLE_Y_DIRECT_MM
+  }
   let divider_holes : Array[Array[@step_cad.ProfileSegment]] = [
-    circle_segments_at(12.0, 7.5, grommet_hole_y),
+    teardrop_segments(
+      GROMMET_HOLE_DIAM_MM,
+      GROMMET_HOLE_PROFILE_X_MM,
+      grommet_hole_y,
+    ),
+    // Cell-retainer screws, from the divider's top face down into inserts in
+    // the retainer bar (both positions clear the 5010 rear notch).
+    teardrop_segments(M3_INSERT_OD_MM, 5.0, -25.0),
+    teardrop_segments(M3_INSERT_OD_MM, 12.0, -18.0),
   ]
   let bay_divider = arc_plate(
       "bay_divider",
@@ -1087,7 +1566,14 @@ fn build_wall_chassis(p : BlindsParams) -> @cad.Component {
         slot_x_back,
       ),
       wall,
-      [slot_segments(9.0, 6.0, 9.5, 15.0)],
+      [
+        teardrop_slot_segments(
+          USB_SLOT_W_MM,
+          USB_SLOT_H_MM,
+          USB_SLOT_X_MM,
+          USB_SLOT_Y_MM,
+        ),
+      ],
       @urdf.Density::petg(),
       matte_white(),
       Some(chassis_part),
@@ -1105,7 +1591,13 @@ fn build_wall_chassis(p : BlindsParams) -> @cad.Component {
       name,
       rect_segments(0.0, -h_total / 2.0, inner_d, h_total / 2.0),
       wall,
-      [circle_segments_at(2.6, side_wall_tension_x, side_wall_tension_v)],
+      [
+        teardrop_segments(
+          M3_INSERT_OD_MM,
+          side_wall_tension_x,
+          side_wall_tension_v,
+        ),
+      ],
       @urdf.Density::petg(),
       matte_white(),
       Some(chassis_part),
@@ -1144,7 +1636,7 @@ fn build_wall_chassis(p : BlindsParams) -> @cad.Component {
       @cad.BodyPart::tube_mm(
         "motor_standoff_\{post_i}",
         9.0,
-        2.5,
+        M3_INSERT_OD_MM,
         motor_standoff_mm,
         density=@urdf.Density::petg(),
         color=matte_white(),
@@ -1162,125 +1654,373 @@ fn build_wall_chassis(p : BlindsParams) -> @cad.Component {
   // side-wall edge with barely 2 mm of bearing). Pads span y = ±[25, 34] so they
   // fuse with the side walls; x flush with the rim face at d_outer.
   let rim_face_x = lay.cover_inner_x - 3.2
+  let pad_x_bottom = rim_face_x - MAGNET_PAD_DEPTH_MM
+  let pad_y_inner = MAGNET_PAD_INNER_Y_MM
+  let pad_y_wall = half_w - wall
+  // 45-degree gusset under the pad's cantilevered half: its slope closes the
+  // pad underside to the side wall so the pad prints without support.
+  let pad_gusset_run = MAGNET_GUSSET_RUN_MM
   for side_sign in [-1.0, 1.0] {
-    for (suffix, pad_z) in [("top", 18.0), ("bottom", -70.0)] {
+    for
+      (suffix, pad_z) in [
+        ("top", MAGNET_PAD_TOP_Z_MM),
+        ("bottom", MAGNET_PAD_BOTTOM_Z_MM),
+      ] {
+      let side_tag = if side_sign > 0.0 { "r" } else { "l" }
       comp = comp.add_body(
         @cad.BodyPart::box_mm(
-          "magnet_pad_\{suffix}_\{if side_sign > 0.0 { "r" } else { "l" }}",
-          3.5,
-          9.0,
-          10.0,
+          "magnet_pad_\{suffix}_\{side_tag}",
+          MAGNET_PAD_DEPTH_MM,
+          MAGNET_PAD_WIDTH_MM,
+          MAGNET_PAD_HEIGHT_MM,
           density=@urdf.Density::petg(),
           color=matte_white(),
-          x_mm=rim_face_x - 1.75,
-          y_mm=side_sign * 29.5,
+          x_mm=rim_face_x - MAGNET_PAD_DEPTH_MM / 2.0,
+          y_mm=side_sign * MAGNET_PAD_CENTER_Y_MM,
           z_mm=pad_z,
+        ),
+      )
+      let outer = (pad_x_bottom, side_sign * pad_y_inner)
+      let wall_slope = (pad_x_bottom - pad_gusset_run, side_sign * pad_y_wall)
+      let wall_top = (pad_x_bottom, side_sign * pad_y_wall)
+      let gusset = if side_sign > 0.0 {
+        tri_prism(
+          "magnet_gusset_\{suffix}_\{side_tag}",
+          outer,
+          wall_top,
+          wall_slope,
+          pad_z - MAGNET_PAD_HEIGHT_MM / 2.0,
+          MAGNET_PAD_HEIGHT_MM,
+          Some(chassis_part),
+        )
+      } else {
+        tri_prism(
+          "magnet_gusset_\{suffix}_\{side_tag}",
+          outer,
+          wall_slope,
+          wall_top,
+          pad_z - MAGNET_PAD_HEIGHT_MM / 2.0,
+          MAGNET_PAD_HEIGHT_MM,
+          Some(chassis_part),
+        )
+      }
+      comp = comp.add_body(gusset)
+      // Press-fit magnet collar: a 1.5 mm-deep pocket keeps the magnet at the
+      // same axial position as the previous glued pads, so the cover magnet
+      // gap is unchanged.
+      let collar = arc_plate(
+        "magnet_collar_\{suffix}_\{side_tag}",
+        rect_segments(
+          -MAGNET_COLLAR_HEIGHT_MM / 2.0,
+          -MAGNET_COLLAR_WIDTH_MM / 2.0,
+          MAGNET_COLLAR_HEIGHT_MM / 2.0,
+          MAGNET_COLLAR_WIDTH_MM / 2.0,
+        ),
+        MAGNET_COLLAR_DEPTH_MM,
+        [circle_segments_at(MAGNET_POCKET_DIAM_MM, 0.0, 0.0)],
+        @urdf.Density::petg(),
+        matte_white(),
+        Some(chassis_part),
+      )
+      comp = comp.add_body(
+        reframe_body(
+          collar,
+          plate_facing_x(collar.node, rim_face_x).translate(
+            y=side_sign * (half_w - 5.0),
+            z=pad_z,
+          ),
         ),
       )
     }
   }
 
   //
+  let pivot_boss_x = lay.capstan_axis_x - IDLER_PIVOT_BOSS_BACK_MM
+  let pivot_wall_y = half_w - wall
   comp = comp
     // Two M3 pinch-idler pivot bosses at Y = ±25 mm, Z = -16 mm (anchored to side walls)
     .add_body(
       @cad.BodyPart::tube_mm(
         "idler_pivot_boss_r",
-        7.5,
-        2.6,
-        3.5,
+        IDLER_PIVOT_BOSS_DIAM_MM,
+        M3_INSERT_OD_MM,
+        IDLER_PIVOT_BOSS_LEN_MM,
         density=@urdf.Density::petg(),
         color=matte_white(),
-        x_mm=lay.capstan_axis_x - 7.25,
-        y_mm=25.0,
-        z_mm=-16.0,
+        x_mm=pivot_boss_x,
+        y_mm=IDLER_PIVOT_Y_MM,
+        z_mm=IDLER_PIVOT_Z_MM,
         ry_deg=90.0,
       ),
     )
     .add_body(
       @cad.BodyPart::box_mm(
         "idler_pivot_web_r",
-        3.5,
-        5.0,
-        6.0,
+        IDLER_PIVOT_WEB_W_MM,
+        IDLER_PIVOT_WEB_Y_MM,
+        IDLER_PIVOT_WEB_H_MM,
         density=@urdf.Density::petg(),
         color=matte_white(),
-        x_mm=lay.capstan_axis_x - 7.25,
-        y_mm=28.5,
-        z_mm=-16.0,
+        x_mm=pivot_boss_x,
+        y_mm=IDLER_PIVOT_WEB_CENTER_Y_MM,
+        z_mm=IDLER_PIVOT_Z_MM,
       ),
     )
     .add_body(
       @cad.BodyPart::tube_mm(
         "idler_pivot_boss_l",
-        7.5,
-        2.6,
-        3.5,
+        IDLER_PIVOT_BOSS_DIAM_MM,
+        M3_INSERT_OD_MM,
+        IDLER_PIVOT_BOSS_LEN_MM,
         density=@urdf.Density::petg(),
         color=matte_white(),
-        x_mm=lay.capstan_axis_x - 7.25,
-        y_mm=-25.0,
-        z_mm=-16.0,
+        x_mm=pivot_boss_x,
+        y_mm=-IDLER_PIVOT_Y_MM,
+        z_mm=IDLER_PIVOT_Z_MM,
         ry_deg=90.0,
       ),
     )
     .add_body(
       @cad.BodyPart::box_mm(
         "idler_pivot_web_l",
-        3.5,
-        5.0,
-        6.0,
+        IDLER_PIVOT_WEB_W_MM,
+        IDLER_PIVOT_WEB_Y_MM,
+        IDLER_PIVOT_WEB_H_MM,
         density=@urdf.Density::petg(),
         color=matte_white(),
-        x_mm=lay.capstan_axis_x - 7.25,
-        y_mm=-28.5,
-        z_mm=-16.0,
+        x_mm=pivot_boss_x,
+        y_mm=-IDLER_PIVOT_WEB_CENTER_Y_MM,
+        z_mm=IDLER_PIVOT_Z_MM,
+      ),
+    )
+
+  //
+  // 45-degree wedges under the idler pivot bosses, tying them to the side
+  // walls so their flat rear faces are not printed as support-needing shelves.
+  let pivot_rear_x = pivot_boss_x - IDLER_PIVOT_BOSS_LEN_MM / 2.0
+  let pivot_boss_outer_y = IDLER_PIVOT_Y_MM - IDLER_PIVOT_BOSS_DIAM_MM / 2.0
+  let pivot_wedge_run = pivot_wall_y - pivot_boss_outer_y
+  let pivot_wedge_z = IDLER_PIVOT_Z_MM - IDLER_PIVOT_BOSS_DIAM_MM / 2.0
+  comp = comp
+    .add_body(
+      tri_prism(
+        "idler_pivot_wedge_r",
+        (pivot_rear_x, pivot_boss_outer_y),
+        (pivot_rear_x, pivot_wall_y),
+        (pivot_rear_x - pivot_wedge_run, pivot_wall_y),
+        pivot_wedge_z,
+        IDLER_PIVOT_BOSS_DIAM_MM,
+        Some(chassis_part),
+      ),
+    )
+    .add_body(
+      tri_prism(
+        "idler_pivot_wedge_l",
+        (pivot_rear_x, -pivot_boss_outer_y),
+        (pivot_rear_x - pivot_wedge_run, -pivot_wall_y),
+        (pivot_rear_x, -pivot_wall_y),
+        pivot_wedge_z,
+        IDLER_PIVOT_BOSS_DIAM_MM,
+        Some(chassis_part),
       ),
     )
     // USB-C receptacle cradle bosses (BMS screws to these, well behind cords)
     .add_body(
       @cad.BodyPart::tube_mm(
         "bms_boss_a",
-        5.0,
-        2.1,
-        1.5,
+        BMS_BOSS_DIAM_MM,
+        BMS_BOSS_PILOT_MM,
+        BMS_BOSS_LEN_MM,
         density=@urdf.Density::petg(),
         color=matte_white(),
-        x_mm=6.0,
-        y_mm=10.5,
-        z_mm=z_bot + wall + 0.75,
+        x_mm=BMS_BOSS_X_A_MM,
+        y_mm=BMS_BOSS_Y_MM,
+        z_mm=z_bot + wall + BMS_BOSS_LEN_MM / 2.0,
       ),
     )
     .add_body(
       @cad.BodyPart::tube_mm(
         "bms_boss_b",
-        5.0,
-        2.1,
-        1.5,
+        BMS_BOSS_DIAM_MM,
+        BMS_BOSS_PILOT_MM,
+        BMS_BOSS_LEN_MM,
         density=@urdf.Density::petg(),
         color=matte_white(),
-        x_mm=18.5,
-        y_mm=10.5,
-        z_mm=z_bot + wall + 0.75,
+        x_mm=BMS_BOSS_X_B_MM,
+        y_mm=BMS_BOSS_Y_MM,
+        z_mm=z_bot + wall + BMS_BOSS_LEN_MM / 2.0,
       ),
     )
 
-  // Gear-bay back rib with motor-shaft pass-through (geared variants)
+  // The old gear-bay back rib was a 62 mm-wide plate normal to the drive axis.
+  // Printed on the back face it became a horizontal shelf with no support
+  // beneath it, so it is removed; the closed drive-bay walls carry the load.
+
+  //
+  // Gear-web retention: two side-wall bosses with 45-degree conical tails
+  // (support-free in the back-face print) and M3 heat-set inserts. The gear
+  // web screws through its front face into these bosses.
   if geared {
-    comp = comp.add_body(
-      {
-        let plate = arc_plate(
-          "gear_rib",
-          rect_segments(-13.0, -(half_w - wall), 13.0, half_w - wall),
-          1.2,
-          [circle_segments_at(4.6, 0.0, 0.0)],
-          @urdf.Density::petg(),
-          matte_white(),
-          Some(chassis_part),
+    for i in 0..<2 {
+      let side_sign = if i == 0 { 1.0 } else { -1.0 }
+      let side_tag = if i == 0 { "r" } else { "l" }
+      let boss_y = side_sign * GEAR_WEB_SCREW_Y_MM
+      comp = comp.add_body(
+        @cad.BodyPart::tube_mm(
+          "gear_web_boss_\{side_tag}",
+          GEAR_WEB_BOSS_OD_MM,
+          M3_INSERT_OD_MM,
+          GEAR_WEB_BOSS_LEN_MM,
+          density=@urdf.Density::petg(),
+          color=matte_white(),
+          x_mm=lay.web_x0 - GEAR_WEB_BOSS_LEN_MM / 2.0,
+          y_mm=boss_y,
+          z_mm=GEAR_WEB_SCREW_Z_MM,
+          ry_deg=90.0,
+        ),
+      )
+      let cone = @step_cad.RevolvedProfile::frustum(
+          0.0,
+          GEAR_WEB_BOSS_OD_MM / 2.0,
+          GEAR_WEB_BOSS_OD_MM / 2.0,
         )
-        reframe_body(plate, plate_facing_x(plate.node, lay.gear_x0 - 2.2))
-      },
+        .as_shape()
+        .with_name("gear_web_boss_cone_\{side_tag}")
+        .rotate_y(90.0)
+        .translate(
+          x=lay.web_x0 - GEAR_WEB_BOSS_LEN_MM - GEAR_WEB_BOSS_OD_MM / 2.0,
+          y=boss_y,
+          z=GEAR_WEB_SCREW_Z_MM,
+        )
+      comp = comp.add_body(
+        @cad.BodyPart::from_scene_node(
+          cone,
+          density=@urdf.Density::petg(),
+          part=Some(chassis_part),
+        ),
+      )
+    }
+  }
+
+  //
+  // Heat-set inserts. Each printed boss above uses the matching hole size;
+  // the inserts are separate purchased parts with their own BOM line.
+  let insert_m3 = fn(name : String, length_mm : Double) -> @cad.Component {
+    let pn = if length_mm == M3_INSERT_SHORT_LEN_MM {
+      "HEATSET-M3x4.6x3.0"
+    } else {
+      "HEATSET-M3x4.6x4.0"
+    }
+    heat_set_insert_comp(
+      name,
+      pn,
+      M3_INSERT_OD_MM,
+      M3_INSERT_BORE_MM,
+      length_mm,
+      0.08,
     )
+  }
+  // Motor standoffs
+  for i in 0..<stator_pattern.length() {
+    let (wy, wz) = stator_pattern[i]
+    let name = "motor_insert_\{i}"
+    comp = comp.add_mate_mm_deg(
+      name + "_seat",
+      x=wall + motor_standoff_mm,
+      y=wy,
+      z=wz,
+      axis=(-1.0, 0.0, 0.0),
+    )
+    comp = comp.attach(
+      name + "_merge",
+      parent_mate=name + "_seat",
+      insert_m3(name, M3_INSERT_LEN_MM),
+      child_mate="seat",
+      spec=@cad.JointSpec::merge_rigid(),
+      bom_external=true,
+    )
+  }
+  // Idler pivot bosses
+  for i in 0..<2 {
+    let side_sign = if i == 0 { 1.0 } else { -1.0 }
+    let name = "idler_pivot_insert_\{i}"
+    comp = comp.add_mate_mm_deg(
+      name + "_seat",
+      x=pivot_boss_x + IDLER_PIVOT_BOSS_LEN_MM / 2.0,
+      y=side_sign * IDLER_PIVOT_Y_MM,
+      z=IDLER_PIVOT_Z_MM,
+      axis=(-1.0, 0.0, 0.0),
+    )
+    comp = comp.attach(
+      name + "_merge",
+      parent_mate=name + "_seat",
+      insert_m3(name, M3_INSERT_LEN_MM),
+      child_mate="seat",
+      spec=@cad.JointSpec::merge_rigid(),
+      bom_external=true,
+    )
+  }
+  // Tension-screw inserts: flush with the side-wall inner face, so the spring
+  // length is unchanged.
+  for i in 0..<2 {
+    let side_sign = if i == 0 { 1.0 } else { -1.0 }
+    let name = "tension_insert_\{i}"
+    comp = comp.add_mate_mm_deg(
+      name + "_seat",
+      x=lay.capstan_axis_x,
+      y=side_sign * half_w,
+      z=11.5,
+      axis=(0.0, -side_sign, 0.0),
+    )
+    comp = comp.attach(
+      name + "_merge",
+      parent_mate=name + "_seat",
+      insert_m3(name, M3_INSERT_SHORT_LEN_MM),
+      child_mate="seat",
+      spec=@cad.JointSpec::merge_rigid(),
+      bom_external=true,
+    )
+  }
+  // Ring anti-rotation screw insert (geared)
+  if geared {
+    let rcx = (lay.gear_x0 + lay.gear_x1) / 2.0 - wall
+    comp = comp.add_mate_mm_deg(
+      "ring_lock_insert_seat",
+      x=rcx + wall,
+      y=0.0,
+      z=z_top,
+      axis=(0.0, 0.0, -1.0),
+    )
+    comp = comp.attach(
+      "ring_lock_insert_merge",
+      parent_mate="ring_lock_insert_seat",
+      insert_m3("ring_lock_insert", M3_INSERT_SHORT_LEN_MM),
+      child_mate="seat",
+      spec=@cad.JointSpec::merge_rigid(),
+      bom_external=true,
+    )
+  }
+  // Gear-web bosses (geared)
+  if geared {
+    for i in 0..<2 {
+      let side_sign = if i == 0 { 1.0 } else { -1.0 }
+      let name = "gear_web_insert_\{i}"
+      comp = comp.add_mate_mm_deg(
+        name + "_seat",
+        x=lay.web_x0,
+        y=side_sign * GEAR_WEB_SCREW_Y_MM,
+        z=GEAR_WEB_SCREW_Z_MM,
+        axis=(-1.0, 0.0, 0.0),
+      )
+      comp = comp.attach(
+        name + "_merge",
+        parent_mate=name + "_seat",
+        insert_m3(name, M3_INSERT_LEN_MM),
+        child_mate="seat",
+        spec=@cad.JointSpec::merge_rigid(),
+        bom_external=true,
+      )
+    }
   }
 
   //
@@ -1302,10 +2042,12 @@ fn build_wall_chassis(p : BlindsParams) -> @cad.Component {
 fn build_gear_web(p : BlindsParams) -> @cad.Component {
   let w = p.pod_width_mm()
   let inner_half = w / 2.0 - p.wall_thickness_mm
+  // Flip the plate so its flat bearing face lies on the build plate and the
+  // 1.0 mm retaining lip prints upward: no support under the plate.
   let part = printed_part(
     "HB-GEAR-WEB-01", "Gear-bay web plate with 688-2RS bearing bore and retaining lip (PETG)",
     "PETG (Matte White)", 0.45,
-  )
+  ).with_print_bed_orient(@cad.PrintBedOrient::RotateDeg(180.0, 0.0, 0.0))
 
   //
   @cad.Component::new(
@@ -1314,15 +2056,36 @@ fn build_gear_web(p : BlindsParams) -> @cad.Component {
   )
   .with_part(part)
   .add_body(
-    arc_plate(
-      "gear_web_plate",
-      rect_segments(-12.5, -inner_half, 12.5, inner_half),
-      3.5,
-      [circle_segments_at(16.1, 0.0, 0.0)],
-      @urdf.Density::petg(),
-      matte_white(),
-      Some(part),
-    ),
+    {
+      let web = arc_plate(
+        "gear_web_plate",
+        rect_segments(-12.5, -inner_half, 12.5, inner_half),
+        3.5,
+        [
+          circle_segments_at(16.1, 0.0, 0.0),
+          circle_segments_at(3.3, GEAR_WEB_SCREW_Z_MM, GEAR_WEB_SCREW_Y_MM),
+          circle_segments_at(3.3, GEAR_WEB_SCREW_Z_MM, -GEAR_WEB_SCREW_Y_MM),
+        ],
+        @urdf.Density::petg(),
+        matte_white(),
+        Some(part),
+      )
+      // Print-only 90-degree countersinks for the flush ISO 10642 web screws.
+      // Countersunk heads keep the heads out of the idler-arm sweep.
+      let countersink = fn(name : String, y : Double) -> @step_cad.SceneNode {
+        @step_cad.RevolvedProfile::frustum(1.35, 3.05, 1.7)
+        .as_shape()
+        .with_name(name)
+        .translate(x=GEAR_WEB_SCREW_Z_MM, y~, z=1.8)
+      }
+      {
+        ..web,
+        print_cutters: [
+          countersink("gear_web_countersink_r", GEAR_WEB_SCREW_Y_MM),
+          countersink("gear_web_countersink_l", -GEAR_WEB_SCREW_Y_MM),
+        ],
+      }
+    },
   )
   .add_body(
     @cad.BodyPart::tube_mm(
@@ -1335,82 +2098,132 @@ fn build_gear_web(p : BlindsParams) -> @cad.Component {
       z_mm=-0.5,
     ),
   )
+  // The web is a separate fixed plate; these two countersunk screws through
+  // its front face into the chassis side-wall bosses give it positive axial
+  // retention. The flush heads clear the idler-arm sweep.
+  .add_mate_mm_deg(
+    "web_screw_r",
+    x=GEAR_WEB_SCREW_Z_MM,
+    y=GEAR_WEB_SCREW_Y_MM,
+    z=3.5,
+    axis=(0.0, 0.0, 1.0),
+  )
+  .add_mate_mm_deg(
+    "web_screw_l",
+    x=GEAR_WEB_SCREW_Z_MM,
+    y=-GEAR_WEB_SCREW_Y_MM,
+    z=3.5,
+    axis=(0.0, 0.0, 1.0),
+  )
+  .attach(
+    "web_screw_r_merge",
+    parent_mate="web_screw_r",
+    @components.iso_cs_screw(
+      name="gear_web_screw_r",
+      size=@step_standards.M3,
+      length_mm=8.0,
+      detail=p.detail,
+    ),
+    child_mate="head_top",
+    spec=@cad.JointSpec::merge_rigid(),
+    bom_external=false,
+  )
+  .attach(
+    "web_screw_l_merge",
+    parent_mate="web_screw_l",
+    @components.iso_cs_screw(
+      name="gear_web_screw_l",
+      size=@step_standards.M3,
+      length_mm=8.0,
+      detail=p.detail,
+    ),
+    child_mate="head_top",
+    spec=@cad.JointSpec::merge_rigid(),
+    bom_external=false,
+  )
   .add_mate_mm_deg("mount", x=0.0, y=0.0, z=0.0, axis=(0.0, 0.0, 1.0))
 }
 
 ///|
-/// The printed planetary carrier (zero steel drilling!): carrier plate with
-/// four integral planet pins, an integral Ø8 mm bearing journal riding in the
-/// 688-2RS output bearing, and an integral 6 mm hex drive nose that mates
-/// directly into `HB-DRIVE-WHEEL-01` (retained axially by one M3×10 screw).
-/// Local frame: +Z is the drive axis; the plate face sits at z = 0..3.5.
+/// The printed planetary carrier (zero steel drilling!), split into two
+/// support-free prints:
+/// - `HB-CARRIER-01`: the carrier plate with four integral planet pins. It is
+///   printed plate-down with the pins pointing up, so nothing overhangs.
+/// - `HB-CARRIER-HUB-01`: the Ø8 mm bearing journal and 6 mm hex drive nose,
+///   printed journal-down. Its Ø7.95 mm spigot press-fits into the carrier
+///   plate's central Ø7.9 mm socket (0.05 mm interference), with no adhesive.
+///
+/// The split is what makes the carrier print without support: a one-piece
+/// carrier has the plate's flat underside on one side of the plate and the
+/// journal/hex on the other, so one side always needs a support. Separating
+/// them lets each face lie on the build plate. Local frame: +Z is the drive
+/// axis; the plate face sits at z = 0..3.5.
 fn build_carrier(p : BlindsParams) -> @cad.Component {
   let lay = blinds_layout(p)
   let wheel_center_local_z = lay.capstan_axis_x - lay.carrier_x0
-  let wheel_back_local_z = wheel_center_local_z - p.capstan_width_mm / 2.0
-  let journal_len = wheel_back_local_z - 3.5
-  let hex_nose_len = p.capstan_width_mm - 0.5
-  let part = printed_part(
-    "HB-CARRIER-01", "Planetary carrier with integral planet pins, Ø8 bearing journal, and 6 mm hex drive nose (PETG, zero steel drilling)",
-    "PETG (Matte White)", 0.35,
-  )
-  let hex_nose = arc_plate(
-      "carrier_hex_nose",
-      hex_segments(6.0),
-      hex_nose_len,
-      [circle_segments_at(2.6, 0.0, 0.0)],
-      @urdf.Density::petg(),
-      matte_white(),
-      Some(part),
-    )
-    |> with_translation(z=wheel_back_local_z)
+  let plate_part = printed_part(
+    "HB-CARRIER-01", "Planetary carrier plate with four integral planet pins and a central Ø7.9 mm press-fit hub socket (PETG, zero steel drilling). Print pins-up; press in the output hub",
+    "PETG (Matte White)", 0.28,
+  ).with_print_bed_orient(@cad.PrintBedOrient::RotateDeg(180.0, 0.0, 0.0))
 
   let mut comp = @cad.Component::new(
       "carrier",
-      description="Printed planet carrier with integral pins, Ø8 bearing journal, and 6 mm hex drive nose",
+      description="Printed planet carrier plate with integral pins, plus a press-fit Ø8 bearing journal / 6 mm hex drive hub",
     )
-    .with_part(part)
+    .with_part(plate_part)
+    // Plate with a central socket for the press-fit output hub.
     .add_body(
-      @cad.BodyPart::cylinder_mm(
+      arc_plate(
         "carrier_plate",
-        32.5,
-        3.5,
-        density=@urdf.Density::petg(),
-        color=matte_white(),
-        z_mm=1.75,
+        circle_segments_at(CARRIER_PLATE_DIAM_MM, 0.0, 0.0),
+        CARRIER_PLATE_THICK_MM,
+        [circle_segments_at(CARRIER_SOCKET_DIAM_MM, 0.0, 0.0)],
+        @urdf.Density::petg(),
+        matte_white(),
+        Some(plate_part),
       ),
     )
+    // Two-layer bridging membrane across the bottom of the socket. Printed
+    // plate-down it is the top of the print, so the slicer bridges the small
+    // Ø7.9 mm opening; after flipping, it is the floor the press-fit hub
+    // spigot stops against. The 2 mm annular land overlaps the plate for a
+    // fused seam.
     .add_body(
-      @cad.BodyPart::cylinder_mm(
-        "carrier_bearing_journal",
-        7.95,
-        journal_len,
-        density=@urdf.Density::petg(),
-        color=matte_white(),
-        z_mm=3.5 + journal_len / 2.0,
+      arc_plate(
+        "carrier_socket_membrane",
+        circle_segments_at(
+          CARRIER_SOCKET_DIAM_MM + 2.0 * CARRIER_SOCKET_MEMBRANE_LAND_MM,
+          0.0,
+          0.0,
+        ),
+        CARRIER_SOCKET_MEMBRANE_MM,
+        [],
+        @urdf.Density::petg(),
+        matte_white(),
+        Some(plate_part),
       ),
     )
-    .add_body(hex_nose)
 
   for i in 0..<4 {
     let a = i.to_double() * (@math.PI / 2.0)
-    let px = 12.0 * @math.cos(a)
-    let py = 12.0 * @math.sin(a)
+    let px = CARRIER_PIN_RADIUS_MM * @math.cos(a)
+    let py = CARRIER_PIN_RADIUS_MM * @math.sin(a)
     comp = comp.add_body(
       @cad.BodyPart::cylinder_mm(
         "carrier_pin_\{i}",
-        4.9,
-        7.5,
+        CARRIER_PIN_DIAM_MM,
+        CARRIER_PIN_LEN_MM,
         density=@urdf.Density::petg(),
         color=matte_white(),
         x_mm=px,
         y_mm=py,
-        z_mm=-3.75,
-      ),
+        z_mm=-CARRIER_PIN_LEN_MM / 2.0,
+      ).with_part(plate_part),
     )
   }
 
-  //
+  // The hub press-fits into the plate, so it is merged into the rotating
+  // carrier link, but keeps its own printed part number for the BOM/print list.
   comp
   .add_mate_mm_deg("mount", x=0.0, y=0.0, z=0.0, axis=(0.0, 0.0, 1.0))
   .add_mate_mm_deg(
@@ -1420,6 +2233,64 @@ fn build_carrier(p : BlindsParams) -> @cad.Component {
     z=wheel_center_local_z,
     axis=(0.0, 0.0, 1.0),
   )
+  .attach(
+    "carrier_hub_merge",
+    parent_mate="mount",
+    build_carrier_hub(p),
+    child_mate="mount",
+    spec=@cad.JointSpec::merge_rigid(),
+    bom_external=true,
+  )
+}
+
+///|
+/// `HB-CARRIER-HUB-01`: the carrier's bearing journal, press-fit spigot, and
+/// 6 mm hex drive nose. Printed journal-down (the Ø7.95 mm cylinder on the
+/// build plate, the smaller hex above it), so it needs no support. The spigot
+/// press-fits into the carrier plate and stops on its two-layer bridging
+/// membrane; the journal above rides in the gear web's `688-2RS` bearing.
+fn build_carrier_hub(p : BlindsParams) -> @cad.Component {
+  let lay = blinds_layout(p)
+  let wheel_center_local_z = lay.capstan_axis_x - lay.carrier_x0
+  let wheel_back_local_z = wheel_center_local_z - p.capstan_width_mm / 2.0
+  let hex_nose_len = p.capstan_width_mm - CARRIER_HEX_NOSE_CLEARANCE_MM
+  // The spigot stops on the carrier plate's bridging membrane instead of
+  // passing through the socket.
+  let hub_journal_bottom_z = CARRIER_SOCKET_MEMBRANE_MM
+  let hub_journal_len = wheel_back_local_z - hub_journal_bottom_z
+  let hub_part = printed_part(
+    "HB-CARRIER-HUB-01", "Carrier output hub: Ø7.95 mm bearing journal with Ø7.9 mm press-fit spigot and 6 mm hex drive nose (PETG). Print journal-down",
+    "PETG (Matte White)", 0.14,
+  ).with_print_bed_orient(@cad.PrintBedOrient::KeepAsIs)
+  let hex_nose = arc_plate(
+      "carrier_hex_nose",
+      hex_segments(CARRIER_HEX_AF_MM),
+      hex_nose_len,
+      [circle_segments_at(M3_PILOT_DIAM_MM, 0.0, 0.0)],
+      @urdf.Density::petg(),
+      matte_white(),
+      Some(hub_part),
+    )
+    |> with_translation(z=wheel_back_local_z)
+
+  //
+  @cad.Component::new(
+    "carrier_hub",
+    description="Carrier output hub: bearing journal, press-fit spigot, and 6 mm hex drive nose",
+  )
+  .with_part(hub_part)
+  .add_body(
+    @cad.BodyPart::cylinder_mm(
+      "carrier_bearing_journal",
+      CARRIER_JOURNAL_DIAM_MM,
+      hub_journal_len,
+      density=@urdf.Density::petg(),
+      color=matte_white(),
+      z_mm=hub_journal_bottom_z + hub_journal_len / 2.0,
+    ).with_part(hub_part),
+  )
+  .add_body(hex_nose)
+  .add_mate_mm_deg("mount", x=0.0, y=0.0, z=0.0, axis=(0.0, 0.0, 1.0))
 }
 
 ///|
@@ -1427,7 +2298,7 @@ fn build_carrier(p : BlindsParams) -> @cad.Component {
 /// diameter, 10 mm axial width, deep V-groove cradling a Ø22×2.5 mm rubber
 /// O-ring (`ORING-22x2.5`), and front AS5600 sense magnet hub.
 /// - Geared (`micro3ph`/`a2212`): 6 mm hex bore mating directly onto the
-///   carrier's integral hex nose, retained axially by 1× M3×10 screw.
+///   press-fit carrier hub's hex nose, retained axially by 1× M3×10 screw.
 /// - Direct-drive (`5010`): Ø4.2 mm centering bore + 4× Ø3.2 mm bolt holes
 ///   on a Ø12 mm bolt circle bolting straight onto the 5010 rotor face.
 fn build_drive_wheel(p : BlindsParams) -> @cad.Component {
@@ -1451,19 +2322,109 @@ fn build_drive_wheel(p : BlindsParams) -> @cad.Component {
   ).with_print_bed_orient(@cad.PrintBedOrient::RotateDeg(0.0, 0.0, 0.0))
 
   let bore_holes : Array[Array[@step_cad.ProfileSegment]] = if geared {
-    [hex_segments(6.2)]
+    [hex_segments(WHEEL_HEX_BORE_AF_MM)]
   } else {
     let holes : Array[Array[@step_cad.ProfileSegment]] = [
-      circle_segments_at(4.2, 0.0, 0.0),
+      circle_segments_at(WHEEL_5010_CENTER_BORE_MM, 0.0, 0.0),
     ]
-    let r_bc = 6.0 // Ø12 mm bolt circle on 5010 rotor face
+    let r_bc = WHEEL_5010_BOLT_CIRCLE_MM / 2.0 // rotor bolt circle
     for i in 0..<4 {
       let a = (i.to_double() * 90.0 + 45.0) * @math.PI / 180.0
       holes.push(
-        circle_segments_at(3.2, r_bc * @math.cos(a), r_bc * @math.sin(a)),
+        circle_segments_at(
+          WHEEL_5010_BOLT_DIAM_MM,
+          r_bc * @math.cos(a),
+          r_bc * @math.sin(a),
+        ),
       )
     }
     holes
+  }
+
+  // Print-only 45-degree V-groove chamfers. The nominal spool keeps its rim
+  // flanges for the assembly view; the printed wheel's two front steps are
+  // cut back to one continuous 45-degree cone (and the rear mirrored), so no
+  // annular ledge overhangs the build plate.
+  let r_core = d_groove / 2.0
+  let r_peak = d_flange / 2.0 - WHEEL_CHAMFER_INSET_MM
+  let r_cut = d_flange / 2.0 + WHEEL_CHAMFER_OUTER_MARGIN_MM
+  let z_front = half_w - WHEEL_CHEEK_FLANGE_ZONE_MM
+  let z_front_out = half_w
+  let z_rear = -half_w + WHEEL_CHEEK_FLANGE_ZONE_MM
+  let z_rear_out = -half_w
+  let front_chamfer = @step_cad.RevolvedProfile::new([
+    @step_cad.RevLine((r_core, z_front), (r_cut, z_front)),
+    @step_cad.RevLine((r_cut, z_front), (r_cut, z_front_out)),
+    @step_cad.RevLine((r_cut, z_front_out), (r_peak, z_front_out)),
+    @step_cad.RevLine((r_peak, z_front_out), (r_core, z_front)),
+  ])
+  let rear_chamfer = @step_cad.RevolvedProfile::new([
+    @step_cad.RevLine((r_core, z_rear), (r_peak, z_rear_out)),
+    @step_cad.RevLine((r_peak, z_rear_out), (r_cut, z_rear_out)),
+    @step_cad.RevLine((r_cut, z_rear_out), (r_cut, z_rear)),
+    @step_cad.RevLine((r_cut, z_rear), (r_core, z_rear)),
+  ])
+  let front_cutters : Array[@step_cad.SceneNode] = [
+    front_chamfer.as_shape().with_name("wheel_front_chamfer"),
+  ]
+  let rear_cutters : Array[@step_cad.SceneNode] = [
+    rear_chamfer.as_shape().with_name("wheel_rear_chamfer"),
+  ]
+  // Bodies that need no material removed still carry a disjoint cutter: the
+  // CSG print exporter emits only boolean roots, so every body in this part
+  // must be one for the core, hub, and spacer to reach the printed STEP.
+  let noop_cutters : Array[@step_cad.SceneNode] = [
+    @step_cad.Cylinder::new(
+      WHEEL_NOOP_CUTTER_DIAM_MM,
+      WHEEL_NOOP_CUTTER_HEIGHT_MM,
+    )
+    .with_name("wheel_noop_cutter")
+    .translate(z=WHEEL_NOOP_CUTTER_OFFSET_Z_MM),
+  ]
+  // Geared hub only: a 45-degree countersink from the hex bore's corners down
+  // to the M3 clearance hole, so the bore's ceiling is not a flat overhang.
+  let hex_corner_r = WHEEL_HEX_BORE_AF_MM / 2.0 * HEX_CIRCUMRADIUS_FACTOR
+  let hub_bore_r = WHEEL_HUB_BORE_MM / 2.0
+  let hub_countersink_drop = hex_corner_r - hub_bore_r
+  let hub_countersink = @step_cad.RevolvedProfile::new([
+    @step_cad.RevLine(
+      (hex_corner_r, half_w),
+      (hub_bore_r, half_w + hub_countersink_drop),
+    ),
+    @step_cad.RevLine(
+      (hub_bore_r, half_w + hub_countersink_drop),
+      (hub_bore_r, half_w),
+    ),
+    @step_cad.RevLine((hub_bore_r, half_w), (hex_corner_r, half_w)),
+  ])
+  // 5010 hub: the bolt holes and center bore stop in the rear flange, so the
+  // hub's underside is exposed through them. Give each a 45-degree conical
+  // ceiling (`frustum` with a zero top radius) instead of a flat overhang.
+  let hub_hole_cones : Array[@step_cad.SceneNode] = []
+  if !geared {
+    let r_center = WHEEL_5010_CENTER_BORE_MM / 2.0
+    hub_hole_cones.push(
+      @step_cad.RevolvedProfile::frustum(r_center, 0.0, r_center)
+      .as_shape()
+      .with_name("wheel_hub_center_cone")
+      .translate(z=half_w),
+    )
+    let r_bolt = WHEEL_5010_BOLT_DIAM_MM / 2.0
+    let r_bc = WHEEL_5010_BOLT_CIRCLE_MM / 2.0
+    for i in 0..<4 {
+      let a = (i.to_double() * 90.0 + 45.0) * @math.PI / 180.0
+      hub_hole_cones.push(
+        @step_cad.RevolvedProfile::frustum(r_bolt, 0.0, r_bolt)
+        .as_shape()
+        .with_name("wheel_hub_bolt_cone_\{i}")
+        .translate(x=r_bc * @math.cos(a), y=r_bc * @math.sin(a), z=half_w),
+      )
+    }
+  }
+  let hub_cutters : Array[@step_cad.SceneNode] = if geared {
+    [hub_countersink.as_shape().with_name("wheel_hub_countersink")]
+  } else {
+    hub_hole_cones
   }
 
   let mut comp = @cad.Component::new(
@@ -1473,101 +2434,120 @@ fn build_drive_wheel(p : BlindsParams) -> @cad.Component {
     .with_part(part)
     // Rear rim flange (z = -5.0..-3.2)
     .add_body(
-      arc_plate(
-        "wheel_flange_rear",
-        circle_segments_at(d_flange, 0.0, 0.0),
-        1.8,
-        bore_holes,
-        @urdf.Density::petg(),
-        matte_white(),
-        Some(part),
-      )
-      |> with_translation(z=-half_w),
+      {
+        let body = arc_plate(
+            "wheel_flange_rear",
+            circle_segments_at(d_flange, 0.0, 0.0),
+            WHEEL_FLANGE_THICK_MM,
+            bore_holes,
+            @urdf.Density::petg(),
+            matte_white(),
+            Some(part),
+          )
+          |> with_translation(z=-half_w)
+        { ..body, print_cutters: rear_cutters, }
+      },
     )
     // Rear V-groove cheek (z = -3.2..-2.0)
     .add_body(
-      arc_plate(
-        "wheel_cheek_rear",
-        circle_segments_at(d_cheek, 0.0, 0.0),
-        1.2,
-        bore_holes,
-        @urdf.Density::petg(),
-        matte_white(),
-        Some(part),
-      )
-      |> with_translation(z=-half_w + 1.8),
+      {
+        let body = arc_plate(
+            "wheel_cheek_rear",
+            circle_segments_at(d_cheek, 0.0, 0.0),
+            WHEEL_CHEEK_THICK_MM,
+            bore_holes,
+            @urdf.Density::petg(),
+            matte_white(),
+            Some(part),
+          )
+          |> with_translation(z=-half_w + WHEEL_FLANGE_THICK_MM)
+        { ..body, print_cutters: rear_cutters, }
+      },
     )
     // Central O-ring groove core (z = -2.0..+2.0)
     .add_body(
-      arc_plate(
-        "wheel_groove_core",
-        circle_segments_at(d_groove, 0.0, 0.0),
-        w - 6.0,
-        bore_holes,
-        @urdf.Density::petg(),
-        matte_white(),
-        Some(part),
-      )
-      |> with_translation(z=-half_w + 3.0),
+      {
+        let body = arc_plate(
+            "wheel_groove_core",
+            circle_segments_at(d_groove, 0.0, 0.0),
+            w - 2.0 * WHEEL_CHEEK_FLANGE_ZONE_MM,
+            bore_holes,
+            @urdf.Density::petg(),
+            matte_white(),
+            Some(part),
+          )
+          |> with_translation(z=-half_w + WHEEL_CHEEK_FLANGE_ZONE_MM)
+        { ..body, print_cutters: noop_cutters, }
+      },
     )
     // Front V-groove cheek (z = +2.0..+3.2)
     .add_body(
-      arc_plate(
-        "wheel_cheek_front",
-        circle_segments_at(d_cheek, 0.0, 0.0),
-        1.2,
-        bore_holes,
-        @urdf.Density::petg(),
-        matte_white(),
-        Some(part),
-      )
-      |> with_translation(z=half_w - 3.0),
+      {
+        let body = arc_plate(
+            "wheel_cheek_front",
+            circle_segments_at(d_cheek, 0.0, 0.0),
+            WHEEL_CHEEK_THICK_MM,
+            bore_holes,
+            @urdf.Density::petg(),
+            matte_white(),
+            Some(part),
+          )
+          |> with_translation(z=half_w - WHEEL_CHEEK_FLANGE_ZONE_MM)
+        { ..body, print_cutters: front_cutters, }
+      },
     )
     // Front rim flange (z = +3.2..+5.0)
     .add_body(
-      arc_plate(
-        "wheel_flange_front",
-        circle_segments_at(d_flange, 0.0, 0.0),
-        1.8,
-        bore_holes,
-        @urdf.Density::petg(),
-        matte_white(),
-        Some(part),
-      )
-      |> with_translation(z=half_w - 1.8),
+      {
+        let body = arc_plate(
+            "wheel_flange_front",
+            circle_segments_at(d_flange, 0.0, 0.0),
+            WHEEL_FLANGE_THICK_MM,
+            bore_holes,
+            @urdf.Density::petg(),
+            matte_white(),
+            Some(part),
+          )
+          |> with_translation(z=half_w - WHEEL_FLANGE_THICK_MM)
+        { ..body, print_cutters: front_cutters, }
+      },
     )
     // Front magnet hub (z = +5.0..+8.5)
     .add_body(
-      arc_plate(
-        "wheel_magnet_hub",
-        circle_segments_at(14.0, 0.0, 0.0),
-        3.5,
-        if geared {
-          [circle_segments_at(3.4, 0.0, 0.0)]
-        } else {
-          []
-        },
-        @urdf.Density::petg(),
-        matte_white(),
-        Some(part),
-      )
-      |> with_translation(z=half_w),
+      {
+        let body = arc_plate(
+            "wheel_magnet_hub",
+            circle_segments_at(WHEEL_HUB_DIAM_MM, 0.0, 0.0),
+            WHEEL_HUB_HEIGHT_MM,
+            if geared {
+              [circle_segments_at(WHEEL_HUB_BORE_MM, 0.0, 0.0)]
+            } else {
+              []
+            },
+            @urdf.Density::petg(),
+            matte_white(),
+            Some(part),
+          )
+          |> with_translation(z=half_w)
+        { ..body, print_cutters: hub_cutters, }
+      },
     )
 
-  // For 5010 direct drive, add a 3.0 mm rear spacer boss seating directly on the rotor face
+  // For 5010 direct drive, add a 3.0 mm rear spacer disc seating directly on
+  // the rotor face. Its diameter matches the printed wheel's 45-degree rear
+  // cone (Ø28), so the two form one flush rear face on the build plate.
   if !geared {
-    comp = comp.add_body(
-      arc_plate(
+    let body = arc_plate(
         "wheel_5010_spacer",
-        circle_segments_at(20.0, 0.0, 0.0),
-        3.0,
+        circle_segments_at(2.0 * r_peak, 0.0, 0.0),
+        WHEEL_5010_SPACER_HEIGHT_MM,
         bore_holes,
         @urdf.Density::petg(),
         matte_white(),
         Some(part),
       )
-      |> with_translation(z=-half_w - 3.0),
-    )
+      |> with_translation(z=-half_w - WHEEL_5010_SPACER_HEIGHT_MM)
+    comp = comp.add_body({ ..body, print_cutters: noop_cutters, })
   }
 
   //
@@ -1626,13 +2606,13 @@ fn build_idler_arm(side : Double, p : BlindsParams) -> @cad.Component {
   let arm_plate = arc_plate(
     "idler_arm_plate_\{tag}",
     rect_segments(-36.0, -4.5, 4.5, 4.5),
-    3.0,
+    IDLER_ARM_PLATE_THICK_MM,
     [circle_segments_at(3.3, 0.0, 0.0)],
     @urdf.Density::petg(),
     matte_white(),
     Some(part),
   )
-  let arm_plate_node = plate_facing_x(arm_plate.node, -5.5)
+  let arm_plate_node = plate_facing_x(arm_plate.node, IDLER_ARM_PLATE_BACK_X_MM)
 
   let bearing = @components.ball_bearing(
     name="idler_bearing_\{tag}",
@@ -1651,11 +2631,26 @@ fn build_idler_arm(side : Double, p : BlindsParams) -> @cad.Component {
   .add_body(
     @cad.BodyPart::cylinder_mm(
       "idler_bearing_post_\{tag}",
-      7.9,
-      5.0,
+      IDLER_BEARING_POST_DIAM_MM,
+      IDLER_BEARING_POST_LEN_MM,
       density=@urdf.Density::petg(),
       color=matte_white(),
       x_mm=0.0,
+      y_mm=-side * 2.5,
+      z_mm=16.0,
+      ry_deg=90.0,
+    ),
+  )
+  // Bearing-post base pad: fills the crescent where the post overhangs the
+  // lever plate's edge, so the post's whole underside rests on the build plate.
+  .add_body(
+    @cad.BodyPart::cylinder_mm(
+      "idler_bearing_pad_\{tag}",
+      IDLER_BEARING_PAD_DIAM_MM,
+      IDLER_ARM_PLATE_THICK_MM,
+      density=@urdf.Density::petg(),
+      color=matte_white(),
+      x_mm=IDLER_ARM_PLATE_BACK_X_MM + IDLER_ARM_PLATE_THICK_MM / 2.0,
       y_mm=-side * 2.5,
       z_mm=16.0,
       ry_deg=90.0,
@@ -1676,6 +2671,17 @@ fn build_idler_arm(side : Double, p : BlindsParams) -> @cad.Component {
     ),
   )
   .add_mate_mm_deg("pivot", x=0.0, y=0.0, z=0.0, axis=(1.0, 0.0, 0.0))
+  // Pivot screw head on the lever plate's front face, through the plate into
+  // the chassis boss heat-set insert.
+  .add_mate_mm_deg("pivot_screw", x=-2.5, y=0.0, z=0.0, axis=(1.0, 0.0, 0.0))
+  .attach(
+    "idler_pivot_screw_merge_\{tag}",
+    parent_mate="pivot_screw",
+    shcs_screw("idler_pivot_screw_\{tag}", 10.0, p),
+    child_mate="head_seat",
+    spec=@cad.JointSpec::merge_rigid(),
+    bom_external=false,
+  )
   .add_mate_mm_deg(
     "bearing_seat",
     x=0.0,
@@ -1739,10 +2745,12 @@ fn build_front_cover(p : BlindsParams) -> @cad.Component {
   let skirt_back = cover_inner - 10.4
   let skirt_d = cover_inner + cover_t - skirt_back
   let skirt_x = (skirt_back + cover_inner + cover_t) / 2.0
+  // Print faceplate-down: the flat outer face is on the build plate and the
+  // four skirt walls rise vertically, so the shell needs no support.
   let part = printed_part(
     "HB-COVER-01", "Magnetic snap-on front cover shell with AS5600 mount (PETG)",
     "PETG (Matte White)", 0.95,
-  ).with_print_bed_orient(@cad.PrintBedOrient::RotateDeg(0.0, -90.0, 0.0))
+  ).with_print_bed_orient(@cad.PrintBedOrient::RotateDeg(0.0, 90.0, 0.0))
 
   //
   @cad.Component::new(
@@ -1827,6 +2835,108 @@ fn build_front_cover(p : BlindsParams) -> @cad.Component {
       y_mm=-(half_w + over - 1.0),
       z_mm=z_mid,
     ),
+  )
+  // Press-fit magnet collars on the cover inner face: same axial magnet
+  // position as the previous glue, but a 7.95 mm pocket retains the magnet.
+  .add_body(
+    {
+      let collar = arc_plate(
+        "cover_magnet_collar_top_r",
+        rect_segments(
+          -MAGNET_COLLAR_HEIGHT_MM / 2.0,
+          -MAGNET_COLLAR_WIDTH_MM / 2.0,
+          MAGNET_COLLAR_HEIGHT_MM / 2.0,
+          MAGNET_COLLAR_WIDTH_MM / 2.0,
+        ),
+        MAGNET_COLLAR_DEPTH_MM,
+        [circle_segments_at(MAGNET_POCKET_DIAM_MM, 0.0, 0.0)],
+        @urdf.Density::petg(),
+        matte_white(),
+        Some(part),
+      )
+      reframe_body(
+        collar,
+        plate_facing_x(collar.node, cover_inner - MAGNET_COLLAR_DEPTH_MM).translate(
+          y=half_w - 5.0,
+          z=MAGNET_PAD_TOP_Z_MM,
+        ),
+      )
+    },
+  )
+  .add_body(
+    {
+      let collar = arc_plate(
+        "cover_magnet_collar_top_l",
+        rect_segments(
+          -MAGNET_COLLAR_HEIGHT_MM / 2.0,
+          -MAGNET_COLLAR_WIDTH_MM / 2.0,
+          MAGNET_COLLAR_HEIGHT_MM / 2.0,
+          MAGNET_COLLAR_WIDTH_MM / 2.0,
+        ),
+        MAGNET_COLLAR_DEPTH_MM,
+        [circle_segments_at(MAGNET_POCKET_DIAM_MM, 0.0, 0.0)],
+        @urdf.Density::petg(),
+        matte_white(),
+        Some(part),
+      )
+      reframe_body(
+        collar,
+        plate_facing_x(collar.node, cover_inner - MAGNET_COLLAR_DEPTH_MM).translate(
+          y=-(half_w - 5.0),
+          z=MAGNET_PAD_TOP_Z_MM,
+        ),
+      )
+    },
+  )
+  .add_body(
+    {
+      let collar = arc_plate(
+        "cover_magnet_collar_bottom_r",
+        rect_segments(
+          -MAGNET_COLLAR_HEIGHT_MM / 2.0,
+          -MAGNET_COLLAR_WIDTH_MM / 2.0,
+          MAGNET_COLLAR_HEIGHT_MM / 2.0,
+          MAGNET_COLLAR_WIDTH_MM / 2.0,
+        ),
+        MAGNET_COLLAR_DEPTH_MM,
+        [circle_segments_at(MAGNET_POCKET_DIAM_MM, 0.0, 0.0)],
+        @urdf.Density::petg(),
+        matte_white(),
+        Some(part),
+      )
+      reframe_body(
+        collar,
+        plate_facing_x(collar.node, cover_inner - MAGNET_COLLAR_DEPTH_MM).translate(
+          y=half_w - 5.0,
+          z=MAGNET_PAD_BOTTOM_Z_MM,
+        ),
+      )
+    },
+  )
+  .add_body(
+    {
+      let collar = arc_plate(
+        "cover_magnet_collar_bottom_l",
+        rect_segments(
+          -MAGNET_COLLAR_HEIGHT_MM / 2.0,
+          -MAGNET_COLLAR_WIDTH_MM / 2.0,
+          MAGNET_COLLAR_HEIGHT_MM / 2.0,
+          MAGNET_COLLAR_WIDTH_MM / 2.0,
+        ),
+        MAGNET_COLLAR_DEPTH_MM,
+        [circle_segments_at(MAGNET_POCKET_DIAM_MM, 0.0, 0.0)],
+        @urdf.Density::petg(),
+        matte_white(),
+        Some(part),
+      )
+      reframe_body(
+        collar,
+        plate_facing_x(collar.node, cover_inner - MAGNET_COLLAR_DEPTH_MM).translate(
+          y=-(half_w - 5.0),
+          z=MAGNET_PAD_BOTTOM_Z_MM,
+        ),
+      )
+    },
   )
   .attach(
     "cover_magnets_merge",
@@ -2121,7 +3231,7 @@ fn build_vhb_tape() -> @cad.Component {
   )
   .with_part(
     purchased_part(
-      "TAPE-VHB-20", "3M VHB acrylic foam mounting tape, 19 mm wide (ESP32 / SimpleFOC Mini mounting, cell retainer bar, 1 roll)",
+      "TAPE-VHB-20", "3M VHB acrylic foam mounting tape, 19 mm wide (ESP32 / SimpleFOC Mini mounting, 1 roll)",
       "Acrylic foam", 4.50,
     ),
   )
@@ -2133,37 +3243,236 @@ fn build_vhb_tape() -> @cad.Component {
 /// of the pod. The bar rests on the cell tops with a small clearance and is
 /// bonded to the backplate with VHB foam tape; it drops in above the cells
 /// and presses down on them.
-fn build_cell_retainer() -> @cad.Component {
+fn build_cell_retainer(p : BlindsParams) -> @cad.Component {
   let part = printed_part(
-    "HB-CELL-RETAINER-01", "Retainer bar for the two 14500 cells (PETG); bonded to the backplate with VHB tape",
+    "HB-CELL-RETAINER-01", "Retainer bar for the two 14500 cells (PETG); screwed from the bay divider into M3 inserts",
     "PETG (Matte White)", 0.20,
   )
 
-  //
+  // Extrude the rounded footprint along +Z (the 4.5 mm thickness), so the four
+  // corners on the build plate are 3 mm radius arcs instead of sharp corners.
+  // The two Ø4.6 holes take the M3 heat-set inserts for the divider screws.
   let plate = arc_plate(
     "cell_retainer_plate",
-    rect_segments(0.0, -30.8, 4.5, 0.8),
-    16.0,
-    [],
+    rounded_rect_segments(
+      CELL_RETAINER_LEN_MM,
+      CELL_RETAINER_WIDTH_MM,
+      CELL_RETAINER_CORNER_RADIUS_MM,
+    ),
+    CELL_RETAINER_THICK_MM,
+    [
+      circle_segments_at(M3_INSERT_OD_MM, -3.0, -10.0),
+      circle_segments_at(M3_INSERT_OD_MM, 4.0, -3.0),
+    ],
     @urdf.Density::petg(),
     matte_white(),
     Some(part),
   )
 
   //
-  // rotate_y(90) maps local (u, v, w) to world (w, v, -u); the translate then
-  // puts the bar at world x = 3..19, y = -30.8..0.8, z = -30.8..-26.3 (flat on
-  // the cell tops with a 0.2 mm clearance, just below the bay divider).
-  let node = plate.node.rotate_y(90.0).translate(x=3.0, z=-26.3)
+  // The plate sits at world x = 3..19, y centered on the two cells,
+  // z = -30.8..-26.3 (just above the cell tops and below the bay divider).
+  let node = plate.node.translate(
+    x=CELL_RETAINER_BACK_X_MM + CELL_RETAINER_LEN_MM / 2.0,
+    y=CELL_RETAINER_CENTER_Y_MM,
+    z=CELL_RETAINER_BOTTOM_Z_MM,
+  )
+
+  //
+  let mut comp = @cad.Component::new(
+      "cell_retainer",
+      description="Retainer bar holding the two 14500 cells in place (screwed to the bay divider, 2 cells)",
+    )
+    .with_part(part)
+    .add_body(reframe_body(plate, node))
+  for
+    (name, sx, sy) in [
+      ("cell_screw_l", 8.0, -25.0),
+      ("cell_screw_r", 15.0, -18.0),
+    ] {
+    comp = comp
+      .add_mate_mm_deg(
+        name + "_insert_seat",
+        x=sx,
+        y=sy,
+        z=-26.3,
+        axis=(0.0, 0.0, -1.0),
+      )
+      .add_mate_mm_deg(
+        name + "_washer_seat",
+        x=sx,
+        y=sy,
+        z=-23.0,
+        axis=(0.0, 0.0, 1.0),
+      )
+      .add_mate_mm_deg(
+        name + "_head",
+        x=sx,
+        y=sy,
+        z=-22.5,
+        axis=(0.0, 0.0, 1.0),
+      )
+      .attach(
+        name + "_insert_merge",
+        parent_mate=name + "_insert_seat",
+        heat_set_insert_comp(
+          name + "_insert",
+          "HEATSET-M3x4.6x3.0",
+          M3_INSERT_OD_MM,
+          M3_INSERT_BORE_MM,
+          M3_INSERT_SHORT_LEN_MM,
+          0.07,
+        ),
+        child_mate="seat",
+        spec=@cad.JointSpec::merge_rigid(),
+        bom_external=true,
+      )
+      .attach(
+        name + "_washer_merge",
+        parent_mate=name + "_washer_seat",
+        @components.iso_flat_washer(
+          name=name + "_washer",
+          size=@step_standards.M3,
+          detail=p.detail,
+        ),
+        child_mate="bottom",
+        spec=@cad.JointSpec::merge_rigid(),
+        bom_external=true,
+      )
+      .attach(
+        name + "_merge",
+        parent_mate=name + "_head",
+        shcs_screw(name, 8.0, p),
+        child_mate="head_seat",
+        spec=@cad.JointSpec::merge_rigid(),
+        bom_external=false,
+      )
+  }
+
+  //
+  comp.add_mate_mm_deg("mount", x=0.0, y=0.0, z=0.0, axis=(1.0, 0.0, 0.0))
+}
+
+///|
+/// M2 socket set screw for the sun clamp hub.
+fn build_m2_set_screw() -> @cad.Component {
+  @cad.Component::new(
+    "sun_clamp_set_screw",
+    description="M2 x 2.5 mm socket set screw",
+  )
+  .with_part(
+    purchased_part(
+      "SET-M2x2.5", "M2 x 2.5 mm socket set screw (sun clamp hub)", "Steel", 0.05,
+    ),
+  )
+  .add_body(
+    @cad.BodyPart::cylinder_mm(
+      "sun_clamp_set_screw_body",
+      2.0,
+      2.5,
+      density=@urdf.Density::steel(),
+      color=steel_grey(),
+    ),
+  )
+  .add_mate_mm_deg("mount", x=0.0, y=0.0, z=0.0, axis=(0.0, 1.0, 0.0))
+}
+
+///|
+/// Printed sun clamp hub. Its clamp body sits behind the cartridge and a hex
+/// boss keys the sun gear's hexagonal bore, so the motor shaft drives the sun
+/// positively instead of relying on a friction fit. An M2 set screw clamps the
+/// shaft (a filed flat is recommended).
+fn build_sun_clamp_hub(p : BlindsParams) -> @cad.Component {
+  let shaft_bore = p.motor_shaft_diam_mm() + 0.1
+  let part = printed_part(
+    "HB-SUN-CLAMP-01", "Sun clamp hub: motor-shaft clamp with M2 set screw and hex boss into the sun gear (PETG). Print clamp-body-down",
+    "PETG (Matte White)", 0.12,
+  ).with_print_bed_orient(@cad.PrintBedOrient::KeepAsIs)
+  let pilot = @step_cad.Cylinder::new(1.6, 3.4)
+    .with_name("sun_clamp_set_screw_pilot")
+    .rotate_x(90.0)
+    .translate(y=2.4, z=-SUN_CLAMP_BODY_LEN_MM / 2.0)
+  let noop = @step_cad.Cylinder::new(1.0, 1.0)
+    .with_name("sun_clamp_noop_cutter")
+    .translate(z=1000.0)
+  let body = @cad.BodyPart::tube_mm(
+    "sun_clamp_body",
+    SUN_CLAMP_BODY_DIAM_MM,
+    shaft_bore,
+    SUN_CLAMP_BODY_LEN_MM,
+    z_mm=-SUN_CLAMP_BODY_LEN_MM / 2.0,
+    density=@urdf.Density::petg(),
+    color=matte_white(),
+  )
+  let hex = arc_plate(
+    "sun_clamp_hex",
+    hex_segments(SUN_CLAMP_HEX_AF_MM),
+    SUN_CLAMP_HEX_LEN_MM,
+    [circle_segments_at(shaft_bore, 0.0, 0.0)],
+    @urdf.Density::petg(),
+    matte_white(),
+    Some(part),
+  )
 
   //
   @cad.Component::new(
-    "cell_retainer",
-    description="Retainer bar holding the two 14500 cells in place (VHB tape, 2 cells)",
+    "sun_clamp_hub",
+    description="Printed sun clamp hub with M2 shaft clamp and hex sun driver",
   )
   .with_part(part)
-  .add_body(reframe_body(plate, node))
-  .add_mate_mm_deg("mount", x=0.0, y=0.0, z=0.0, axis=(1.0, 0.0, 0.0))
+  .add_body({ ..body, print_cutters: [pilot], })
+  .add_body({ ..hex, print_cutters: [noop], })
+  .add_mate_mm_deg("mount", x=0.0, y=0.0, z=0.0, axis=(0.0, 0.0, 1.0))
+  .add_mate_mm_deg(
+    "set_screw_seat",
+    x=0.0,
+    y=2.75,
+    z=-SUN_CLAMP_BODY_LEN_MM / 2.0,
+    axis=(0.0, 1.0, 0.0),
+  )
+  .attach(
+    "sun_clamp_set_screw_merge",
+    parent_mate="set_screw_seat",
+    build_m2_set_screw(),
+    child_mate="mount",
+    spec=@cad.JointSpec::merge_rigid(),
+    bom_external=true,
+  )
+}
+
+///|
+/// Adds the four modelled motor mounting screws to a motor component. The
+/// heads sit on the stator flange's front face and the shanks run back into the
+/// chassis standoff inserts.
+fn with_motor_screws(
+  comp : @cad.Component,
+  p : BlindsParams,
+  flange_x : Double,
+  pattern : Array[(Double, Double)],
+) -> @cad.Component {
+  let mut out = comp
+  for i in 0..<pattern.length() {
+    let (py, pz) = pattern[i]
+    let mate = "motor_screw_\{i}"
+    out = out.add_mate_mm_deg(
+      mate,
+      x=flange_x,
+      y=py,
+      z=pz,
+      axis=(1.0, 0.0, 0.0),
+    )
+    out = out.attach(
+      mate + "_merge",
+      parent_mate=mate,
+      shcs_screw("motor_screw_\{i}", 8.0, p),
+      child_mate="head_seat",
+      spec=@cad.JointSpec::merge_rigid(),
+      bom_external=false,
+    )
+  }
+
+  //
+  out
 }
 
 ///|
@@ -2174,282 +3483,323 @@ fn build_motor(p : BlindsParams) -> @cad.Component {
   let shaft = p.motor_shaft()
   match p.motor {
     Micro3Ph =>
-      @cad.Component::new(
-        "motor_micro3ph",
-        description="CrocSee Micro 3-Phase brushless generator/motor (Ø30x14 mm, 30x30 mm stator flange)",
-      )
-      .with_part(
-        purchased_part(
-          "BLDC-MICRO3PH-3014", "Micro 3-Phase AC brushless motor/generator (Ø30 mm bell, 30x30 mm flange, 3 mm shaft, 3-24V 0.1-1A)",
-          "Aluminum/Steel/Copper", 9.99,
+      with_motor_screws(
+        @cad.Component::new(
+          "motor_micro3ph",
+          description="CrocSee Micro 3-Phase brushless generator/motor (Ø30x14 mm, 30x30 mm stator flange)",
+        )
+        .with_part(
+          purchased_part(
+            "BLDC-MICRO3PH-3014", "Micro 3-Phase AC brushless motor/generator (Ø30 mm bell, 30x30 mm flange, 3 mm shaft, 3-24V 0.1-1A)",
+            "Aluminum/Steel/Copper", 9.99,
+          ),
+        )
+        .with_actuator(
+          @cad.ActuatorSpec::new(
+            @cad.ActuatorKind::Bldc,
+            model="CrocSee Micro 3-Phase 3014 (high-R ~18 Ohm)",
+            voltage_v=7.4,
+            current_rated_a=0.45,
+            current_stall_a=0.80,
+            torque_rated_nm=0.045,
+            driver="SimpleFOC Mini (DRV8313) / TMC6300",
+            interface="3-Phase Sinusoidal FOC (Hi-Z sleep)",
+            encoder="AS5600 12-bit magnetic (drive wheel)",
+          ),
+        )
+        // 30x30x1.5 mm square aluminum stator mounting flange (4x M3 on 24x24 mm square)
+        .add_body(
+          @cad.BodyPart::box_mm(
+            "micro3ph_flange",
+            1.5,
+            30.0,
+            30.0,
+            density=@urdf.Density::aluminum_6061(),
+            color=alu_silver(),
+            x_mm=0.75,
+          ),
+        )
+        // 9-slot copper stator visible inside bell
+        .add_body(
+          @cad.BodyPart::cylinder_mm(
+            "micro3ph_stator",
+            23.0,
+            8.5,
+            density=@urdf.Density::steel(),
+            color=copper_winding(),
+            x_mm=5.75,
+            ry_deg=90.0,
+          ),
+        )
+        // Ø30x12.5 mm spinning silver outrunner magnet bell
+        .add_body(
+          @cad.BodyPart::tube_mm(
+            "micro3ph_rotor_bell",
+            30.0,
+            25.0,
+            12.0,
+            density=@urdf.Density::steel(),
+            color=soft_grey(),
+            x_mm=8.0,
+            ry_deg=90.0,
+          ),
+        )
+        .add_body(
+          @cad.BodyPart::cylinder_mm(
+            "micro3ph_rotor_cap",
+            30.0,
+            1.5,
+            density=@urdf.Density::steel(),
+            color=soft_grey(),
+            x_mm=13.25,
+            ry_deg=90.0,
+          ),
+        )
+        // Ø3.0 mm stainless output shaft
+        .add_body(
+          @cad.BodyPart::cylinder_mm(
+            "micro3ph_shaft",
+            3.0,
+            shaft.length_mm,
+            density=@urdf.Density::steel(),
+            color=steel_grey(),
+            x_mm=shaft.tip_mm - shaft.length_mm / 2.0,
+            ry_deg=90.0,
+          ),
+        )
+        .add_port(
+          @cad.Port::new(
+            "phases",
+            @cad.PortKind::Power,
+            spec="3-phase U/V/W, 7.4V, 0.45A nom",
+          ),
+        )
+        .add_mate_mm_deg("mount", x=0.0, y=0.0, z=0.0, axis=(1.0, 0.0, 0.0))
+        .add_mate_mm_deg(
+          "sun_clamp_mount",
+          x=p.motor_length_mm() + MOTOR_GEAR_GAP_MM,
+          axis=(1.0, 0.0, 0.0),
+        )
+        .attach(
+          "sun_clamp_merge",
+          parent_mate="sun_clamp_mount",
+          build_sun_clamp_hub(p),
+          child_mate="mount",
+          spec=@cad.JointSpec::merge_rigid(),
+          bom_external=true,
         ),
+        p,
+        1.5,
+        [(12.0, 12.0), (12.0, -12.0), (-12.0, 12.0), (-12.0, -12.0)],
       )
-      .with_actuator(
-        @cad.ActuatorSpec::new(
-          @cad.ActuatorKind::Bldc,
-          model="CrocSee Micro 3-Phase 3014 (high-R ~18 Ohm)",
-          voltage_v=7.4,
-          current_rated_a=0.45,
-          current_stall_a=0.80,
-          torque_rated_nm=0.045,
-          driver="SimpleFOC Mini (DRV8313) / TMC6300",
-          interface="3-Phase Sinusoidal FOC (Hi-Z sleep)",
-          encoder="AS5600 12-bit magnetic (drive wheel)",
-        ),
-      )
-      // 30x30x1.5 mm square aluminum stator mounting flange (4x M3 on 24x24 mm square)
-      .add_body(
-        @cad.BodyPart::box_mm(
-          "micro3ph_flange",
-          1.5,
-          30.0,
-          30.0,
-          density=@urdf.Density::aluminum_6061(),
-          color=alu_silver(),
-          x_mm=0.75,
-        ),
-      )
-      // 9-slot copper stator visible inside bell
-      .add_body(
-        @cad.BodyPart::cylinder_mm(
-          "micro3ph_stator",
-          23.0,
-          8.5,
-          density=@urdf.Density::steel(),
-          color=copper_winding(),
-          x_mm=5.75,
-          ry_deg=90.0,
-        ),
-      )
-      // Ø30x12.5 mm spinning silver outrunner magnet bell
-      .add_body(
-        @cad.BodyPart::tube_mm(
-          "micro3ph_rotor_bell",
-          30.0,
-          25.0,
-          12.0,
-          density=@urdf.Density::steel(),
-          color=soft_grey(),
-          x_mm=8.0,
-          ry_deg=90.0,
-        ),
-      )
-      .add_body(
-        @cad.BodyPart::cylinder_mm(
-          "micro3ph_rotor_cap",
-          30.0,
-          1.5,
-          density=@urdf.Density::steel(),
-          color=soft_grey(),
-          x_mm=13.25,
-          ry_deg=90.0,
-        ),
-      )
-      // Ø3.0 mm stainless output shaft
-      .add_body(
-        @cad.BodyPart::cylinder_mm(
-          "micro3ph_shaft",
-          3.0,
-          shaft.length_mm,
-          density=@urdf.Density::steel(),
-          color=steel_grey(),
-          x_mm=shaft.tip_mm - shaft.length_mm / 2.0,
-          ry_deg=90.0,
-        ),
-      )
-      .add_port(
-        @cad.Port::new(
-          "phases",
-          @cad.PortKind::Power,
-          spec="3-phase U/V/W, 7.4V, 0.45A nom",
-        ),
-      )
-      .add_mate_mm_deg("mount", x=0.0, y=0.0, z=0.0, axis=(1.0, 0.0, 0.0))
     A2212 =>
-      @cad.Component::new(
-        "motor_a2212",
-        description="QWinOut A2212 1000KV brushless outrunner (Ø27.5x26.5 mm, X-mount stator bracket)",
-      )
-      .with_part(
-        purchased_part(
-          "BLDC-A2212-1000KV", "A2212 1000KV 13T brushless outrunner motor (Ø27.5 mm, 3.17 mm shaft, X-mount M3 bracket)",
-          "Aluminum/Steel/Copper", 7.31,
+      with_motor_screws(
+        @cad.Component::new(
+          "motor_a2212",
+          description="QWinOut A2212 1000KV brushless outrunner (Ø27.5x26.5 mm, X-mount stator bracket)",
+        )
+        .with_part(
+          purchased_part(
+            "BLDC-A2212-1000KV", "A2212 1000KV 13T brushless outrunner motor (Ø27.5 mm, 3.17 mm shaft, X-mount M3 bracket)",
+            "Aluminum/Steel/Copper", 7.31,
+          ),
+        )
+        .with_actuator(
+          @cad.ActuatorSpec::new(
+            @cad.ActuatorKind::Bldc,
+            model="QWinOut A2212 1000KV 13T",
+            voltage_v=7.4,
+            current_rated_a=1.2,
+            current_stall_a=2.5,
+            torque_rated_nm=0.085,
+            driver="SimpleFOC Mini (DRV8313) voltage-limited FOC",
+            interface="3-Phase Sinusoidal FOC (Hi-Z sleep)",
+            encoder="AS5600 12-bit magnetic (drive wheel)",
+          ),
+        )
+        // Cross mounting plate rotated ±45 deg to align with ±12 mm bolt pattern
+        .add_body(
+          @cad.BodyPart::box_mm(
+            "a2212_xmount_a",
+            1.8,
+            40.0,
+            7.0,
+            density=@urdf.Density::aluminum_6061(),
+            color=alu_silver(),
+            x_mm=0.9,
+            rx_deg=45.0,
+          ),
+        )
+        .add_body(
+          @cad.BodyPart::box_mm(
+            "a2212_xmount_b",
+            1.8,
+            40.0,
+            7.0,
+            density=@urdf.Density::aluminum_6061(),
+            color=alu_silver(),
+            x_mm=0.9,
+            rx_deg=-45.0,
+          ),
+        )
+        // Black stationary stator base
+        .add_body(
+          @cad.BodyPart::cylinder_mm(
+            "a2212_base",
+            27.5,
+            5.0,
+            density=@urdf.Density::aluminum_6061(),
+            color=motor_black(),
+            x_mm=4.3,
+            ry_deg=90.0,
+          ),
+        )
+        // Gold anodized Ø27.5 mm spinning rotor bell
+        .add_body(
+          @cad.BodyPart::cylinder_mm(
+            "a2212_bell",
+            27.5,
+            19.7,
+            density=@urdf.Density::aluminum_6061(),
+            color=gold_anodized(),
+            x_mm=16.65,
+            ry_deg=90.0,
+          ),
+        )
+        // Ø3.17 mm output shaft
+        .add_body(
+          @cad.BodyPart::cylinder_mm(
+            "a2212_shaft",
+            3.17,
+            shaft.length_mm,
+            density=@urdf.Density::steel(),
+            color=steel_grey(),
+            x_mm=shaft.tip_mm - shaft.length_mm / 2.0,
+            ry_deg=90.0,
+          ),
+        )
+        .add_port(
+          @cad.Port::new(
+            "phases",
+            @cad.PortKind::Power,
+            spec="3-phase U/V/W, voltage-limited FOC",
+          ),
+        )
+        .add_mate_mm_deg("mount", x=0.0, y=0.0, z=0.0, axis=(1.0, 0.0, 0.0))
+        .add_mate_mm_deg(
+          "sun_clamp_mount",
+          x=p.motor_length_mm() + MOTOR_GEAR_GAP_MM,
+          axis=(1.0, 0.0, 0.0),
+        )
+        .attach(
+          "sun_clamp_merge",
+          parent_mate="sun_clamp_mount",
+          build_sun_clamp_hub(p),
+          child_mate="mount",
+          spec=@cad.JointSpec::merge_rigid(),
+          bom_external=true,
         ),
+        p,
+        1.8,
+        [(12.0, 12.0), (12.0, -12.0), (-12.0, 12.0), (-12.0, -12.0)],
       )
-      .with_actuator(
-        @cad.ActuatorSpec::new(
-          @cad.ActuatorKind::Bldc,
-          model="QWinOut A2212 1000KV 13T",
-          voltage_v=7.4,
-          current_rated_a=1.2,
-          current_stall_a=2.5,
-          torque_rated_nm=0.085,
-          driver="SimpleFOC Mini (DRV8313) voltage-limited FOC",
-          interface="3-Phase Sinusoidal FOC (Hi-Z sleep)",
-          encoder="AS5600 12-bit magnetic (drive wheel)",
-        ),
-      )
-      // Cross mounting plate rotated ±45 deg to align with ±12 mm bolt pattern
-      .add_body(
-        @cad.BodyPart::box_mm(
-          "a2212_xmount_a",
-          1.8,
-          40.0,
-          7.0,
-          density=@urdf.Density::aluminum_6061(),
-          color=alu_silver(),
-          x_mm=0.9,
-          rx_deg=45.0,
-        ),
-      )
-      .add_body(
-        @cad.BodyPart::box_mm(
-          "a2212_xmount_b",
-          1.8,
-          40.0,
-          7.0,
-          density=@urdf.Density::aluminum_6061(),
-          color=alu_silver(),
-          x_mm=0.9,
-          rx_deg=-45.0,
-        ),
-      )
-      // Black stationary stator base
-      .add_body(
-        @cad.BodyPart::cylinder_mm(
-          "a2212_base",
-          27.5,
-          5.0,
-          density=@urdf.Density::aluminum_6061(),
-          color=motor_black(),
-          x_mm=4.3,
-          ry_deg=90.0,
-        ),
-      )
-      // Gold anodized Ø27.5 mm spinning rotor bell
-      .add_body(
-        @cad.BodyPart::cylinder_mm(
-          "a2212_bell",
-          27.5,
-          19.7,
-          density=@urdf.Density::aluminum_6061(),
-          color=gold_anodized(),
-          x_mm=16.65,
-          ry_deg=90.0,
-        ),
-      )
-      // Ø3.17 mm output shaft
-      .add_body(
-        @cad.BodyPart::cylinder_mm(
-          "a2212_shaft",
-          3.17,
-          shaft.length_mm,
-          density=@urdf.Density::steel(),
-          color=steel_grey(),
-          x_mm=shaft.tip_mm - shaft.length_mm / 2.0,
-          ry_deg=90.0,
-        ),
-      )
-      .add_port(
-        @cad.Port::new(
-          "phases",
-          @cad.PortKind::Power,
-          spec="3-phase U/V/W, voltage-limited FOC",
-        ),
-      )
-      .add_mate_mm_deg("mount", x=0.0, y=0.0, z=0.0, axis=(1.0, 0.0, 0.0))
     Bldc5010 =>
-      @cad.Component::new(
-        "motor_5010",
-        description="5010-360KV pancake brushless outrunner (Ø50x18 mm, 19 mm stator base, direct-drive)",
+      with_motor_screws(
+        @cad.Component::new(
+          "motor_5010",
+          description="5010-360KV pancake brushless outrunner (Ø50x18 mm, 19 mm stator base, direct-drive)",
+        )
+        .with_part(
+          purchased_part(
+            "BLDC-5010-360KV", "5010-360KV pancake brushless outrunner (Ø50x18 mm, 4 mm shaft, 19 mm M3 stator mount)",
+            "Aluminum/Steel/Copper", 19.99,
+          ),
+        )
+        .with_actuator(
+          @cad.ActuatorSpec::new(
+            @cad.ActuatorKind::Bldc,
+            model="5010-360KV Pancake Outrunner (direct-drive)",
+            voltage_v=7.4,
+            current_rated_a=2.0,
+            current_stall_a=4.5,
+            torque_rated_nm=0.24,
+            driver="SimpleFOC Mini / B-G431B-ESC1",
+            interface="3-Phase Sinusoidal FOC (Hi-Z sleep)",
+            encoder="AS5600 12-bit magnetic (drive wheel)",
+          ),
+        )
+        // Stationary stator base hub (4x M3 on Ø19 mm bolt circle)
+        .add_body(
+          @cad.BodyPart::cylinder_mm(
+            "m5010_base",
+            28.0,
+            4.0,
+            density=@urdf.Density::aluminum_6061(),
+            color=alu_silver(),
+            x_mm=2.0,
+            ry_deg=90.0,
+          ),
+        )
+        // Visible copper stator ring
+        .add_body(
+          @cad.BodyPart::cylinder_mm(
+            "m5010_stator",
+            41.0,
+            10.0,
+            density=@urdf.Density::steel(),
+            color=copper_winding(),
+            x_mm=9.0,
+            ry_deg=90.0,
+          ),
+        )
+        // Matte black Ø50 mm spinning pancake rotor bell
+        .add_body(
+          @cad.BodyPart::tube_mm(
+            "m5010_bell_ring",
+            50.0,
+            44.0,
+            14.0,
+            density=@urdf.Density::aluminum_6061(),
+            color=motor_black(),
+            x_mm=11.0,
+            ry_deg=90.0,
+          ),
+        )
+        .add_body(
+          @cad.BodyPart::cylinder_mm(
+            "m5010_bell_cap",
+            50.0,
+            2.0,
+            density=@urdf.Density::aluminum_6061(),
+            color=alu_silver(),
+            x_mm=17.0,
+            ry_deg=90.0,
+          ),
+        )
+        // Ø4.0 mm stainless centering shaft
+        .add_body(
+          @cad.BodyPart::cylinder_mm(
+            "m5010_shaft",
+            4.0,
+            shaft.length_mm,
+            density=@urdf.Density::steel(),
+            color=steel_grey(),
+            x_mm=shaft.tip_mm - shaft.length_mm / 2.0,
+            ry_deg=90.0,
+          ),
+        )
+        .add_port(
+          @cad.Port::new(
+            "phases",
+            @cad.PortKind::Power,
+            spec="3-phase U/V/W, 7.4V direct-drive",
+          ),
+        )
+        .add_mate_mm_deg("mount", x=0.0, y=0.0, z=0.0, axis=(1.0, 0.0, 0.0)),
+        p,
+        4.0,
+        [(6.7, 6.7), (6.7, -6.7), (-6.7, 6.7), (-6.7, -6.7)],
       )
-      .with_part(
-        purchased_part(
-          "BLDC-5010-360KV", "5010-360KV pancake brushless outrunner (Ø50x18 mm, 4 mm shaft, 19 mm M3 stator mount)",
-          "Aluminum/Steel/Copper", 19.99,
-        ),
-      )
-      .with_actuator(
-        @cad.ActuatorSpec::new(
-          @cad.ActuatorKind::Bldc,
-          model="5010-360KV Pancake Outrunner (direct-drive)",
-          voltage_v=7.4,
-          current_rated_a=2.0,
-          current_stall_a=4.5,
-          torque_rated_nm=0.24,
-          driver="SimpleFOC Mini / B-G431B-ESC1",
-          interface="3-Phase Sinusoidal FOC (Hi-Z sleep)",
-          encoder="AS5600 12-bit magnetic (drive wheel)",
-        ),
-      )
-      // Stationary stator base hub (4x M3 on Ø19 mm bolt circle)
-      .add_body(
-        @cad.BodyPart::cylinder_mm(
-          "m5010_base",
-          28.0,
-          4.0,
-          density=@urdf.Density::aluminum_6061(),
-          color=alu_silver(),
-          x_mm=2.0,
-          ry_deg=90.0,
-        ),
-      )
-      // Visible copper stator ring
-      .add_body(
-        @cad.BodyPart::cylinder_mm(
-          "m5010_stator",
-          41.0,
-          10.0,
-          density=@urdf.Density::steel(),
-          color=copper_winding(),
-          x_mm=9.0,
-          ry_deg=90.0,
-        ),
-      )
-      // Matte black Ø50 mm spinning pancake rotor bell
-      .add_body(
-        @cad.BodyPart::tube_mm(
-          "m5010_bell_ring",
-          50.0,
-          44.0,
-          14.0,
-          density=@urdf.Density::aluminum_6061(),
-          color=motor_black(),
-          x_mm=11.0,
-          ry_deg=90.0,
-        ),
-      )
-      .add_body(
-        @cad.BodyPart::cylinder_mm(
-          "m5010_bell_cap",
-          50.0,
-          2.0,
-          density=@urdf.Density::aluminum_6061(),
-          color=alu_silver(),
-          x_mm=17.0,
-          ry_deg=90.0,
-        ),
-      )
-      // Ø4.0 mm stainless centering shaft
-      .add_body(
-        @cad.BodyPart::cylinder_mm(
-          "m5010_shaft",
-          4.0,
-          shaft.length_mm,
-          density=@urdf.Density::steel(),
-          color=steel_grey(),
-          x_mm=shaft.tip_mm - shaft.length_mm / 2.0,
-          ry_deg=90.0,
-        ),
-      )
-      .add_port(
-        @cad.Port::new(
-          "phases",
-          @cad.PortKind::Power,
-          spec="3-phase U/V/W, 7.4V direct-drive",
-        ),
-      )
-      .add_mate_mm_deg("mount", x=0.0, y=0.0, z=0.0, axis=(1.0, 0.0, 0.0))
   }
 }
 
@@ -2467,13 +3817,13 @@ pub fn build_home_blinds(
   let motor = build_motor(params)
   let battery = build_battery_pack()
   let electronics = build_electronics_stack()
-  let retainer = build_cell_retainer()
+  let retainer = build_cell_retainer(params)
   let tape = build_vhb_tape()
   let cover = build_front_cover(params)
   let idler_l = build_idler_arm(-1.0, params)
   let idler_r = build_idler_arm(1.0, params)
-  let spring_l = build_idler_spring("idler_spring_l")
-  let spring_r = build_idler_spring("idler_spring_r")
+  let spring_l = build_idler_spring("idler_spring_l", -1.0, params)
+  let spring_r = build_idler_spring("idler_spring_r", 1.0, params)
 
   // 688-2RS output bearing (geared variants only)
   let bearing_688 = @components.ball_bearing(
@@ -2678,14 +4028,14 @@ pub fn build_home_blinds(
         "idler_tension_screws",
         @cad.FastenerKind::Screw,
         thread="M3",
-        length_mm=12.0,
-        engagement_mm=4.0,
+        length_mm=8.0,
+        engagement_mm=3.0,
         quantity=2,
         torque_nm=0.3,
         references=["wall_chassis", "idler_spring_l", "idler_spring_r"],
         part=Some(
           purchased_part(
-            "ISO4762-M3x12", "ISO 4762 M3 x 12 mm socket-head cap screw (pinch spring tension adjusters, 2x)",
+            "ISO4762-M3x8", "ISO 4762 M3 x 8 mm socket-head cap screw (pinch spring tension adjusters with M3 washers, 2x)",
             "Steel 8.8", 0.06,
           ),
         ),
@@ -2710,6 +4060,25 @@ pub fn build_home_blinds(
       ),
     )
 
+  root = root.add_fastener(
+    @cad.Fastener::new(
+      "cell_retainer_screws",
+      @cad.FastenerKind::Screw,
+      thread="M3",
+      length_mm=8.0,
+      engagement_mm=3.0,
+      quantity=2,
+      torque_nm=0.4,
+      references=["wall_chassis", "cell_retainer"],
+      part=Some(
+        purchased_part(
+          "ISO4762-M3x8", "ISO 4762 M3 x 8 mm socket-head cap screw (cell retainer to bay divider, 2x, with washers)",
+          "Steel 8.8", 0.05,
+        ),
+      ),
+    ),
+  )
+
   if params.uses_gearbox() {
     root = root
       .add_fastener(
@@ -2729,6 +4098,58 @@ pub fn build_home_blinds(
             ),
           ),
         ),
+      )
+      .add_fastener(
+        @cad.Fastener::new(
+          "gear_web_screws",
+          @cad.FastenerKind::Screw,
+          thread="M3",
+          length_mm=8.0,
+          engagement_mm=3.5,
+          quantity=2,
+          torque_nm=0.4,
+          references=["wall_chassis", "gear_web"],
+          part=Some(
+            purchased_part(
+              "ISO10642-M3x8", "ISO 10642 M3 x 8 mm countersunk socket-head cap screw (gear-web positive retention, 2x)",
+              "Steel 8.8", 0.05,
+            ),
+          ),
+        ),
+      )
+      .add_mate_mm_deg(
+        "ring_lock_washer_seat",
+        x=(lay.gear_x0 + lay.gear_x1) / 2.0,
+        y=0.0,
+        z=POD_TOP_Z_MM,
+        axis=(0.0, 0.0, 1.0),
+      )
+      .add_mate_mm_deg(
+        "ring_lock_screw_seat",
+        x=(lay.gear_x0 + lay.gear_x1) / 2.0,
+        y=0.0,
+        z=POD_TOP_Z_MM + 0.5,
+        axis=(0.0, 0.0, 1.0),
+      )
+      .attach(
+        "ring_lock_washer_merge",
+        parent_mate="ring_lock_washer_seat",
+        @components.iso_flat_washer(
+          name="ring_lock_washer",
+          size=@step_standards.M3,
+          detail=params.detail,
+        ),
+        child_mate="bottom",
+        spec=@cad.JointSpec::merge_rigid(),
+        bom_external=true,
+      )
+      .attach(
+        "ring_lock_screw_link",
+        parent_mate="ring_lock_screw_seat",
+        shcs_screw("ring_lock_screw", 8.0, params),
+        child_mate="head_seat",
+        spec=@cad.JointSpec::fixed(),
+        explode=Some(@cad.ExplodeSpec::offset_mm(dx=0.0, dy=0.0, dz=20.0)),
       )
       .add_fastener(
         @cad.Fastener::new(
@@ -2798,11 +4219,7 @@ pub fn build_home_blinds(
       pressure_angle_deg: 20.0,
       num_elbows: 4,
       resolution: 6,
-      bore_radius_mm: match params.motor {
-        Micro3Ph => 1.55
-        A2212 => 1.65
-        Bldc5010 => 2.1
-      },
+      bore_radius_mm: SUN_HEX_INRADIUS_MM,
       planet_bore_radius_mm: 2.65,
       carrier_pin_diam_mm: 4.9,
       carrier_bearing_designation: "",
@@ -2817,6 +4234,7 @@ pub fn build_home_blinds(
       name="gear_cartridge",
       params=cartridge_params,
       detail=@step_common.DetailLevel::Detailed,
+      sun_hole_type="Hexagonal",
     )
     // The cartridge is a separate printed part that seats over the shaft, so it
     // is its own link (not merged) and the exploded view can show it removed.
@@ -3388,11 +4806,7 @@ pub async fn run_cli() -> Unit {
           pressure_angle_deg: 20.0,
           num_elbows: 4,
           resolution: 6,
-          bore_radius_mm: match params.motor {
-            Micro3Ph => 1.55
-            A2212 => 1.65
-            Bldc5010 => 2.1
-          },
+          bore_radius_mm: SUN_HEX_INRADIUS_MM,
           planet_bore_radius_mm: 2.65,
           carrier_pin_diam_mm: 4.9,
           carrier_bearing_designation: "",
@@ -3407,6 +4821,7 @@ pub async fn run_cli() -> Unit {
           name="gear_cartridge",
           params=cartridge_params,
           detail=@step_common.DetailLevel::Detailed,
+          sun_hole_type="Hexagonal",
         )
         @step_cad.write_text_file(
           @cad.orient_print_design(cartridge.to_design()).to_step_file(),

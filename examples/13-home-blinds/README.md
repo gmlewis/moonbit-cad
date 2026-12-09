@@ -46,9 +46,11 @@ the headrail one way; pulling the other leg rotates it back.
     phase wires can escape from behind the stator; there is no way to route
     them out of a flush-mounted motor.
   - Print-in-place herringbone planetary cartridge (`PGB-CARTRIDGE.step`) and
-    a printed carrier (`HB-CARRIER-01`) with integral planet pins, an integral
-    output journal riding in a `688-2RS` bearing in `HB-GEAR-WEB-01`, and an
-    integral hex drive nose mating directly into `HB-DRIVE-WHEEL-01`.
+    a two-piece printed carrier: `HB-CARRIER-01` is the plate with integral
+    planet pins, and `HB-CARRIER-HUB-01` is the output journal (riding in a
+    `688-2RS` bearing in `HB-GEAR-WEB-01`) with the hex drive nose that mates
+    directly into `HB-DRIVE-WHEEL-01`. The hub's spigot press-fits into the
+    carrier plate's central socket; no adhesive is used.
   - Two mirror-symmetric spring-loaded pinch idler arms
     (`HB-IDLER-ARM-L` / `HB-IDLER-ARM-R`) on M3 pivot screws, loaded by
     compression springs and M3 tension screws through the side walls.
@@ -58,7 +60,7 @@ the headrail one way; pulling the other leg rotates it back.
     the cover-mounted AS5600.
 - **Electronics bay**:
   - Two `14500` Li-Ion cells in series, retained by the printed
-    `HB-CELL-RETAINER-01` bar (bonded to the backplate with VHB foam tape).
+    `HB-CELL-RETAINER-01` bar (screwed up into M3 inserts in the bay divider).
   - An ESP32-C3 SuperMini and a SimpleFOC Mini (DRV8313), both flush-mounted
     on the backplate with VHB foam tape (neither board has mounting holes).
   - A 2S USB-C charger/BMS facing a floor slot so the pack charges from below;
@@ -88,10 +90,16 @@ All motors bolt strictly by their stationary rear stator flange to
 ```
 
 The package contains the printable parts (`HB-CHASSIS-01`, `PGB-CARTRIDGE.step`
-for the geared variants, `HB-CARRIER-01`, `HB-GEAR-WEB-01`, `HB-DRIVE-WHEEL-01`,
-`HB-IDLER-ARM-L`, `HB-IDLER-ARM-R`, `HB-CELL-RETAINER-01`, `HB-COVER-01`), the
-print profile table, `bom.csv` / `sourcing.csv` with purchasing links,
-`fasteners.csv`, and a generated assembly walkthrough (`START-HERE.md`).
+for the geared variants, `HB-CARRIER-01`, `HB-CARRIER-HUB-01`,
+`HB-GEAR-WEB-01`, `HB-DRIVE-WHEEL-01`, `HB-IDLER-ARM-L`, `HB-IDLER-ARM-R`,
+`HB-CELL-RETAINER-01`, `HB-COVER-01`), the print profile table,
+`bom.csv` / `sourcing.csv` with purchasing links, `fasteners.csv`, and a
+generated assembly walkthrough (`START-HERE.md`).
+
+Every printed part is laid out to print without support material: the chassis
+on its backplate, the cover faceplate-down, the carrier plate pins-up, the hub
+journal-down, and the drive wheel's groove walls as 45-degree cones. The
+print-in-place herringbone cartridge is designed to self-support.
 
 ## Wiring
 
@@ -105,12 +113,18 @@ are mounted with foam tape, so no solder-side or connector access is blocked.
 
 ## Assembly notes
 
-- Fit the four chassis-side cover magnets into the pads on the chassis front
-  rim (printed-in bosses), then glue the matching magnets to the cover with
-  opposing polarity.
-- The two PCBs and the cell retainer bar are VHB-tape mounted; press each
-  firmly against the backplate and give the tape its full cure time before
-  loading the bay.
+- Press the `HB-CARRIER-HUB-01` spigot into the `HB-CARRIER-01` central socket
+  until it stops on the socket's two-layer bridging floor. The fit is a light
+  interference fit; ream the socket lightly if the print is tight. No adhesive
+  is used.
+- Press the four chassis-side cover magnets into the printed collars on the
+  chassis front rim, and the four cover magnets into the collars on the cover
+  inner face, with opposing polarity. The collars are a light press fit; no
+  adhesive is used.
+- The ESP32 and SimpleFOC boards are VHB-tape mounted (neither has mounting
+  holes); press each firmly against the backplate and give the tape its full
+  cure time before loading the bay. The cell retainer is screwed to the bay
+  divider instead of taped.
 - Drop the cells in, press the retainer bar over their tops, and route wires
   before fitting the front cover; the cover closes over everything.
 
