@@ -21,7 +21,7 @@ Usage:
 This script only produces `assembly.glb` and `explode.json` (the glTF animation
 metadata consumed by the viewer). The canonical `explode-plan.json` is derived
 separately with
-`moon run scripts/explode_plan <package-dir>` (build-part.sh invokes it).
+`moon run scripts/explode-plan <package-dir>` (build-part.sh invokes it).
 """
 
 from __future__ import annotations
@@ -545,7 +545,7 @@ def main(argv: list[str]) -> int:
         if not plan.is_file():
             print(
                 "  note: explode-plan.json is missing; run "
-                "`moon run scripts/explode_plan.mbtx " + str(inp) + "` "
+                "`moon run scripts/explode-plan.mbtx " + str(inp) + "` "
                 "(build-part.sh does this automatically).",
                 file=sys.stderr,
             )

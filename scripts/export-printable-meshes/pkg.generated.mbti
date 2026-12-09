@@ -1,0 +1,15 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "gmlewis/cad/scripts/export-printable-meshes"
+
+// Values
+
+// Errors
+
+// Types and methods
+type ExportOutcome
+
+type StepHeaderMeta
+
+// Type aliases
+
+// Traits

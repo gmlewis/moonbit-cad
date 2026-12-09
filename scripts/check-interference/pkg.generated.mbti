@@ -1,0 +1,21 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "gmlewis/cad/scripts/check-interference"
+
+// Values
+
+// Errors
+
+// Types and methods
+type CharMatcher
+
+type InspectionResult
+
+type ReNode
+
+type ReParser
+
+type Regex
+
+// Type aliases
+
+// Traits

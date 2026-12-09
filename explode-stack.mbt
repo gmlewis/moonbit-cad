@@ -1152,7 +1152,7 @@ fn placement_json(p : LayerPlacement) -> @json.Json {
 
 ///|
 /// Machine-readable layer plan in millimeters, consumed by
-/// `scripts/check_explode.py` and `scripts/explode_strip.mbtx`.
+/// `scripts/check_explode.py` and `scripts/explode-strip.mbtx`.
 pub fn ExplodeStack::plan_json(
   self : ExplodeStack,
   design : @step_cad.Design,

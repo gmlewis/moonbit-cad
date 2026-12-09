@@ -121,7 +121,7 @@ Useful commands:
 ./run-example.sh 08 --headless --package /tmp/08-package
 ./build-part.sh 08
 python3 scripts/validate_step.py --no-mesh /tmp/08.step
-moon run scripts/validate_urdf -- build/08/bundle/urdf/wbr_biped.urdf
+moon run scripts/validate-urdf -- build/08/bundle/urdf/wbr_biped.urdf
 python3 scripts/check_interferences.py --parts-dir /tmp/08-posed
 python3 scripts/customize_test.py
 scripts/new-example.sh 09-demo-arm
@@ -143,7 +143,7 @@ open or activate the SolidCraft GUI from an agent.
 
 - `moon doc` → static site in `_build/doc/<module>/`; `moon doc --serve`
   serves it locally. It never fails on missing docs — the gate is
-  `moon run scripts/check_doc_coverage --all` (must print "OK").
+  `moon run scripts/check-doc-coverage --all` (must print "OK").
 - `moon ide doc 'Component::add_body'` / `moon ide doc 'Component'` /
   `moon ide doc ''` (current package) — hover-grade docs in the terminal.
   Globs work: `moon ide doc 'Component::*explode*'`. Also:

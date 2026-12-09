@@ -9,7 +9,7 @@ exercises the part wrappers and the BOM/bundle path.
 ./run-example.sh 11 --out /tmp/hiwin-guide.step
 ./run-example.sh 11 --bundle /tmp/hiwin-guide-bundle
 ./run-example.sh 11 --package /tmp/hiwin-guide-package
-moon run scripts/validate_urdf -- /tmp/hiwin-guide-bundle/urdf/rail.urdf --check-meshes
+moon run scripts/validate-urdf -- /tmp/hiwin-guide-bundle/urdf/rail.urdf --check-meshes
 ```
 
 `./run-example.sh 11 --help` lists the flags. Supplier rows live in

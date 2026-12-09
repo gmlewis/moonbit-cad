@@ -261,8 +261,8 @@ if (( ! POST_ONLY )); then
   # Every purchased part should carry a viable supplier link. This is a warning,
   # not a build failure, so existing examples keep building while their link
   # files are filled in. See .claude/skills/sourcing-parts/SKILL.md.
-  if [[ -f scripts/check_supplier_links/main.mbt ]]; then
-    if ! moon run scripts/check_supplier_links -- "${OUT}"; then
+  if [[ -f scripts/check-supplier-links/main.mbt ]]; then
+    if ! moon run scripts/check-supplier-links -- "${OUT}"; then
       echo
       echo "warning: some purchased parts have no supplier link." >&2
       echo "See the checker output above and .claude/skills/sourcing-parts." >&2
@@ -286,7 +286,7 @@ if (( CHECK_INTERFERENCES )); then
   if [[ -n "${EXCLUDE_PATTERN}" ]]; then
     CHECK_ARGS+=(--exclude-pattern "${EXCLUDE_PATTERN}")
   fi
-  if ! moon run scripts/check_interference -- "${CHECK_ARGS[@]}"; then
+  if ! moon run scripts/check-interference -- "${CHECK_ARGS[@]}"; then
     echo "error: interference check found unexpected overlaps." >&2
     echo "See ${OUT}/interference.json and adjust the design or --exclude-pattern." >&2
     exit 1
@@ -314,12 +314,12 @@ cleanup_background() {
 }
 trap cleanup_background EXIT
 
-if [[ -f scripts/render_views/main.mbt && -f "${OUT}/assembly.step" ]]; then
+if [[ -f scripts/render-views/main.mbt && -f "${OUT}/assembly.step" ]]; then
   RENDER_ARGS=("${OUT}")
   if [[ -n "${RENDER_JOBS}" ]]; then
     RENDER_ARGS+=(--jobs "${RENDER_JOBS}")
   fi
-  moon run scripts/render_views -- "${RENDER_ARGS[@]}" &
+  moon run scripts/render-views -- "${RENDER_ARGS[@]}" &
   RENDER_VIEWS_PID=$!
 fi
 
@@ -332,7 +332,7 @@ if (( EXPORT_MESHES )); then
   if (( FAST_MESHES )); then
     MESH_ARGS+=(--fast)
   fi
-  moon run scripts/export_printable_meshes -- "${MESH_ARGS[@]}" &
+  moon run scripts/export-printable-meshes -- "${MESH_ARGS[@]}" &
   MESH_PID=$!
 fi
 
@@ -349,8 +349,8 @@ fi
 
 # Examples exploded from joint ExplodeSpecs have no MoonBit-side stack plan;
 # derive one from the declared explode-offsets.json so every package is covered.
-if [[ -f scripts/explode_plan/main.mbt && -f "${OUT}/exploded.step" ]]; then
-  if ! moon run scripts/explode_plan "${OUT}"; then
+if [[ -f scripts/explode-plan/main.mbt && -f "${OUT}/exploded.step" ]]; then
+  if ! moon run scripts/explode-plan "${OUT}"; then
     cleanup_background
     echo "error: explode-plan.json derivation failed for ${OUT}." >&2
     exit 1
@@ -359,8 +359,8 @@ fi
 
 # Validate the generated explode plan so a mis-specified layer order fails the
 # package build instead of shipping.
-if [[ -f scripts/check_explode/main.mbt && -f "${OUT}/explode-plan.json" ]]; then
-  if ! moon run scripts/check_explode -- "${OUT}"; then
+if [[ -f scripts/check-explode/main.mbt && -f "${OUT}/explode-plan.json" ]]; then
+  if ! moon run scripts/check-explode -- "${OUT}"; then
     cleanup_background
     echo "error: explode-plan.json failed validation." >&2
     exit 1
@@ -388,7 +388,7 @@ fi
 # defines load cases.
 if (( RUN_FEA )); then
   if [[ -f "${OUT}/fea/load-cases.json" ]]; then
-    if ! moon run scripts/fea_check -- "${OUT}"; then
+    if ! moon run scripts/fea-check -- "${OUT}"; then
       echo "warning: FEA check did not pass; see the table above." >&2
     fi
   else

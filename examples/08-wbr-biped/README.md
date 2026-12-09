@@ -8,7 +8,7 @@ by the Ascento/POW EKF+LQR design.
 ```bash
 ./build-part.sh 08
 ./run-example.sh 08 --analyze
-moon run scripts/validate_urdf -- --check-meshes --package-root build/08/bundle build/08/bundle/urdf/wbr_biped.urdf
+moon run scripts/validate-urdf -- --check-meshes --package-root build/08/bundle build/08/bundle/urdf/wbr_biped.urdf
 ```
 
 `./run-example.sh 08 --help` lists the scale, tolerance and pose flags. Parts,

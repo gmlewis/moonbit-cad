@@ -630,6 +630,16 @@ const CELL_RETAINER_CENTER_Y_MM : Double = -15.0
 const CELL_RETAINER_BOTTOM_Z_MM : Double = -30.8
 
 ///|
+/// Outer corner fillet radius on `HB-CHASSIS-01` (reduces first-layer bed
+/// warping and matches `HB-COVER-01`'s 4.0 mm inner skirt fillet).
+const CHASSIS_CORNER_RADIUS_MM : Double = 4.0
+
+///|
+/// Outer corner fillet radius on `HB-COVER-01` (2.0 mm skirt wall thickness
+/// gives a 4.0 mm inner fillet matching `HB-CHASSIS-01`).
+const COVER_CORNER_RADIUS_MM : Double = 6.0
+
+///|
 /// Print-only internal micro-fissure channel diameter (`print_cutters`, Ø0.5 mm
 /// blind vertical voids) that force OrcaSlicer / Bambu Studio to wrap
 /// continuous concentric solid perimeter walls across high-stress Z-layer seams.
@@ -1678,21 +1688,25 @@ fn build_wall_chassis(p : BlindsParams) -> @cad.Component {
   // Backplate holes: local (u, v) = (z_mid - world_z, world_y).
   // 1) Two #8 wall-anchor/drywall screw holes near the top corners (Y = ±26, Z = +22),
   //    clear of all 3 motors (r = 34.1 mm > 25 mm 5010 bell) and side/top walls.
-  // 2) Ø10 mm center stator/shaft clearance hole at (Y = 0, Z = 0).
-  // 3) Ø3.2 mm M3 mounting pattern matched to the selected motor.
+  // 2) Direct-drive 5010 only: Ø10 mm center stator/shaft clearance hole and
+  //    4× Ø3.2 mm M3 rear-bolt clearance holes (5010 bolts from the rear into
+  //    its M3-threaded stator base; geared variants bolt from the front into
+  //    heat-set inserts in the 6 mm motor standoffs, so their backplate is solid).
   let backplate_holes : Array[Array[@step_cad.ProfileSegment]] = [
     circle_segments_at(4.4, z_mid - 22.0, 26.0),
     circle_segments_at(4.4, z_mid - 22.0, -26.0),
-    circle_segments_at(10.0, z_mid, 0.0),
   ]
-  for pair in stator_pattern {
-    let (wy, wz) = pair
-    backplate_holes.push(circle_segments_at(3.2, z_mid - wz, wy))
+  if !geared {
+    backplate_holes.push(circle_segments_at(10.0, z_mid, 0.0))
+    for pair in stator_pattern {
+      let (wy, wz) = pair
+      backplate_holes.push(circle_segments_at(3.2, z_mid - wz, wy))
+    }
   }
 
   let backplate = arc_plate(
     "chassis_backplate",
-    rect_segments(-h_total / 2.0, -half_w, h_total / 2.0, half_w),
+    rounded_rect_segments(h_total, w, CHASSIS_CORNER_RADIUS_MM),
     wall,
     backplate_holes,
     @urdf.Density::petg(),
@@ -1701,7 +1715,8 @@ fn build_wall_chassis(p : BlindsParams) -> @cad.Component {
   )
   let backplate_node = plate_facing_x(backplate.node, 0.0).translate(z=z_mid)
 
-  // Open-front U-slotted top wall (Z = +27..+30 mm)
+  // Open-front U-slotted top wall (Z = +27..+30 mm), inset at Y corners to
+  // meet the 4.0 mm filleted corner columns flush.
   let top_holes : Array[Array[@step_cad.ProfileSegment]] = []
   if geared {
     // M3 ring-gear anti-rotation set-screw pilot directly above the ring crown
@@ -1710,7 +1725,13 @@ fn build_wall_chassis(p : BlindsParams) -> @cad.Component {
   }
   let top_wall = arc_plate(
       "top_wall",
-      slotted_plate_segments(inner_d, half_w, cord_y, slot_half_w, slot_x_back),
+      slotted_plate_segments(
+        inner_d,
+        half_w - CHASSIS_CORNER_RADIUS_MM,
+        cord_y,
+        slot_half_w,
+        slot_x_back,
+      ),
       wall,
       top_holes,
       @urdf.Density::petg(),
@@ -1776,12 +1797,13 @@ fn build_wall_chassis(p : BlindsParams) -> @cad.Component {
     )
     |> with_translation(x=wall, z=-26.0)
 
-  // Open-front U-slotted bay floor (Z = -84..-81 mm) with rear USB-C charge slot
+  // Open-front U-slotted bay floor (Z = -84..-81 mm) with rear USB-C charge slot,
+  // inset at Y corners to meet the 4.0 mm filleted corner columns flush.
   let bay_floor = arc_plate(
       "bay_floor",
       slotted_plate_segments(
         inner_d,
-        half_w - wall,
+        half_w - CHASSIS_CORNER_RADIUS_MM,
         cord_y,
         slot_half_w,
         slot_x_back,
@@ -1801,17 +1823,23 @@ fn build_wall_chassis(p : BlindsParams) -> @cad.Component {
     )
     |> with_translation(x=wall, z=z_bot)
 
-  // Side walls (full height) with M3 tension-screw pilot holes at world
-  // (X = capstan_axis_x, Z = IDLER_TENSION_Z_MM = +16.0), centered on the
-  // idler arms' thumb-release tabs. The plate is rotated with rotate_x(-90),
-  // which maps local +v to world -z, so the local v coordinate for a target
-  // world z is `z_mid - z_target`.
+  // Side walls (inset at top/bottom corners by `CHASSIS_CORNER_RADIUS_MM` to
+  // meet the 4.0 mm filleted corner columns flush) with M3 tension-screw pilot
+  // holes at world (X = capstan_axis_x, Z = IDLER_TENSION_Z_MM = +16.0),
+  // centered on the idler arms' thumb-release tabs. The plate is rotated with
+  // rotate_x(-90), which maps local +v to world -z, so the local v coordinate
+  // for a target world z is `z_mid - z_target`.
   let side_wall_tension_x = lay.capstan_axis_x - wall
   let side_wall_tension_v = z_mid - IDLER_TENSION_Z_MM
   let make_side_wall = fn(name : String, y_back : Double) -> @cad.BodyPart {
     let plate = arc_plate(
       name,
-      rect_segments(0.0, -h_total / 2.0, inner_d, h_total / 2.0),
+      rect_segments(
+        0.0,
+        -h_total / 2.0 + CHASSIS_CORNER_RADIUS_MM,
+        inner_d,
+        h_total / 2.0 - CHASSIS_CORNER_RADIUS_MM,
+      ),
       wall,
       [
         teardrop_segments(
@@ -1830,6 +1858,37 @@ fn build_wall_chassis(p : BlindsParams) -> @cad.Component {
     reframe_body(plate, node)
   }
 
+  // Four quarter-round vertical corner columns (`r = CHASSIS_CORNER_RADIUS_MM`)
+  // connecting the filleted backplate corners up to the front rim (`x = wall..d_outer`).
+  let make_corner_col = fn(
+    name : String,
+    cu : Double,
+    cv : Double,
+    a0 : Double,
+  ) -> @cad.BodyPart {
+    let r = CHASSIS_CORNER_RADIUS_MM
+    let a1 = a0 + @math.PI / 2.0
+    let p0 = (cu + r * @math.cos(a0), cv + r * @math.sin(a0))
+    let p1 = (cu + r * @math.cos(a1), cv + r * @math.sin(a1))
+    let col = arc_plate(
+      name,
+      [
+        @step_cad.SegmentLine((cu, cv), p0),
+        @step_cad.SegmentArc(p0, p1, (cu, cv)),
+        @step_cad.SegmentLine(p1, (cu, cv)),
+      ],
+      inner_d,
+      [],
+      @urdf.Density::petg(),
+      matte_white(),
+      Some(chassis_part),
+    )
+    let node = plate_facing_x(col.node, wall).translate(z=z_mid)
+    reframe_body(col, node)
+  }
+  let cu_max = h_total / 2.0 - CHASSIS_CORNER_RADIUS_MM
+  let cv_max = half_w - CHASSIS_CORNER_RADIUS_MM
+
   let mut comp = @cad.Component::new(
       "wall_chassis",
       description="Flat-wall pod chassis: flush backplate, stator-only motor mount, open-front cord U-slots, idler pivot bosses, USB-C floor slot",
@@ -1845,6 +1904,19 @@ fn build_wall_chassis(p : BlindsParams) -> @cad.Component {
     .add_body(top_wall)
     .add_body(bay_divider)
     .add_body(bay_floor)
+    .add_body(make_corner_col("chassis_corner_br", cu_max, cv_max, 0.0))
+    .add_body(
+      make_corner_col("chassis_corner_tr", -cu_max, cv_max, @math.PI / 2.0),
+    )
+    .add_body(make_corner_col("chassis_corner_tl", -cu_max, -cv_max, @math.PI))
+    .add_body(
+      make_corner_col(
+        "chassis_corner_bl",
+        cu_max,
+        -cv_max,
+        3.0 * @math.PI / 2.0,
+      ),
+    )
 
   //
   // Motor stator standoff posts: 6 mm tall so the motor's rear phase wires can
@@ -2146,43 +2218,111 @@ fn build_wall_chassis(p : BlindsParams) -> @cad.Component {
         Some(chassis_part),
       ),
     )
-    // USB-C receptacle cradle bosses (BMS screws to these, well behind cords)
-    .add_body(
-      @cad.BodyPart::tube_mm(
-        "bms_boss_a",
-        BMS_BOSS_DIAM_MM,
-        BMS_BOSS_PILOT_MM,
+  // USB-C receptacle cradle bosses (BMS screws to these, well behind cords).
+  // In back-face print orientation (world +X = print +Z), each boss projects
+  // sideways (world +Z) off `bay_floor`. Give each boss a flat bottom edge at
+  // `x = boss_x - r` + top semicircle, backed by a 45-degree XZ ramp rising
+  // from `bay_floor` (or straight from the backplate for `bms_boss_a`) so
+  // neither boss has any unsupported overhang.
+  let bms_r = BMS_BOSS_DIAM_MM / 2.0
+  let bms_floor_z = z_bot + wall
+  for item in [("a", BMS_BOSS_X_A_MM), ("b", BMS_BOSS_X_B_MM)] {
+    let (btag, bx) = item
+    let by = BMS_BOSS_Y_MM
+    // U-shaped boss in world XY: flat bottom at x = bx - bms_r, top semicircle
+    // around (bx, by), with Ø2.1 mm screw pilot hole.
+    let boss_outer : Array[@step_cad.ProfileSegment] = [
+      @step_cad.SegmentLine((bx - bms_r, by - bms_r), (bx, by - bms_r)),
+      @step_cad.SegmentArc((bx, by - bms_r), (bx + bms_r, by), (bx, by)),
+      @step_cad.SegmentArc((bx + bms_r, by), (bx, by + bms_r), (bx, by)),
+      @step_cad.SegmentLine((bx, by + bms_r), (bx - bms_r, by + bms_r)),
+      @step_cad.SegmentLine((bx - bms_r, by + bms_r), (bx - bms_r, by - bms_r)),
+    ]
+    let boss_body = arc_plate(
+        "bms_boss_\{btag}",
+        boss_outer,
         BMS_BOSS_LEN_MM,
-        density=@urdf.Density::petg(),
-        color=matte_white(),
-        x_mm=BMS_BOSS_X_A_MM,
-        y_mm=BMS_BOSS_Y_MM,
-        z_mm=z_bot + wall + BMS_BOSS_LEN_MM / 2.0,
-      ),
+        [teardrop_segments(BMS_BOSS_PILOT_MM, bx, by)],
+        @urdf.Density::petg(),
+        matte_white(),
+        Some(chassis_part),
+      )
+      |> with_translation(z=bms_floor_z)
+    comp = comp.add_body(boss_body)
+    // 45-degree XZ support ramp under the boss's flat bottom edge `x = bx - bms_r`.
+    // In local XY before rotate_x(-90): u -> world x, v -> world -z, w -> world +y.
+    // Wait: rotate_x(90) maps (u, v, w) -> (u, -w, v), so:
+    //   u = world x, v = world z, w = 0..BMS_BOSS_DIAM_MM -> world y = by + bms_r - w.
+    let ramp_x_top = bx - bms_r
+    let ramp_x_bot = if ramp_x_top - BMS_BOSS_LEN_MM < wall {
+      wall
+    } else {
+      ramp_x_top - BMS_BOSS_LEN_MM
+    }
+    let ramp_segs : Array[@step_cad.ProfileSegment] = if ramp_x_top - wall <
+      BMS_BOSS_LEN_MM {
+      // Connects straight to the backplate (`x = wall`): full rectangular block
+      // from backplate to boss bottom face, zero overhang.
+      [
+        @step_cad.SegmentLine((wall, bms_floor_z), (ramp_x_top, bms_floor_z)),
+        @step_cad.SegmentLine(
+          (ramp_x_top, bms_floor_z),
+          (ramp_x_top, bms_floor_z + BMS_BOSS_LEN_MM),
+        ),
+        @step_cad.SegmentLine(
+          (ramp_x_top, bms_floor_z + BMS_BOSS_LEN_MM),
+          (wall, bms_floor_z + BMS_BOSS_LEN_MM),
+        ),
+        @step_cad.SegmentLine(
+          (wall, bms_floor_z + BMS_BOSS_LEN_MM),
+          (wall, bms_floor_z),
+        ),
+      ]
+    } else {
+      // 45-degree triangular ramp rising from `bay_floor` (`z = bms_floor_z`)
+      // at `x = ramp_x_bot` up to `z = bms_floor_z + BMS_BOSS_LEN_MM` at `x = ramp_x_top`.
+      [
+        @step_cad.SegmentLine(
+          (ramp_x_bot, bms_floor_z),
+          (ramp_x_top, bms_floor_z),
+        ),
+        @step_cad.SegmentLine(
+          (ramp_x_top, bms_floor_z),
+          (ramp_x_top, bms_floor_z + BMS_BOSS_LEN_MM),
+        ),
+        @step_cad.SegmentLine(
+          (ramp_x_top, bms_floor_z + BMS_BOSS_LEN_MM),
+          (ramp_x_bot, bms_floor_z),
+        ),
+      ]
+    }
+    let ramp_plate = arc_plate(
+      "bms_boss_ramp_\{btag}",
+      ramp_segs,
+      BMS_BOSS_DIAM_MM,
+      [],
+      @urdf.Density::petg(),
+      matte_white(),
+      Some(chassis_part),
     )
-    .add_body(
-      @cad.BodyPart::tube_mm(
-        "bms_boss_b",
-        BMS_BOSS_DIAM_MM,
-        BMS_BOSS_PILOT_MM,
-        BMS_BOSS_LEN_MM,
-        density=@urdf.Density::petg(),
-        color=matte_white(),
-        x_mm=BMS_BOSS_X_B_MM,
-        y_mm=BMS_BOSS_Y_MM,
-        z_mm=z_bot + wall + BMS_BOSS_LEN_MM / 2.0,
-      ),
-    )
+    let ramp_node = ramp_plate.node.rotate_x(90.0).translate(y=by + bms_r)
+    comp = comp.add_body(reframe_body(ramp_plate, ramp_node))
+  }
 
   // The old gear-bay back rib was a 62 mm-wide plate normal to the drive axis.
   // Printed on the back face it became a horizontal shelf with no support
   // beneath it, so it is removed; the closed drive-bay walls carry the load.
 
   //
-  // Gear-web retention: two side-wall bosses with 45-degree conical tails
-  // (support-free in the back-face print) and M3 heat-set inserts. The gear
-  // web screws through its front face into these bosses.
+  // Gear-web retention: two side-wall bosses anchored to the side walls with
+  // 45-degree triangular wedges (zero mid-air apex in the back-face print) and
+  // M3 heat-set inserts. The gear web screws through its front face into these.
   if geared {
+    let boss_rear_x = lay.web_x0 - GEAR_WEB_BOSS_LEN_MM
+    let boss_r = GEAR_WEB_BOSS_OD_MM / 2.0
+    let boss_inner_y = GEAR_WEB_SCREW_Y_MM - boss_r
+    let boss_wedge_run = pivot_wall_y - boss_inner_y
+    let boss_wedge_z = GEAR_WEB_SCREW_Z_MM - boss_r
     for i in 0..<2 {
       let side_sign = if i == 0 { 1.0 } else { -1.0 }
       let side_tag = if i == 0 { "r" } else { "l" }
@@ -2201,26 +2341,31 @@ fn build_wall_chassis(p : BlindsParams) -> @cad.Component {
           ry_deg=90.0,
         ),
       )
-      let cone = @step_cad.RevolvedProfile::frustum(
-          0.0,
-          GEAR_WEB_BOSS_OD_MM / 2.0,
-          GEAR_WEB_BOSS_OD_MM / 2.0,
+      // 45-degree side-wall wedge growing out of the side wall at `y = ±31 mm`
+      // up to the boss rear face `x = boss_rear_x` (replaces the old conical
+      // tail whose apex started printing in mid-air at layer 134).
+      let wedge = if side_sign > 0.0 {
+        tri_prism(
+          "gear_web_boss_wedge_\{side_tag}",
+          (boss_rear_x, boss_inner_y),
+          (boss_rear_x, pivot_wall_y),
+          (boss_rear_x - boss_wedge_run, pivot_wall_y),
+          boss_wedge_z,
+          GEAR_WEB_BOSS_OD_MM,
+          Some(chassis_part),
         )
-        .as_shape()
-        .with_name("gear_web_boss_cone_\{side_tag}")
-        .rotate_y(90.0)
-        .translate(
-          x=lay.web_x0 - GEAR_WEB_BOSS_LEN_MM - GEAR_WEB_BOSS_OD_MM / 2.0,
-          y=boss_y,
-          z=GEAR_WEB_SCREW_Z_MM,
+      } else {
+        tri_prism(
+          "gear_web_boss_wedge_\{side_tag}",
+          (boss_rear_x, -boss_inner_y),
+          (boss_rear_x - boss_wedge_run, -pivot_wall_y),
+          (boss_rear_x, -pivot_wall_y),
+          boss_wedge_z,
+          GEAR_WEB_BOSS_OD_MM,
+          Some(chassis_part),
         )
-      comp = comp.add_body(
-        @cad.BodyPart::from_scene_node(
-          cone,
-          density=@urdf.Density::petg(),
-          part=Some(chassis_part),
-        ),
-      )
+      }
+      comp = comp.add_body(wedge)
     }
   }
 
@@ -3477,8 +3622,6 @@ fn build_front_cover(p : BlindsParams) -> @cad.Component {
   let z_mid = (z_top + z_bot) / 2.0
   let over = 2.6
   let skirt_back = cover_inner - 10.4
-  let skirt_d = cover_inner + cover_t - skirt_back
-  let skirt_x = (skirt_back + cover_inner + cover_t) / 2.0
   // Print faceplate-down: the flat outer face is on the build plate and the
   // four skirt walls rise vertically, so the shell needs no support.
   let part = printed_part(
@@ -3503,12 +3646,16 @@ fn build_front_cover(p : BlindsParams) -> @cad.Component {
       resolution="0.088 deg (12-bit)",
     ),
   )
-  // Face plate: rounded rectangle, no holes
+  // Face plate: rounded rectangle (6 mm corner fillets prevent bed warping), no holes
   .add_body(
     {
       let face = arc_plate(
         "cover_faceplate",
-        rounded_rect_segments(h_total + 2.0 * over, w + 2.0 * over, 6.0),
+        rounded_rect_segments(
+          h_total + 2.0 * over,
+          w + 2.0 * over,
+          COVER_CORNER_RADIUS_MM,
+        ),
         cover_t,
         [],
         @urdf.Density::petg(),
@@ -3519,56 +3666,34 @@ fn build_front_cover(p : BlindsParams) -> @cad.Component {
       reframe_body(face, node)
     },
   )
-  // Skirt walls overlapping the chassis rim (all clear of vertical cords at X = capstan_axis_x)
+  // Rounded-corner skirt frame overlapping the chassis rim (6 mm outer / 4 mm
+  // inner fillet matching `HB-CHASSIS-01`, all clear of vertical cords).
   .add_body(
-    @cad.BodyPart::box_mm(
-      "cover_skirt_top",
-      skirt_d,
-      w + 2.0 * over,
-      2.0,
-      density=@urdf.Density::petg(),
-      color=matte_white(),
-      x_mm=skirt_x,
-      z_mm=z_top + over - 1.0,
-    ),
-  )
-  .add_body(
-    @cad.BodyPart::box_mm(
-      "cover_skirt_bottom",
-      skirt_d,
-      w + 2.0 * over,
-      2.0,
-      density=@urdf.Density::petg(),
-      color=matte_white(),
-      x_mm=skirt_x,
-      z_mm=z_bot - over + 1.0,
-    ),
-  )
-  .add_body(
-    @cad.BodyPart::box_mm(
-      "cover_skirt_front",
-      skirt_d,
-      2.0,
-      h_total + 2.0 * over,
-      density=@urdf.Density::petg(),
-      color=matte_white(),
-      x_mm=skirt_x,
-      y_mm=half_w + over - 1.0,
-      z_mm=z_mid,
-    ),
-  )
-  .add_body(
-    @cad.BodyPart::box_mm(
-      "cover_skirt_back",
-      skirt_d,
-      2.0,
-      h_total + 2.0 * over,
-      density=@urdf.Density::petg(),
-      color=matte_white(),
-      x_mm=skirt_x,
-      y_mm=-(half_w + over - 1.0),
-      z_mm=z_mid,
-    ),
+    {
+      let skirt_wall = 2.0
+      let skirt_len = cover_inner - skirt_back
+      let skirt = arc_plate(
+        "cover_skirt",
+        rounded_rect_segments(
+          h_total + 2.0 * over,
+          w + 2.0 * over,
+          COVER_CORNER_RADIUS_MM,
+        ),
+        skirt_len,
+        [
+          rounded_rect_segments(
+            h_total + 2.0 * over - 2.0 * skirt_wall,
+            w + 2.0 * over - 2.0 * skirt_wall,
+            COVER_CORNER_RADIUS_MM - skirt_wall,
+          ),
+        ],
+        @urdf.Density::petg(),
+        matte_white(),
+        Some(part),
+      )
+      let node = plate_facing_x(skirt.node, skirt_back).translate(z=z_mid)
+      reframe_body(skirt, node)
+    },
   )
   // Press-fit magnet collars on the cover inner face: same axial magnet
   // position as the previous glue, but a 7.95 mm pocket retains the magnet.
@@ -4301,10 +4426,15 @@ fn build_sun_clamp_hub(p : BlindsParams) -> @cad.Component {
     "HB-SUN-CLAMP-01", "Sun clamp hub: motor-shaft clamp with M2 set screw and hex boss into the sun gear (PETG). Print clamp-body-down",
     "PETG (Matte White)", 0.12,
   ).with_print_bed_orient(@cad.PrintBedOrient::KeepAsIs)
-  let pilot = @step_cad.Cylinder::new(1.6, 3.4)
+  // Radial Ø1.6 mm M2 set-screw pilot hole piercing cleanly from the outside
+  // wall (`y = +3.5 mm`) into the motor-shaft bore (`y = +1.59 mm`).
+  // `rotate_x(90.0)` maps `+Z` to `-Y`, so translating to `y = r_out + 0.5`
+  // spans `y = 0.0 .. r_out + 0.5`.
+  let pilot_len = SUN_CLAMP_BODY_DIAM_MM / 2.0 + 0.5
+  let pilot = @step_cad.Cylinder::new(1.6, pilot_len)
     .with_name("sun_clamp_set_screw_pilot")
     .rotate_x(90.0)
-    .translate(y=2.4, z=-SUN_CLAMP_BODY_LEN_MM / 2.0)
+    .translate(y=pilot_len, z=-SUN_CLAMP_BODY_LEN_MM / 2.0)
   let noop = @step_cad.Cylinder::new(1.0, 1.0)
     .with_name("sun_clamp_noop_cutter")
     .translate(z=1000.0)

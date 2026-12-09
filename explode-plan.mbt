@@ -4,7 +4,7 @@
 // never reconstructed from the exploded STEP. Stack-authored plans pass their
 // declared layers through verbatim; otherwise layers are derived by grouping
 // nodes whose offset vectors coincide. Both paths produce the same schema and
-// are consumed by `scripts/check_explode.py` and `scripts/explode_strip`.
+// are consumed by `scripts/check_explode.py` and `scripts/explode-strip`.
 
 ///|
 fn snap1(v : Double) -> Double {

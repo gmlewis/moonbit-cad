@@ -125,7 +125,7 @@ The `cad` package follows an **intent-based architecture**. Do not revert to eag
     (`moon run scripts/<name>.mbtx`). Note that script-mode resolution pulls
     imports from the registry — it cannot see the local module.
   - **Tools that use the library**: an executable package under `scripts/`
-    importing `gmlewis/cad` (see `scripts/explode_plan/`), run with
+    importing `gmlewis/cad` (see `scripts/explode-plan/`), run with
     `moon run scripts/<name>`.
   Convert an existing Python/shell script only when you are already touching
   it and it has no OCCT/MuJoCo/NumPy dependency. Python remains for
@@ -156,7 +156,7 @@ The `cad` package follows an **intent-based architecture**. Do not revert to eag
   `mcp__solidcraft__screenshot`) as described in `solidcraft-inspect`.
 - `scripts/csg_eval.py <file.step> -o <out.step>`: Evaluates a CSG STEP
   boolean tree into a flat B-Rep through OCCT `DRAWEXE`.
-- `moon run scripts/validate_urdf -- <file.urdf>`: URDF structural and
+- `moon run scripts/validate-urdf -- <file.urdf>`: URDF structural and
   physical checks; `--check-meshes` also verifies referenced mesh files.
 - `./build-part.sh <n>` also runs `scripts/check_supplier_links.py`. Every
   purchased BOM line must have a real supplier and URL in the example's
@@ -167,8 +167,8 @@ The `cad` package follows an **intent-based architecture**. Do not revert to eag
   (generate them with `--posed-parts <dir>`). Uses OCCT `bcommon`; the component collision package
   is the conservative in-library first pass (`--collisions`).
 - Design checks, run on an assembled `Component` through the shared example
-  CLI: `moon run scripts/design_check -- <n> [options]` runs all of them on one
-  example (and `scripts/check_bom` on its build package). The individual flags:
+  CLI: `moon run scripts/design-check -- <n> [options]` runs all of them on one
+  example (and `scripts/check-bom` on its build package). The individual flags:
   - `--audit [--audit-filter TEXT]`: every body's world bounding box and
     mass; errors on a stale placeholder inertia (a body built from a 1 mm
     placeholder and given a new node) and advises on bodies that touch
@@ -182,7 +182,7 @@ The `cad` package follows an **intent-based architecture**. Do not revert to eag
   - Build a plate with `BodyPart::from_scene_node(node, density~, part~)`
     after placing its node, never by replacing `node` on a `box_mm`
     placeholder.
-- `scripts/check_bom [build/<n>]`: cross-checks `bom.csv`, `fasteners.csv`,
+- `scripts/check-bom [build/<n>]`: cross-checks `bom.csv`, `fasteners.csv`,
   and the example's `supplier-links.txt` (links both ways, unit costs, screw
   length against its part number, fastener counts against stock).
 - `scripts/snap <file.step> <name fragment> [--section x|y|z] [--flip]
@@ -297,15 +297,15 @@ generated artifacts are disposable.
   ineffective specs and order regressions are advisory.
 - Every example that emits `exploded.step` also emits `explode-plan.json`
   into `build/<n>/`. Stack-authored plans carry labels,
-  hosts and reasons; `moon run scripts/explode_plan` derives one from the
+  hosts and reasons; `moon run scripts/explode-plan` derives one from the
   declared `explode-offsets.json` for examples exploded from joint
   `ExplodeSpec`s instead of a declared stack (`./build-part.sh` runs it).
   `scripts/check_explode.py` validates every plan, and
-  `moon run scripts/explode_strip` prints the layer strip. Do not restate
+  `moon run scripts/explode-strip` prints the layer strip. Do not restate
   layer order in committed Markdown. `--check-explode` is handled by the
   shared `write_output`.
 - `./test-all.sh` also runs the remaining Python tool tests and
-  `moon run scripts/check_docs` and `scripts/check_explode.py --all`.
+  `moon run scripts/check-docs` and `scripts/check_explode.py --all`.
 - User documentation lives in `README.md`, `ROADMAP.md`, and `docs/`.
 - Development-only reference material lives in the ignored scratch files and is
   not published.
@@ -315,7 +315,7 @@ generated artifacts are disposable.
 - `moon doc` builds a static site from `///` doc comments into
   `_build/doc/<module>/` (one HTML page per source file plus a sidebar and a
   copy of `README.md`). It **never fails** on missing docs, so coverage is
-  enforced separately: `moon run scripts/check_doc_coverage --all` must
+  enforced separately: `moon run scripts/check-doc-coverage --all` must
   print 0 problems. Serve the site locally with `moon doc --serve` (e.g.
   `moon doc --serve --bind 127.0.0.1 --port 3000`) and open the printed URL.
 - `moon ide doc` is the fastest way to inspect API docs from a terminal:

@@ -14,8 +14,8 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 PLAN = REPO / "build" / "14" / "explode-plan.json"
 
-CHECKER_CMD = ["moon", "run", "scripts/check_explode", "--"]
-STRIP = REPO / "scripts" / "explode_strip"
+CHECKER_CMD = ["moon", "run", "scripts/check-explode", "--"]
+STRIP = REPO / "scripts" / "explode-strip"
 
 # build/ is generated (gitignored) and absent on a fresh clone. These tests
 # verify the emitted artifact, so they run only after ./build-part.sh 14.

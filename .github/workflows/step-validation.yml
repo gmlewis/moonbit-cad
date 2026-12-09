@@ -36,7 +36,7 @@ jobs:
         run: moon update
 
       - name: validator self-test
-        run: moon test scripts/validate_step
+        run: moon test scripts/validate-step
 
       - name: generate example STEP and URDF files
         run: |
@@ -47,12 +47,12 @@ jobs:
           done
 
       - name: validate generated STEP files (syntax and topology)
-        run: moon run scripts/validate_step -- --no-mesh /tmp/cad-fixtures/*.step
+        run: moon run scripts/validate-step -- --no-mesh /tmp/cad-fixtures/*.step
 
       - name: validate generated URDF files
         run: |
           for f in /tmp/cad-fixtures/*.urdf; do
-            moon run scripts/validate_urdf -- "$f"
+            moon run scripts/validate-urdf -- "$f"
           done
 
   deep:
@@ -81,7 +81,7 @@ jobs:
         run: moon update
 
       - name: validator self-test
-        run: moon test scripts/validate_step
+        run: moon test scripts/validate-step
 
       - name: generate example STEP and URDF files
         run: |
@@ -92,7 +92,7 @@ jobs:
           done
 
       - name: validate generated STEP files (including tessellation)
-        run: moon run scripts/validate_step -- /tmp/cad-fixtures/*.step
+        run: moon run scripts/validate-step -- /tmp/cad-fixtures/*.step
 
       - name: generate ROS bundles and validate mesh references
         run: |
@@ -103,6 +103,6 @@ jobs:
             urdf="$(find "$bundle" -name '*.urdf' -print -quit)"
             test -n "$urdf"
             package_root="$(dirname "$(dirname "$urdf")")"
-            moon run scripts/validate_urdf -- \
+            moon run scripts/validate-urdf -- \
               --check-meshes --package-root "$package_root" "$urdf"
           done

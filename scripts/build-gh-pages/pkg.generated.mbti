@@ -1,0 +1,22 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "gmlewis/cad/scripts/build-gh-pages"
+
+// Values
+
+// Errors
+type BuildError
+
+// Types and methods
+type Card
+
+type CliArgs
+
+type PendingWork
+
+type Sha256
+
+type WorkerResult
+
+// Type aliases
+
+// Traits

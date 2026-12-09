@@ -14,7 +14,7 @@ Verify the outputs:
 
 ```bash
 python3 scripts/validate_step.py --no-mesh build/01/assembly.step
-moon run scripts/validate_urdf -- --check-meshes build/01/bundle/urdf/wheel_gearbox_casing.urdf
+moon run scripts/validate-urdf -- --check-meshes build/01/bundle/urdf/wheel_gearbox_casing.urdf
 python3 scripts/check_supplier_links.py build/01
 ```
 

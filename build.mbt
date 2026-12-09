@@ -1861,9 +1861,9 @@ pub fn Component::build_manifest(
   out = out +
     "python3 scripts/validate_step.py --no-mesh bundle/parts/<part>.step\n"
   out = out +
-    "moon run scripts/validate_urdf -- --check-meshes bundle/urdf/*.urdf\n"
+    "moon run scripts/validate-urdf -- --check-meshes bundle/urdf/*.urdf\n"
   out = out +
-    "moon run scripts/validate_control -- control.yaml bundle/urdf/*.urdf --pins pins.csv\n"
+    "moon run scripts/validate-control -- control.yaml bundle/urdf/*.urdf --pins pins.csv\n"
   out = out + "```\n"
 
   //

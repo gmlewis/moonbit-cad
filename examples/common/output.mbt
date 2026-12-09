@@ -65,7 +65,7 @@ pub(all) struct OutputPaths {
   rl_task : Bool
   /// True when `--collisions` was passed; analyze placed parts for unintended overlaps.
   collisions : Bool
-  /// True when `--validate` was passed; run scripts/validate_step.py --no-mesh and scripts/validate_urdf on the generated outputs.
+  /// True when `--validate` was passed; run scripts/validate_step.py --no-mesh and scripts/validate-urdf on the generated outputs.
   validate : Bool
   /// True when `--validate-meshes` was passed; with `--validate`, also check the URDF bundle meshes (requires `--bundle`).
   validate_meshes : Bool
@@ -437,7 +437,7 @@ pub fn with_output_args(spec : Map[String, @cli.Arg]) -> Map[String, @cli.Arg] {
   spec.set(
     "validate",
     @cli.flag(
-      help="Run scripts/validate_step.py --no-mesh and scripts/validate_urdf on the generated STEP and URDF",
+      help="Run scripts/validate_step.py --no-mesh and scripts/validate-urdf on the generated STEP and URDF",
     ),
   )
   spec.set(
@@ -1488,7 +1488,7 @@ pub async fn write_output(
       robot.write_urdf(Some(urdf_path), checked=true)
     }
     let urdf_args : Array[String] = [
-      "run", "scripts/validate_urdf", "--", urdf_path,
+      "run", "scripts/validate-urdf", "--", urdf_path,
     ]
     if output.validate_meshes {
       urdf_args.push("--check-meshes")
@@ -1519,7 +1519,7 @@ pub async fn write_output(
         }
         if output.check_explode {
           let code = @process.run("moon", [
-            "run", "scripts/check_explode", "--", dir,
+            "run", "scripts/check-explode", "--", dir,
           ])
           if code != 0 {
             @cli.eprintln("error: explode plan validation failed")

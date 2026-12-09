@@ -19,7 +19,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent
-CHECKER_CMD = ["moon", "run", "scripts/check_explode", "--"]
+CHECKER_CMD = ["moon", "run", "scripts/check-explode", "--"]
 
 
 def layer(index, label, lo, hi, *, gap=10.0, host=None, slide=None, side=1):

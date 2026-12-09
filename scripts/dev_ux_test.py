@@ -25,7 +25,7 @@ class ToolingTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             (Path(tmp) / "explode-plan.json").write_text(json.dumps(plan))
             return subprocess.run(
-                ["moon", "run", "scripts/check_explode", "--", tmp],
+                ["moon", "run", "scripts/check-explode", "--", tmp],
                 capture_output=True,
                 text=True,
                 cwd=str(REPO),
@@ -198,16 +198,16 @@ class ToolingTest(unittest.TestCase):
     def test_all_repos_have_the_checker_tool(self):
         for repo in self.siblings():
             self.assertTrue(
-                (repo / "scripts" / "check_doc_coverage" / "main.mbt").is_file(),
+                (repo / "scripts" / "check-doc-coverage" / "main.mbt").is_file(),
                 repo.name,
             )
 
     def test_all_repos_wire_a_repo_wide_doc_coverage_gate(self):
         for repo in self.siblings():
             text = (repo / "test-all.sh").read_text(encoding="utf-8")
-            self.assertIn("check_doc_coverage", text, repo.name)
+            self.assertIn("check-doc-coverage", text, repo.name)
             line = next(
-                (l for l in text.splitlines() if "check_doc_coverage" in l),
+                (l for l in text.splitlines() if "check-doc-coverage" in l),
                 "",
             )
             self.assertIn("--all", line, repo.name + ": " + line)

@@ -12,8 +12,8 @@ python3 scripts/explode_wiring_test.py
 python3 scripts/plan_files_test.py
 python3 scripts/plan_outputs_test.py
 python3 scripts/dev_ux_test.py
-moon run scripts/check_doc_coverage --all
+moon run scripts/check-doc-coverage --all
 python3 scripts/lqr_model_test.py
 python3 scripts/simulate_test.py
-moon run scripts/check_docs
-moon run scripts/check_explode -- --all
+moon run scripts/check-docs
+moon run scripts/check-explode -- --all

@@ -815,7 +815,7 @@ pub async fn run_gearbox_cli(defaults : GearboxConfig) -> Unit {
         }
         if output.check_explode {
           let code = @process.run("moon", [
-            "run", "scripts/check_explode", "--", dir,
+            "run", "scripts/check-explode", "--", dir,
           ])
           if code != 0 {
             @cli.eprintln("error: explode plan validation failed")
