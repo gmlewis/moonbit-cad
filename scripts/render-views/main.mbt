@@ -33,7 +33,8 @@ async fn convert_step_to_sc(
   out_sc : String,
 ) -> Bool {
   let code = @process.run(tool, [
-    "run", "--in", step, "--save", out_sc, "--validation", "off", "--quiet",
+    "--max-file-size", "2GB", "run", "--in", step, "--save", out_sc, "--validation",
+    "off", "--quiet",
   ]) catch {
     _ => return false
   }
@@ -52,8 +53,8 @@ async fn render_one(
   let tmp = out + ".tmp"
   let _ = @process.run("rm", ["-f", tmp]) catch { _ => 0 }
   let (code, _, stderr) = @process.collect_output(tool, [
-    "snapshot", "--in", input, "--out", tmp, "--view", view, "--no-grid", "--no-axes",
-    "--width", width, "--height", height,
+    "--max-file-size", "2GB", "snapshot", "--in", input, "--out", tmp, "--view",
+    view, "--no-grid", "--no-axes", "--width", width, "--height", height,
   ]) catch {
     err => {
       println("warning: could not run solidcraft-cli: \{err}")
