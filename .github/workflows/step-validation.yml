@@ -35,12 +35,8 @@ jobs:
       - name: moon update
         run: moon update
 
-      - name: validator syntax
-        run: |
-          python3 -m py_compile \
-            scripts/validate_step.py \
-            scripts/validate_urdf.py \
-            scripts/validate_control.py
+      - name: validator self-test
+        run: moon test scripts/validate_step
 
       - name: generate example STEP and URDF files
         run: |
@@ -51,12 +47,12 @@ jobs:
           done
 
       - name: validate generated STEP files (syntax and topology)
-        run: python3 scripts/validate_step.py --no-mesh /tmp/cad-fixtures/*.step
+        run: moon run scripts/validate_step -- --no-mesh /tmp/cad-fixtures/*.step
 
       - name: validate generated URDF files
         run: |
           for f in /tmp/cad-fixtures/*.urdf; do
-            python3 scripts/validate_urdf.py "$f"
+            moon run scripts/validate_urdf -- "$f"
           done
 
   deep:
@@ -84,12 +80,8 @@ jobs:
       - name: moon update
         run: moon update
 
-      - name: validator syntax
-        run: |
-          python3 -m py_compile \
-            scripts/validate_step.py \
-            scripts/validate_urdf.py \
-            scripts/validate_control.py
+      - name: validator self-test
+        run: moon test scripts/validate_step
 
       - name: generate example STEP and URDF files
         run: |
@@ -100,7 +92,7 @@ jobs:
           done
 
       - name: validate generated STEP files (including tessellation)
-        run: python3 scripts/validate_step.py /tmp/cad-fixtures/*.step
+        run: moon run scripts/validate_step -- /tmp/cad-fixtures/*.step
 
       - name: generate ROS bundles and validate mesh references
         run: |
@@ -111,6 +103,6 @@ jobs:
             urdf="$(find "$bundle" -name '*.urdf' -print -quit)"
             test -n "$urdf"
             package_root="$(dirname "$(dirname "$urdf")")"
-            python3 scripts/validate_urdf.py \
+            moon run scripts/validate_urdf -- \
               --check-meshes --package-root "$package_root" "$urdf"
           done

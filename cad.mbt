@@ -248,7 +248,7 @@
 ///
 /// ```bash
 /// python3 scripts/validate_step.py --no-mesh model.step
-/// python3 scripts/validate_urdf.py --check-meshes model.urdf
+/// moon run scripts/validate_urdf -- --check-meshes model.urdf
 /// python3 scripts/render_step.py model.step preview.png
 /// python3 scripts/render_solidcraft.py model.step preview-shaded.png
 /// ```

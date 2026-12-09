@@ -65,7 +65,7 @@ pub(all) struct OutputPaths {
   rl_task : Bool
   /// True when `--collisions` was passed; analyze placed parts for unintended overlaps.
   collisions : Bool
-  /// True when `--validate` was passed; run scripts/validate_step.py --no-mesh and validate_urdf.py on the generated outputs.
+  /// True when `--validate` was passed; run scripts/validate_step.py --no-mesh and scripts/validate_urdf on the generated outputs.
   validate : Bool
   /// True when `--validate-meshes` was passed; with `--validate`, also check the URDF bundle meshes (requires `--bundle`).
   validate_meshes : Bool
@@ -437,7 +437,7 @@ pub fn with_output_args(spec : Map[String, @cli.Arg]) -> Map[String, @cli.Arg] {
   spec.set(
     "validate",
     @cli.flag(
-      help="Run scripts/validate_step.py --no-mesh and validate_urdf.py on the generated STEP and URDF",
+      help="Run scripts/validate_step.py --no-mesh and scripts/validate_urdf on the generated STEP and URDF",
     ),
   )
   spec.set(

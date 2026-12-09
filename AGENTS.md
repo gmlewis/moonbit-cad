@@ -156,8 +156,8 @@ The `cad` package follows an **intent-based architecture**. Do not revert to eag
   `mcp__solidcraft__screenshot`) as described in `solidcraft-inspect`.
 - `scripts/csg_eval.py <file.step> -o <out.step>`: Evaluates a CSG STEP
   boolean tree into a flat B-Rep through OCCT `DRAWEXE`.
-- `scripts/validate_urdf.py <file.urdf>`: URDF structural and physical checks;
-  `--check-meshes` also verifies referenced mesh files.
+- `moon run scripts/validate_urdf -- <file.urdf>`: URDF structural and
+  physical checks; `--check-meshes` also verifies referenced mesh files.
 - `./build-part.sh <n>` also runs `scripts/check_supplier_links.py`. Every
   purchased BOM line must have a real supplier and URL in the example's
   `supplier-links.txt`; follow `.claude/skills/sourcing-parts/SKILL.md` when

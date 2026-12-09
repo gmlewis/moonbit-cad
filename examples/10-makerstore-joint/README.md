@@ -9,7 +9,7 @@ it exercises the part wrappers and the BOM/bundle path.
 ./run-example.sh 10 --out /tmp/makerstore-joint.step
 ./run-example.sh 10 --bundle /tmp/makerstore-joint-bundle
 ./run-example.sh 10 --package /tmp/makerstore-joint-package
-python3 scripts/validate_urdf.py /tmp/makerstore-joint-bundle --check-meshes
+moon run scripts/validate_urdf -- /tmp/makerstore-joint-bundle/urdf/l_plate.urdf --check-meshes
 ```
 
 `./run-example.sh 10 --help` lists the flags. Supplier rows live in

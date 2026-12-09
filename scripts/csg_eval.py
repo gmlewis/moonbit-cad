@@ -29,8 +29,41 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import validate_step as v  # noqa: E402
+def split_statements(text: str) -> list[str]:
+    """Split on semicolons outside strings and comments."""
+    statements: list[str] = []
+    start = 0
+    i = 0
+    n = len(text)
+    while i < n:
+        c = text[i]
+        if c == "'":
+            i += 1
+            while i < n:
+                if text[i] == "'":
+                    if i + 1 < n and text[i + 1] == "'":
+                        i += 2
+                        continue
+                    i += 1
+                    break
+                i += 1
+        elif c == "/" and i + 1 < n and text[i + 1] == "*":
+            i += 2
+            while i < n:
+                if text[i] == "*" and i + 1 < n and text[i + 1] == "/":
+                    i += 2
+                    break
+                i += 1
+        elif c == ";":
+            statements.append(text[start:i])
+            i += 1
+            start = i
+        else:
+            i += 1
+    tail = text[start:]
+    if tail.strip():
+        statements.append(tail)
+    return statements
 
 DRAW_OP = {
     ".UNION.": "bfuse",
@@ -78,7 +111,7 @@ class Step:
 def parse_records(text: str) -> dict[int, Entity]:
     """Parses the ``#id=ENTITY(...)`` records of a STEP data section."""
     records: dict[int, Entity] = {}
-    for stmt in v.split_statements(text):
+    for stmt in split_statements(text):
         m = ENTITY_RE.match(stmt)
         if not m:
             continue
@@ -157,6 +190,34 @@ def csg_roots(records: dict[int, Entity]) -> list[int]:
                 f"CSG_SOLID #{entity.id} has {len(args)} arguments, expected 2"
             )
         roots.append(ref_of(args[1]))
+    return roots
+
+
+def standalone_solid_roots(
+    records: dict[int, Entity], csg_root_ids: list[int]
+) -> list[int]:
+    """Returns top-level non-CSG solid leaves (referenced by
+    ADVANCED_BREP_SHAPE_REPRESENTATION and not already inside a CSG tree)."""
+    used_in_csg: set[int] = set()
+    for root in csg_root_ids:
+        for step in evaluation_plan(records, root):
+            used_in_csg.add(step.ref)
+    roots: list[int] = []
+    seen: set[int] = set()
+    for eid in sorted(records):
+        entity = records[eid]
+        if entity.type != "ADVANCED_BREP_SHAPE_REPRESENTATION":
+            continue
+        for ref in _refs(entity.text):
+            target = records.get(ref)
+            if (
+                target is not None
+                and target.type in SOLID_TYPES
+                and ref not in used_in_csg
+                and ref not in seen
+            ):
+                seen.add(ref)
+                roots.append(ref)
     return roots
 
 
@@ -269,7 +330,7 @@ def _find_context(records: dict[int, Entity]) -> int:
 
 def file_schema(text: str) -> str:
     """Returns the schema argument list, e.g. ``('AUTOMOTIVE_DESIGN {...}')``."""
-    for stmt in v.split_statements(text):
+    for stmt in split_statements(text):
         if stmt.strip().upper().startswith("FILE_SCHEMA"):
             i = stmt.find("(")
             j = stmt.rfind(")")
@@ -313,16 +374,16 @@ def preserve_input_header(input_text: str, output_path: Path) -> None:
 # The largest per-coordinate bounding-box difference accepted when matching an
 # evaluated solid to its source layer. A disjoint layer's evaluated bbox equals
 # its nominal bbox to within the boolean tolerance; a fused solid matches no
-# single layer and is therefore left uncolored.
+# single layer and is therefore left uncoloured.
 COLOR_MATCH_TOL_MM = 0.5
 
 
 def _shape_bbox(shape) -> list[float] | None:
     """Returns [x0, x1, y0, y1, z0, z1] for a shape, or None when empty.
 
-    ``AddOptimal`` is required for color matching: smooth B-spline walls can
-    inflate the conservative ``Add`` box by millimeters, so a valid one-solid-
-    per-layer compound would otherwise fail the 0.5 mm match and lose colors.
+    ``AddOptimal`` is required for colour matching: smooth B-spline walls can
+    inflate the conservative ``Add`` box by millimetres, so a valid one-solid-
+    per-layer compound would otherwise fail the 0.5 mm match and lose colours.
     """
     from OCP.Bnd import Bnd_Box
     from OCP.BRepBndLib import BRepBndLib
@@ -348,13 +409,13 @@ def _solid_count(shape) -> int:
 
 
 def colorize_output(output_path: Path, layers_path: Path) -> bool:
-    """Restores per-solid presentation colors from the layer records.
+    """Restores per-solid presentation colours from the layer records.
 
     ``testwritestep`` drops presentation styles. When the evaluated result is a
     disjoint compound with one solid per source layer, the layer records let us
-    match each solid by bounding box and re-emit the STEP with XCAF colors.
-    Returns True when the file was recolored. Missing OCP, a solid/layer count
-    mismatch, or an ambiguous match leaves the uncolored file unchanged.
+    match each solid by bounding box and re-emit the STEP with XCAF colours.
+    Returns True when the file was recoloured. Missing OCP, a solid/layer count
+    mismatch, or an ambiguous match leaves the uncoloured file unchanged.
     """
     try:
         from OCP.BRepBndLib import BRepBndLib  # noqa: F401
@@ -552,6 +613,9 @@ def write_leaf(
 def _solidcraft_tool() -> str | None:
     if os.environ.get("CSG_EVAL_BACKEND", "").lower() == "occt":
         return None
+    home_bin = Path.home() / "tools" / "bin" / "solidcraft-cli"
+    if home_bin.is_file() and os.access(home_bin, os.X_OK):
+        return str(home_bin)
     return shutil.which("solidcraft-cli")
 
 
@@ -976,14 +1040,18 @@ def evaluate(
     records = parse_records(text)
     roots = csg_roots(records)
     if not roots:
-        raise CsgEvalError(
-            "no CSG_SOLID found; generate the file with Design::to_csg_step()"
-        )
+        # A design with no booleans has nothing to evaluate: to_csg_step()
+        # already emitted ordinary flat B-Reps for its leaves. Pass the design's
+        # own STEP through unchanged so --eval works for every design, not only
+        # those containing a boolean tree. No kernel is needed in this case.
+        shutil.copy2(input_path, output_path)
+        return "no CSG_SOLID: design has no booleans; passed through the flat B-Rep unchanged\n"
+    all_roots = roots + standalone_solid_roots(records, roots)
     context_ref = _find_context(records)
     schema = file_schema(text)
 
     sc_out = evaluate_with_solidcraft(
-        text, records, roots, context_ref, schema, output_path, timeout, layers_path
+        text, records, all_roots, context_ref, schema, output_path, timeout, layers_path
     )
     if sc_out is not None:
         return sc_out
@@ -993,6 +1061,7 @@ def evaluate(
         raise CsgEvalError(
             "neither solidcraft-cli nor occt-draw / DRAWEXE is on PATH"
         )
+    roots = all_roots
 
     with tempfile.TemporaryDirectory(prefix="csg-eval-") as tmp:
         tmpdir = Path(tmp)
@@ -1290,8 +1359,8 @@ def main(argv: list[str] | None = None) -> int:
         type=Path,
         default=None,
         help=(
-            "JSON records of the source layers (name, color, bounding box); "
-            "restores per-solid colors when the result is a disjoint compound"
+            "JSON records of the source layers (name, colour, bounding box); "
+            "restores per-solid colours when the result is a disjoint compound"
         ),
     )
     parser.add_argument(

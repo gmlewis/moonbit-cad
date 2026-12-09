@@ -630,6 +630,45 @@ const CELL_RETAINER_CENTER_Y_MM : Double = -15.0
 const CELL_RETAINER_BOTTOM_Z_MM : Double = -30.8
 
 ///|
+/// Print-only internal micro-fissure channel diameter (`print_cutters`, Ø0.5 mm
+/// blind vertical voids) that force OrcaSlicer / Bambu Studio to wrap
+/// continuous concentric solid perimeter walls across high-stress Z-layer seams.
+const FISSURE_DIAM_MM : Double = 0.5
+
+///|
+/// Blind-end skin margin kept above and below each enclosed micro-fissure
+/// channel so the void never breaks through an exterior face.
+const FISSURE_END_MARGIN_MM : Double = 1.0
+
+///|
+/// Overlap used when fusing stepped bosses/pins into their base plate before
+/// applying print-only micro-fissure cutters so OCCT produces one watertight
+/// `BREP_WITH_VOIDS` solid.
+const PRINT_FUSE_OVERLAP_MM : Double = 0.2
+
+///|
+/// Carrier plate mid-web fissure circle radius (midway between the Ø7.9 mm
+/// central socket `r = 3.95` and the Ø24 mm planet pin circle `r = 12.0`).
+const CARRIER_WEB_FISSURE_RADIUS_MM : Double = 8.0
+
+///|
+/// Carrier hub journal-to-hex-nose fissure circle radius (inside alternating
+/// 6 mm hex corners `r_corner = 3.464`, clearing both the Ø2.6 mm M3 pilot
+/// `r = 1.3` and the hex walls).
+const CARRIER_HUB_FISSURE_RADIUS_MM : Double = 2.35
+
+///|
+/// Drive wheel core torque-ring fissure circle radius (clears the 6.2 mm hex
+/// bore, the 5010 Ø3.2 mm bolt pattern at 45/135/225/315 deg, and the Ø22 mm
+/// O-ring groove root `r = 11.0`).
+const WHEEL_CORE_FISSURE_RADIUS_MM : Double = 7.5
+
+///|
+/// Drive wheel geared hub-seam fissure circle radius (clears the Ø5.95 mm
+/// magnet pocket `r = 2.975` and the Ø14 mm hub OD `r = 7.0`).
+const WHEEL_HUB_FISSURE_RADIUS_MM : Double = 5.0
+
+///|
 /// Top of the pod (the chassis top wall's outside face).
 const POD_TOP_Z_MM : Double = 30.0
 
@@ -2469,44 +2508,58 @@ fn build_carrier(p : BlindsParams) -> @cad.Component {
     "PETG (Matte White)", 0.28,
   ).with_print_bed_orient(@cad.PrintBedOrient::RotateDeg(180.0, 0.0, 0.0))
 
-  let mut comp = @cad.Component::new(
-      "carrier",
-      description="Printed planet carrier plate with integral pins, plus a press-fit Ø8 bearing journal / 6 mm hex drive hub",
-    )
-    .with_part(plate_part)
-    // Plate with a central socket for the press-fit output hub.
-    .add_body(
-      arc_plate(
-        "carrier_plate",
-        circle_segments_at(CARRIER_PLATE_DIAM_MM, 0.0, 0.0),
-        CARRIER_PLATE_THICK_MM,
-        [circle_segments_at(CARRIER_SOCKET_DIAM_MM, 0.0, 0.0)],
-        @urdf.Density::petg(),
-        carrier_green(),
-        Some(plate_part),
-      ),
-    )
-    // Two-layer bridging membrane across the bottom of the socket. Printed
-    // plate-down it is the top of the print, so the slicer bridges the small
-    // Ø7.9 mm opening; after flipping, it is the floor the press-fit hub
-    // spigot stops against. The 2 mm annular land overlaps the plate for a
-    // fused seam.
-    .add_body(
-      arc_plate(
-        "carrier_socket_membrane",
-        circle_segments_at(
-          CARRIER_SOCKET_DIAM_MM + 2.0 * CARRIER_SOCKET_MEMBRANE_LAND_MM,
-          0.0,
-          0.0,
-        ),
-        CARRIER_SOCKET_MEMBRANE_MM,
-        [],
-        @urdf.Density::petg(),
-        carrier_green(),
-        Some(plate_part),
-      ),
-    )
-
+  let plate_body = arc_plate(
+    "carrier_plate",
+    circle_segments_at(CARRIER_PLATE_DIAM_MM, 0.0, 0.0),
+    CARRIER_PLATE_THICK_MM,
+    [circle_segments_at(CARRIER_SOCKET_DIAM_MM, 0.0, 0.0)],
+    @urdf.Density::petg(),
+    carrier_green(),
+    Some(plate_part),
+  )
+  // Two-layer bridging membrane across the bottom of the socket. Printed
+  // plate-down it is the top of the print, so the slicer bridges the small
+  // Ø7.9 mm opening; after flipping, it is the floor the press-fit hub
+  // spigot stops against. The 2 mm annular land overlaps the plate for a
+  // fused seam.
+  let membrane_body = arc_plate(
+    "carrier_socket_membrane",
+    circle_segments_at(
+      CARRIER_SOCKET_DIAM_MM + 2.0 * CARRIER_SOCKET_MEMBRANE_LAND_MM,
+      0.0,
+      0.0,
+    ),
+    CARRIER_SOCKET_MEMBRANE_MM,
+    [],
+    @urdf.Density::petg(),
+    carrier_green(),
+    Some(plate_part),
+  )
+  let carrier_nodes : Array[@step_cad.SceneNode] = [
+    plate_body.node,
+    membrane_body.node,
+  ]
+  let carrier_inertials : Array[@urdf.Inertial] = [
+    plate_body.inertial,
+    membrane_body.inertial,
+  ]
+  let carrier_collisions : Array[@urdf.Collision] = []
+  for c in plate_body.collisions {
+    carrier_collisions.push(c)
+  }
+  // Print-only internal micro-fissure channels (`print_cutters`, Ø0.5 mm blind
+  // vertical voids):
+  // - 4 coaxial pin-to-plate seam fissures spanning from inside each planet pin
+  //   (z = -5.0 mm) across the z = 0 Z-layer seam deep into the carrier plate
+  //   (z = +2.5 mm), replacing sparse infill with continuous solid perimeter
+  //   walls so radial gear-mesh shear cannot snap the cantilevered pins off.
+  // - 4 mid-web torque fissures at 45/135/225/315 deg on r = 8.0 mm linking
+  //   the planet pins to the central hub socket.
+  let carrier_fissures : Array[@step_cad.SceneNode] = []
+  let pin_fissure_h = CARRIER_PIN_LEN_MM +
+    CARRIER_PLATE_THICK_MM -
+    2.0 * FISSURE_END_MARGIN_MM
+  let web_fissure_h = CARRIER_PLATE_THICK_MM - 2.0 * FISSURE_END_MARGIN_MM
   for i in 0..<4 {
     let a = i.to_double() * (@math.PI / 2.0)
     let px = CARRIER_PIN_RADIUS_MM * @math.cos(a)
@@ -2514,32 +2567,67 @@ fn build_carrier(p : BlindsParams) -> @cad.Component {
     // Integral 0.6 mm standoff collar at each pin base: contacts ONLY the
     // stationary MR74-2RS inner race (Ø4..5.2 mm) so the carrier plate keeps
     // its 0.6 mm axial clearance from the sun and planet gear faces.
-    comp = comp
-      .add_body(
-        @cad.BodyPart::cylinder_mm(
-          "carrier_pin_standoff_\{i}",
-          CARRIER_STANDOFF_DIAM_MM,
-          CARRIER_STANDOFF_HEIGHT_MM,
-          density=@urdf.Density::petg(),
-          color=carrier_green(),
-          x_mm=px,
-          y_mm=py,
-          z_mm=-CARRIER_STANDOFF_HEIGHT_MM / 2.0,
-        ).with_part(plate_part),
-      )
-      .add_body(
-        @cad.BodyPart::cylinder_mm(
-          "carrier_pin_\{i}",
-          CARRIER_PIN_DIAM_MM,
-          CARRIER_PIN_LEN_MM,
-          density=@urdf.Density::petg(),
-          color=carrier_green(),
-          x_mm=px,
-          y_mm=py,
-          z_mm=-CARRIER_PIN_LEN_MM / 2.0,
-        ).with_part(plate_part),
-      )
+    // Overlap 0.2 mm into the plate (`z = 0..+0.2`) so OCCT fuses cleanly.
+    let standoff_len = CARRIER_STANDOFF_HEIGHT_MM + PRINT_FUSE_OVERLAP_MM
+    let standoff_body = @cad.BodyPart::cylinder_mm(
+      "carrier_pin_standoff_\{i}",
+      CARRIER_STANDOFF_DIAM_MM,
+      standoff_len,
+      density=@urdf.Density::petg(),
+      color=carrier_green(),
+      x_mm=px,
+      y_mm=py,
+      z_mm=-CARRIER_STANDOFF_HEIGHT_MM + standoff_len / 2.0,
+    )
+    let pin_len = CARRIER_PIN_LEN_MM + PRINT_FUSE_OVERLAP_MM
+    let pin_body = @cad.BodyPart::cylinder_mm(
+      "carrier_pin_\{i}",
+      CARRIER_PIN_DIAM_MM,
+      pin_len,
+      density=@urdf.Density::petg(),
+      color=carrier_green(),
+      x_mm=px,
+      y_mm=py,
+      z_mm=-CARRIER_PIN_LEN_MM + pin_len / 2.0,
+    )
+    carrier_nodes.push(standoff_body.node)
+    carrier_nodes.push(pin_body.node)
+    carrier_inertials.push(standoff_body.inertial)
+    carrier_inertials.push(pin_body.inertial)
+    for c in pin_body.collisions {
+      carrier_collisions.push(c)
+    }
+    carrier_fissures.push(
+      @step_cad.Cylinder::new(FISSURE_DIAM_MM, pin_fissure_h)
+      .with_name("carrier_fissure_pin_\{i}")
+      .translate(x=px, y=py, z=-CARRIER_PIN_LEN_MM + FISSURE_END_MARGIN_MM),
+    )
+    let wa = (45.0 + 90.0 * i.to_double()) * @math.PI / 180.0
+    carrier_fissures.push(
+      @step_cad.Cylinder::new(FISSURE_DIAM_MM, web_fissure_h)
+      .with_name("carrier_fissure_web_\{i}")
+      .translate(
+        x=CARRIER_WEB_FISSURE_RADIUS_MM * @math.cos(wa),
+        y=CARRIER_WEB_FISSURE_RADIUS_MM * @math.sin(wa),
+        z=FISSURE_END_MARGIN_MM,
+      ),
+    )
   }
+  let carrier_monolith : @cad.BodyPart = {
+    ..plate_body,
+    node: @step_cad.union_all(carrier_nodes, name="carrier_plate").with_color(
+      carrier_green(),
+    ),
+    inertial: @urdf.Inertial::combine(carrier_inertials),
+    collisions: carrier_collisions,
+    print_cutters: carrier_fissures,
+  }.with_part(plate_part)
+  let comp = @cad.Component::new(
+      "carrier",
+      description="Printed planet carrier plate with integral pins, plus a press-fit Ø8 bearing journal / 6 mm hex drive hub",
+    )
+    .with_part(plate_part)
+    .add_body(carrier_monolith)
 
   // `HB-CARRIER-HUB-01` is attached in `build_home_blinds` as its own child
   // link so the exploded view separates the press-fit hub from the plate.
@@ -2649,16 +2737,77 @@ fn build_carrier_hub(p : BlindsParams) -> @cad.Component {
     "HB-CARRIER-HUB-01", "Carrier output hub: Ø7.95 mm bearing journal with Ø7.9 mm press-fit spigot and 6 mm hex drive nose (PETG). Print journal-down",
     "PETG (Matte White)", 0.14,
   ).with_print_bed_orient(@cad.PrintBedOrient::KeepAsIs)
+  let journal_body = @cad.BodyPart::cylinder_mm(
+    "carrier_bearing_journal",
+    CARRIER_JOURNAL_DIAM_MM,
+    hub_journal_len,
+    density=@urdf.Density::petg(),
+    color=carrier_hub_lime(),
+    z_mm=hub_journal_bottom_z + hub_journal_len / 2.0,
+  ).with_part(hub_part)
   let hex_nose = arc_plate(
       "carrier_hex_nose",
       hex_segments(CARRIER_HEX_AF_MM),
-      hex_nose_len,
+      hex_nose_len + PRINT_FUSE_OVERLAP_MM,
       [circle_segments_at(M3_PILOT_DIAM_MM, 0.0, 0.0)],
       @urdf.Density::petg(),
       carrier_hub_lime(),
       Some(hub_part),
     )
-    |> with_translation(z=wheel_back_local_z)
+    |> with_translation(z=wheel_back_local_z - PRINT_FUSE_OVERLAP_MM)
+  // Print-only internal micro-fissure channels (`print_cutters`, Ø0.5 mm blind
+  // vertical voids):
+  // - 3 alternating hex-corner seam fissures at 0/120/240 deg on r = 2.35 mm
+  //   spanning from deep inside the Ø7.95 mm journal across the step-down
+  //   Z-layer seam up into the 6 mm hex drive nose.
+  // - 1 coaxial center fissure inside the solid lower journal below the M3 pilot.
+  let hub_fissures : Array[@step_cad.SceneNode] = []
+  let hub_seam_z0 = hub_journal_bottom_z + FISSURE_END_MARGIN_MM
+  let hub_seam_h = wheel_back_local_z +
+    hex_nose_len -
+    FISSURE_END_MARGIN_MM -
+    hub_seam_z0
+  if hub_seam_h > 2.0 {
+    for i in 0..<3 {
+      let a = i.to_double() * (2.0 * @math.PI / 3.0)
+      hub_fissures.push(
+        @step_cad.Cylinder::new(FISSURE_DIAM_MM, hub_seam_h)
+        .with_name("carrier_hub_fissure_seam_\{i}")
+        .translate(
+          x=CARRIER_HUB_FISSURE_RADIUS_MM * @math.cos(a),
+          y=CARRIER_HUB_FISSURE_RADIUS_MM * @math.sin(a),
+          z=hub_seam_z0,
+        ),
+      )
+    }
+  }
+  let journal_center_h = wheel_back_local_z -
+    FISSURE_END_MARGIN_MM -
+    hub_seam_z0
+  if journal_center_h > 2.0 {
+    hub_fissures.push(
+      @step_cad.Cylinder::new(FISSURE_DIAM_MM, journal_center_h)
+      .with_name("carrier_hub_fissure_center")
+      .translate(z=hub_seam_z0),
+    )
+  }
+  let hub_collisions : Array[@urdf.Collision] = []
+  for c in journal_body.collisions {
+    hub_collisions.push(c)
+  }
+  for c in hex_nose.collisions {
+    hub_collisions.push(c)
+  }
+  let hub_monolith : @cad.BodyPart = {
+    ..journal_body,
+    node: @step_cad.union_all(
+      [journal_body.node, hex_nose.node],
+      name="carrier_bearing_journal",
+    ).with_color(carrier_hub_lime()),
+    inertial: @urdf.Inertial::combine([journal_body.inertial, hex_nose.inertial]),
+    collisions: hub_collisions,
+    print_cutters: hub_fissures,
+  }.with_part(hub_part)
 
   //
   @cad.Component::new(
@@ -2666,17 +2815,7 @@ fn build_carrier_hub(p : BlindsParams) -> @cad.Component {
     description="Carrier output hub: bearing journal, press-fit spigot, and 6 mm hex drive nose",
   )
   .with_part(hub_part)
-  .add_body(
-    @cad.BodyPart::cylinder_mm(
-      "carrier_bearing_journal",
-      CARRIER_JOURNAL_DIAM_MM,
-      hub_journal_len,
-      density=@urdf.Density::petg(),
-      color=carrier_hub_lime(),
-      z_mm=hub_journal_bottom_z + hub_journal_len / 2.0,
-    ).with_part(hub_part),
-  )
-  .add_body(hex_nose)
+  .add_body(hub_monolith)
   .add_mate_mm_deg("mount", x=0.0, y=0.0, z=0.0, axis=(0.0, 0.0, 1.0))
 }
 
@@ -2751,12 +2890,64 @@ fn build_drive_wheel(p : BlindsParams) -> @cad.Component {
     @step_cad.RevLine((r_cut, z_rear_out), (r_cut, z_rear)),
     @step_cad.RevLine((r_cut, z_rear), (r_core, z_rear)),
   ])
+  // Print-only internal micro-fissure channels (`print_cutters`, Ø0.5 mm blind
+  // vertical voids):
+  // - 4 axial wheel-core torque fissures at 0/90/180/270 deg on r = 7.5 mm
+  //   spanning z = -half_w+1 .. +half_w-1, forcing solid perimeter rings around
+  //   the hex drive bore (and clearing the 5010 bolts at 45/135/225/315 deg).
+  // - Geared variant: 4 hub-seam fissures at 45/135/225/315 deg on r = 5.0 mm
+  //   spanning z = +half_w-2.5 .. +half_w+hub_h-1.0 across the wheel-to-hub
+  //   Z-layer seam.
+  let wheel_core_fissures : Array[@step_cad.SceneNode] = []
+  let wheel_core_fissure_h = w - 2.0 * FISSURE_END_MARGIN_MM
+  for i in 0..<4 {
+    let a = i.to_double() * (@math.PI / 2.0)
+    wheel_core_fissures.push(
+      @step_cad.Cylinder::new(FISSURE_DIAM_MM, wheel_core_fissure_h)
+      .with_name("wheel_fissure_core_\{i}")
+      .translate(
+        x=WHEEL_CORE_FISSURE_RADIUS_MM * @math.cos(a),
+        y=WHEEL_CORE_FISSURE_RADIUS_MM * @math.sin(a),
+        z=-half_w + FISSURE_END_MARGIN_MM,
+      ),
+    )
+  }
+  let wheel_hub_fissures : Array[@step_cad.SceneNode] = []
+  if geared {
+    let hub_fissure_z0 = half_w - 2.5
+    let hub_fissure_h = half_w +
+      WHEEL_HUB_GEARED_HEIGHT_MM -
+      FISSURE_END_MARGIN_MM -
+      hub_fissure_z0
+    for i in 0..<4 {
+      let a = (45.0 + 90.0 * i.to_double()) * @math.PI / 180.0
+      wheel_hub_fissures.push(
+        @step_cad.Cylinder::new(FISSURE_DIAM_MM, hub_fissure_h)
+        .with_name("wheel_fissure_hub_\{i}")
+        .translate(
+          x=WHEEL_HUB_FISSURE_RADIUS_MM * @math.cos(a),
+          y=WHEEL_HUB_FISSURE_RADIUS_MM * @math.sin(a),
+          z=hub_fissure_z0,
+        ),
+      )
+    }
+  }
   let front_cutters : Array[@step_cad.SceneNode] = [
     front_chamfer.as_shape().with_name("wheel_front_chamfer"),
   ]
+  for f in wheel_core_fissures {
+    front_cutters.push(f)
+  }
+  for f in wheel_hub_fissures {
+    front_cutters.push(f)
+  }
   let rear_cutters : Array[@step_cad.SceneNode] = [
     rear_chamfer.as_shape().with_name("wheel_rear_chamfer"),
   ]
+  for f in wheel_core_fissures {
+    rear_cutters.push(f)
+  }
+  let core_cutters : Array[@step_cad.SceneNode] = wheel_core_fissures
   // Bodies that need no material removed still carry a disjoint cutter: the
   // CSG print exporter emits only boolean roots, so every body in this part
   // must be one for the core, hub, and spacer to reach the printed STEP.
@@ -2813,15 +3004,19 @@ fn build_drive_wheel(p : BlindsParams) -> @cad.Component {
     }
   }
   let hub_base_cutters : Array[@step_cad.SceneNode] = if geared {
-    [
+    let out : Array[@step_cad.SceneNode] = [
       hub_countersink.as_shape().with_name("wheel_hub_countersink"),
       geared_screw_cs,
     ]
+    for f in wheel_hub_fissures {
+      out.push(f)
+    }
+    out
   } else {
     collet_flutes
   }
   let hub_collar_cutters : Array[@step_cad.SceneNode] = if geared {
-    noop_cutters
+    wheel_hub_fissures
   } else {
     collet_flutes
   }
@@ -2887,7 +3082,7 @@ fn build_drive_wheel(p : BlindsParams) -> @cad.Component {
             Some(part),
           )
           |> with_translation(z=-half_w + WHEEL_CHEEK_FLANGE_ZONE_MM)
-        { ..body, print_cutters: noop_cutters, }
+        { ..body, print_cutters: core_cutters, }
       },
     )
     // Front V-groove cheek (z = +2.0..+3.2)
@@ -3097,56 +3292,111 @@ fn build_idler_arm(side : Double, p : BlindsParams) -> @cad.Component {
     detail=p.detail,
   )
 
+  let arm_plate_reframed = reframe_body(arm_plate, arm_plate_node)
+  // Integral Ø7.9 mm bearing post for the 688-2RS roller (spans X = -2.5..+2.5),
+  // overlapped 0.2 mm into the lever plate for clean OCCT fusion.
+  let post_len = IDLER_BEARING_POST_LEN_MM + PRINT_FUSE_OVERLAP_MM
+  let bearing_post = @cad.BodyPart::cylinder_mm(
+    "idler_bearing_post_\{tag}",
+    IDLER_BEARING_POST_DIAM_MM,
+    post_len,
+    density=@urdf.Density::petg(),
+    color=idler_amber(),
+    x_mm=-PRINT_FUSE_OVERLAP_MM / 2.0,
+    y_mm=-side * 2.5,
+    z_mm=16.0,
+    ry_deg=90.0,
+  )
+  // Bearing-post base pad: fills the crescent where the post overhangs the
+  // lever plate's edge, so the post's whole underside rests on the build plate.
+  let bearing_pad = @cad.BodyPart::cylinder_mm(
+    "idler_bearing_pad_\{tag}",
+    IDLER_BEARING_PAD_DIAM_MM,
+    IDLER_ARM_PLATE_THICK_MM,
+    density=@urdf.Density::petg(),
+    color=idler_amber(),
+    x_mm=IDLER_ARM_PLATE_BACK_X_MM + IDLER_ARM_PLATE_THICK_MM / 2.0,
+    y_mm=-side * 2.5,
+    z_mm=16.0,
+    ry_deg=90.0,
+  )
+  // Top thumb-release tab (world Z = +12..+20 mm, protruding forward for finger grip),
+  // overlapped 0.2 mm into the lever plate for clean OCCT fusion.
+  let tab_x_len = 5.5 + PRINT_FUSE_OVERLAP_MM
+  let thumb_tab = @cad.BodyPart::box_mm(
+    "idler_thumb_tab_\{tag}",
+    tab_x_len,
+    5.0,
+    8.0,
+    density=@urdf.Density::petg(),
+    color=idler_amber(),
+    x_mm=0.25 - PRINT_FUSE_OVERLAP_MM / 2.0,
+    y_mm=-side * 1.0,
+    z_mm=32.0,
+  )
+  // Print-only internal micro-fissure channels (`print_cutters`, Ø0.5 mm blind
+  // vertical voids along local +X, which is print +Z):
+  // - Bearing-post seam fissure spanning x = -4.5..+1.5 across the x = -2.5
+  //   Z-layer seam so spring pinch load cannot shear off the 688 bearing post.
+  // - Thumb-tab seam fissure spanning x = -4.5..+2.0 across the x = -2.5 seam.
+  let post_fissure_len = IDLER_ARM_PLATE_THICK_MM +
+    IDLER_BEARING_POST_LEN_MM -
+    2.0 * FISSURE_END_MARGIN_MM
+  let tab_fissure_len = IDLER_ARM_PLATE_THICK_MM +
+    5.5 -
+    2.0 * FISSURE_END_MARGIN_MM
+  let idler_fissures : Array[@step_cad.SceneNode] = [
+    @step_cad.Cylinder::new(FISSURE_DIAM_MM, post_fissure_len)
+    .with_name("idler_fissure_post_\{tag}")
+    .rotate_y(90.0)
+    .translate(
+      x=IDLER_ARM_PLATE_BACK_X_MM + FISSURE_END_MARGIN_MM,
+      y=-side * 2.5,
+      z=16.0,
+    ),
+    @step_cad.Cylinder::new(FISSURE_DIAM_MM, tab_fissure_len)
+    .with_name("idler_fissure_tab_\{tag}")
+    .rotate_y(90.0)
+    .translate(
+      x=IDLER_ARM_PLATE_BACK_X_MM + FISSURE_END_MARGIN_MM,
+      y=-side * 1.0,
+      z=32.0,
+    ),
+  ]
+  let idler_collisions : Array[@urdf.Collision] = []
+  for b in [arm_plate_reframed, bearing_post, bearing_pad, thumb_tab] {
+    for c in b.collisions {
+      idler_collisions.push(c)
+    }
+  }
+  let idler_monolith : @cad.BodyPart = {
+    ..arm_plate_reframed,
+    node: @step_cad.union_all(
+      [
+        arm_plate_reframed.node,
+        bearing_post.node,
+        bearing_pad.node,
+        thumb_tab.node,
+      ],
+      name="idler_arm_plate_\{tag}",
+    ).with_color(idler_amber()),
+    inertial: @urdf.Inertial::combine([
+      arm_plate_reframed.inertial,
+      bearing_post.inertial,
+      bearing_pad.inertial,
+      thumb_tab.inertial,
+    ]),
+    collisions: idler_collisions,
+    print_cutters: idler_fissures,
+  }.with_part(part)
+
   //
   @cad.Component::new(
     "idler_arm_\{tag}",
     description="Spring-loaded pinch idler arm carrying a 688-2RS roller at Y = ±22.5 mm, Z = 0",
   )
   .with_part(part)
-  .add_body(reframe_body(arm_plate, arm_plate_node))
-  // Integral Ø7.9 mm bearing post for the 688-2RS roller (spans X = -2.5..+2.5)
-  .add_body(
-    @cad.BodyPart::cylinder_mm(
-      "idler_bearing_post_\{tag}",
-      IDLER_BEARING_POST_DIAM_MM,
-      IDLER_BEARING_POST_LEN_MM,
-      density=@urdf.Density::petg(),
-      color=idler_amber(),
-      x_mm=0.0,
-      y_mm=-side * 2.5,
-      z_mm=16.0,
-      ry_deg=90.0,
-    ),
-  )
-  // Bearing-post base pad: fills the crescent where the post overhangs the
-  // lever plate's edge, so the post's whole underside rests on the build plate.
-  .add_body(
-    @cad.BodyPart::cylinder_mm(
-      "idler_bearing_pad_\{tag}",
-      IDLER_BEARING_PAD_DIAM_MM,
-      IDLER_ARM_PLATE_THICK_MM,
-      density=@urdf.Density::petg(),
-      color=idler_amber(),
-      x_mm=IDLER_ARM_PLATE_BACK_X_MM + IDLER_ARM_PLATE_THICK_MM / 2.0,
-      y_mm=-side * 2.5,
-      z_mm=16.0,
-      ry_deg=90.0,
-    ),
-  )
-  // Top thumb-release tab (world Z = +12..+20 mm, protruding forward for finger grip)
-  .add_body(
-    @cad.BodyPart::box_mm(
-      "idler_thumb_tab_\{tag}",
-      5.5,
-      5.0,
-      8.0,
-      density=@urdf.Density::petg(),
-      color=idler_amber(),
-      x_mm=0.25,
-      y_mm=-side * 1.0,
-      z_mm=32.0,
-    ),
-  )
+  .add_body(idler_monolith)
   .add_mate_mm_deg("pivot", x=0.0, y=0.0, z=0.0, axis=(1.0, 0.0, 0.0))
   // Pivot screw head on the lever plate's front face, through the 3 mm plate
   // into the 4 mm chassis boss heat-set insert.

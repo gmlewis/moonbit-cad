@@ -123,7 +123,7 @@ the layer boundaries.
 | `./train-rl.sh <n>` | Train a policy for examples with an `RlTaskSpec`. |
 | `scripts/new-example.sh <name>` | Scaffold a new example. |
 | `scripts/validate_step.py --no-mesh <file.step>` | STEP topology and OCCT `checkshape` checks. |
-| `scripts/validate_urdf.py --check-meshes <file.urdf>` | URDF structural and mesh checks. |
+| `moon run scripts/validate_urdf -- --check-meshes <file.urdf>` | URDF structural and mesh checks. |
 | `scripts/check_interferences.py --parts-dir <dir>` | OCCT solid-solid interference. |
 | `scripts/make_drawings.py build/<n>` | A3 drawing sheets. |
 | `scripts/fea_check.py build/<n>` | Optional gmsh/CalculiX structural check. |
