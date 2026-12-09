@@ -261,8 +261,8 @@ if (( ! POST_ONLY )); then
   # Every purchased part should carry a viable supplier link. This is a warning,
   # not a build failure, so existing examples keep building while their link
   # files are filled in. See .claude/skills/sourcing-parts/SKILL.md.
-  if [[ -f scripts/check_supplier_links.py ]]; then
-    if ! python3 scripts/check_supplier_links.py "${OUT}"; then
+  if [[ -f scripts/check_supplier_links/main.mbt ]]; then
+    if ! moon run scripts/check_supplier_links -- "${OUT}"; then
       echo
       echo "warning: some purchased parts have no supplier link." >&2
       echo "See the checker output above and .claude/skills/sourcing-parts." >&2
@@ -286,7 +286,7 @@ if (( CHECK_INTERFERENCES )); then
   if [[ -n "${EXCLUDE_PATTERN}" ]]; then
     CHECK_ARGS+=(--exclude-pattern "${EXCLUDE_PATTERN}")
   fi
-  if ! python3 scripts/check_interference.py "${CHECK_ARGS[@]}"; then
+  if ! moon run scripts/check_interference -- "${CHECK_ARGS[@]}"; then
     echo "error: interference check found unexpected overlaps." >&2
     echo "See ${OUT}/interference.json and adjust the design or --exclude-pattern." >&2
     exit 1
@@ -314,12 +314,12 @@ cleanup_background() {
 }
 trap cleanup_background EXIT
 
-if [[ -f scripts/render_views.py && -f "${OUT}/assembly.step" ]]; then
+if [[ -f scripts/render_views/main.mbt && -f "${OUT}/assembly.step" ]]; then
   RENDER_ARGS=("${OUT}")
   if [[ -n "${RENDER_JOBS}" ]]; then
     RENDER_ARGS+=(--jobs "${RENDER_JOBS}")
   fi
-  ./scripts/render_views.py "${RENDER_ARGS[@]}" &
+  moon run scripts/render_views -- "${RENDER_ARGS[@]}" &
   RENDER_VIEWS_PID=$!
 fi
 
@@ -332,7 +332,7 @@ if (( EXPORT_MESHES )); then
   if (( FAST_MESHES )); then
     MESH_ARGS+=(--fast)
   fi
-  python3 scripts/export_printable_meshes.py "${MESH_ARGS[@]}" &
+  moon run scripts/export_printable_meshes -- "${MESH_ARGS[@]}" &
   MESH_PID=$!
 fi
 
@@ -359,8 +359,8 @@ fi
 
 # Validate the generated explode plan so a mis-specified layer order fails the
 # package build instead of shipping.
-if [[ -f scripts/check_explode.py && -f "${OUT}/explode-plan.json" ]]; then
-  if ! python3 scripts/check_explode.py "${OUT}"; then
+if [[ -f scripts/check_explode/main.mbt && -f "${OUT}/explode-plan.json" ]]; then
+  if ! moon run scripts/check_explode -- "${OUT}"; then
     cleanup_background
     echo "error: explode-plan.json failed validation." >&2
     exit 1
@@ -388,7 +388,7 @@ fi
 # defines load cases.
 if (( RUN_FEA )); then
   if [[ -f "${OUT}/fea/load-cases.json" ]]; then
-    if ! ./scripts/fea_check.py "${OUT}"; then
+    if ! moon run scripts/fea_check -- "${OUT}"; then
       echo "warning: FEA check did not pass; see the table above." >&2
     fi
   else

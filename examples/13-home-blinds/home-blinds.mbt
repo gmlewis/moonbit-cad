@@ -4768,17 +4768,21 @@ pub fn build_home_blinds(
   )
 
   if params.uses_gearbox() {
-    // Print-in-place 4-elbow herringbone cartridge (sun + planets + ring)
+    // Assembly/exploded view uses straight extruded involute teeth
+    // (`num_elbows: 0, resolution: 2`) so assembly.step / exploded.step stay
+    // compact and render in seconds in SolidCraft; `run_cli` exports the full
+    // 4-elbow herringbone `PGB-CARTRIDGE.step` (`num_elbows: 4, resolution: 6`)
+    // into `printable/` for 3D printing.
     let cartridge_params : @components.PlanetaryGearboxParams = {
       gear_module: gear_module_mm,
       gear_length_mm: gear_face_mm,
-      helix_angle_deg: 30.0,
+      helix_angle_deg: 0.0,
       sun_teeth: 12,
       planet_teeth: 12,
       num_planets: 4,
       pressure_angle_deg: 20.0,
-      num_elbows: 4,
-      resolution: 6,
+      num_elbows: 0,
+      resolution: 2,
       bore_radius_mm: SUN_HEX_INRADIUS_MM,
       planet_bore_radius_mm: 2.65,
       carrier_pin_diam_mm: 4.9,

@@ -1,0 +1,13 @@
+import {
+  "gmlewis/urdf",
+  "moonbitlang/async/fs",
+  "moonbitlang/async/stdio",
+  "moonbitlang/core/env",
+  "moonbitlang/core/string",
+}
+
+import {
+  "moonbitlang/async",
+} for "wbtest"
+
+pkgtype(kind: "executable")

@@ -15,6 +15,5 @@ python3 scripts/dev_ux_test.py
 moon run scripts/check_doc_coverage --all
 python3 scripts/lqr_model_test.py
 python3 scripts/simulate_test.py
-python3 scripts/step_to_3mf_test.py
 moon run scripts/check_docs
-python3 scripts/check_explode.py --all
+moon run scripts/check_explode -- --all

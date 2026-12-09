@@ -14,7 +14,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 PLAN = REPO / "build" / "14" / "explode-plan.json"
 
-CHECKER = REPO / "scripts" / "check_explode.py"
+CHECKER_CMD = ["moon", "run", "scripts/check_explode", "--"]
 STRIP = REPO / "scripts" / "explode_strip"
 
 # build/ is generated (gitignored) and absent on a fresh clone. These tests
@@ -73,9 +73,10 @@ class PlanFilesTest(unittest.TestCase):
         import sys
 
         result = subprocess.run(
-            [sys.executable, str(CHECKER), str(PLAN.parent)],
+            [*CHECKER_CMD, str(PLAN.parent)],
             capture_output=True,
             text=True,
+            cwd=str(REPO),
         )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         result = subprocess.run(

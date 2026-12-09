@@ -1,0 +1,20 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "gmlewis/cad/scripts/customize"
+
+// Values
+
+// Errors
+type CustomizeError
+
+// Types and methods
+type CliArgs
+
+type Param
+
+type ParamKind
+
+type ParamValue
+
+// Type aliases
+
+// Traits

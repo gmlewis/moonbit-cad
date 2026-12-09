@@ -1,0 +1,20 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "gmlewis/cad/scripts/fea_check"
+
+// Values
+
+// Errors
+type FeaError
+
+// Types and methods
+type CaseResult
+
+type CliArgs
+
+type FrdData
+
+type StrengthResult
+
+// Type aliases
+
+// Traits

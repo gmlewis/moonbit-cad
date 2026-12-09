@@ -1487,12 +1487,14 @@ pub async fn write_output(
     if temp_urdf {
       robot.write_urdf(Some(urdf_path), checked=true)
     }
-    let urdf_args : Array[String] = ["scripts/validate_urdf.py", urdf_path]
+    let urdf_args : Array[String] = [
+      "run", "scripts/validate_urdf", "--", urdf_path,
+    ]
     if output.validate_meshes {
       urdf_args.push("--check-meshes")
     }
-    @cli.eprintln("validate: python3 " + urdf_args.join(" "))
-    let urdf_code = @process.run("python3", urdf_args)
+    @cli.eprintln("validate: moon " + urdf_args.join(" "))
+    let urdf_code = @process.run("moon", urdf_args)
     if temp_step {
       @fs.remove(step_path, allow_missing=true)
     }
@@ -1516,7 +1518,9 @@ pub async fn write_output(
           abort("")
         }
         if output.check_explode {
-          let code = @process.run("python3", ["scripts/check_explode.py", dir])
+          let code = @process.run("moon", [
+            "run", "scripts/check_explode", "--", dir,
+          ])
           if code != 0 {
             @cli.eprintln("error: explode plan validation failed")
             abort("")

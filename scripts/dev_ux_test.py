@@ -25,9 +25,10 @@ class ToolingTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             (Path(tmp) / "explode-plan.json").write_text(json.dumps(plan))
             return subprocess.run(
-                [sys.executable, str(REPO / "scripts" / "check_explode.py"), tmp],
+                ["moon", "run", "scripts/check_explode", "--", tmp],
                 capture_output=True,
                 text=True,
+                cwd=str(REPO),
             )
 
     def test_checker_output_names_the_layout(self):

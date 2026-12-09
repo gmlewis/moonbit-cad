@@ -1,0 +1,13 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "gmlewis/cad/scripts/make_drawings"
+
+// Values
+
+// Errors
+
+// Types and methods
+type SheetRow
+
+// Type aliases
+
+// Traits

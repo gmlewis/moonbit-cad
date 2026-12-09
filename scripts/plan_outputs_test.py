@@ -28,11 +28,11 @@ class PlanOutputsTest(unittest.TestCase):
     def test_shared_writer_emits_the_plan(self):
         text = (REPO / "examples" / "common" / "output.mbt").read_text(encoding="utf-8")
         self.assertIn("derive_explode_plan", text)
-        self.assertIn("check_explode.py", text)
+        self.assertIn("scripts/check_explode", text)
         self.assertIn("explode-offsets.json", text)
 
     def test_checker_selects_rules_by_layout(self):
-        text = (REPO / "scripts" / "check_explode.py").read_text(encoding="utf-8")
+        text = (REPO / "scripts" / "check_explode" / "main.mbt").read_text(encoding="utf-8")
         self.assertIn("layout", text)
         self.assertNotIn("derived", text)
 
@@ -53,9 +53,10 @@ class PlanOutputsTest(unittest.TestCase):
             self.assertIn(data.get("layout"), ("coaxial", "freeform"), plan)
             self.assertNotIn("derived", data, plan)
             result = subprocess.run(
-                [sys.executable, str(REPO / "scripts" / "check_explode.py"), str(plan.parent)],
+                ["moon", "run", "scripts/check_explode", "--", str(plan.parent)],
                 capture_output=True,
                 text=True,
+                cwd=str(REPO),
             )
             self.assertEqual(result.returncode, 0, plan.name + ": " + result.stdout + result.stderr)
 

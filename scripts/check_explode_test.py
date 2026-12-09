@@ -18,7 +18,8 @@ import unittest
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-CHECKER = HERE / "check_explode.py"
+REPO = HERE.parent
+CHECKER_CMD = ["moon", "run", "scripts/check_explode", "--"]
 
 
 def layer(index, label, lo, hi, *, gap=10.0, host=None, slide=None, side=1):
@@ -66,9 +67,10 @@ def run_checker(plan, *extra_args):
         pkg.mkdir(parents=True)
         (pkg / "explode-plan.json").write_text(json.dumps(plan), encoding="utf-8")
         return subprocess.run(
-            [sys.executable, str(CHECKER), str(pkg), *extra_args],
+            [*CHECKER_CMD, str(pkg), *extra_args],
             capture_output=True,
             text=True,
+            cwd=str(REPO),
         )
 
 
@@ -131,9 +133,10 @@ class CheckExplodeTest(unittest.TestCase):
     def test_missing_plan_file_fails_cleanly(self):
         with tempfile.TemporaryDirectory() as tmp:
             result = subprocess.run(
-                [sys.executable, str(CHECKER), tmp],
+                [*CHECKER_CMD, tmp],
                 capture_output=True,
                 text=True,
+                cwd=str(REPO),
             )
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("explode-plan.json", result.stdout + result.stderr)
@@ -155,9 +158,10 @@ class CheckExplodeTest(unittest.TestCase):
             (root / "02").mkdir()
             (root / "02" / "assembly.step").write_text("", encoding="utf-8")
             result = subprocess.run(
-                [sys.executable, str(CHECKER), "--all", "--build-root", str(root)],
+                [*CHECKER_CMD, "--all", "--build-root", str(root)],
                 capture_output=True,
                 text=True,
+                cwd=str(REPO),
             )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("02", result.stdout)

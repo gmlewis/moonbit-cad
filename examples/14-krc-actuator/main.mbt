@@ -3418,7 +3418,9 @@ async fn main {
           abort("")
         }
         if output.check_explode {
-          let code = @process.run("python3", ["scripts/check_explode.py", dir])
+          let code = @process.run("moon", [
+            "run", "scripts/check_explode", "--", dir,
+          ])
           if code != 0 {
             @cli.eprintln("error: explode plan validation failed")
             abort("")

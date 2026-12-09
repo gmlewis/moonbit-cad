@@ -21,12 +21,11 @@ class ExplodeWiringTest(unittest.TestCase):
     def test_shared_cli_declares_check_explode(self):
         text = (REPO / "examples" / "common" / "output.mbt").read_text(encoding="utf-8")
         self.assertIn('"check-explode"', text)
-        self.assertIn("check_explode", text)
-        self.assertIn("check_explode.py", text)
+        self.assertIn("scripts/check_explode", text)
 
     def test_build_part_runs_the_checker(self):
         text = (REPO / "build-part.sh").read_text(encoding="utf-8")
-        self.assertIn("check_explode.py", text)
+        self.assertIn("scripts/check_explode", text)
         self.assertIn("explode-plan.json", text)
 
     def test_explode_plan_keeps_generated_prose_out_of_package(self):
@@ -39,13 +38,13 @@ class ExplodeWiringTest(unittest.TestCase):
     def test_agents_documents_the_rule(self):
         text = (REPO / "AGENTS.md").read_text(encoding="utf-8")
         self.assertIn("explode-plan", text)
-        self.assertIn("check_explode.py", text)
+        self.assertIn("check_explode", text)
 
     def test_test_all_runs_the_tool_tests(self):
         text = (REPO / "test-all.sh").read_text(encoding="utf-8")
         self.assertIn("check_explode_test.py", text)
         self.assertIn("check_docs", text)
-        self.assertIn("check_explode.py --all", text)
+        self.assertIn("scripts/check_explode -- --all", text)
 
     def test_generated_artifact_tests_skip_on_clean_checkout(self):
         """A fresh clone has no build/ directory; test-all.sh must stay green."""
