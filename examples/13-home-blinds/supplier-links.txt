@@ -14,6 +14,7 @@ MAG-8x1.5-N42 | Amazon | https://www.amazon.com/s?k=N42+8x1.5+neodymium+disc+mag
 BAT-2S-14500 | Amazon | https://www.amazon.com/s?k=14500+3.7V+900mAh+Li-ion+rechargeable+battery | 2x 14500 Li-Ion cells (7.4V 2S pack, 900 mAh) | 6.50
 BMS-2S-USBC | Amazon | https://www.amazon.com/s?k=2S+8.4V+USB-C+Li-ion+boost+charger+module | 2S 8.4V USB-C Li-Ion boost charger and protection module | 1.50
 BEARING-688 | Amazon | https://www.amazon.com/uxcell-Groove-Bearings-Metric-Double/dp/B0B5XPHC51 | 688-2RS thin-section shielded ball bearing (8x16x5 mm), 3x for geared (1 output + 2 pinch idlers) or 2x for 5010 | 1.12
+BEARING-MR74-2RS | Amazon | https://www.amazon.com/s?k=MR74-2RS+bearing+4x7x2.5mm | MR74-2RS miniature shielded ball bearing (4x7x2.5 mm, 4x planet gears on geared variants) | 0.55
 ORING-22x2.5 | Amazon | https://www.amazon.com/s?k=22mm+x+2.5mm+silicone+o+ring | Ø22 x 2.5 mm silicone/nitrile O-ring traction tire for the central drive wheel (1x) | 0.35
 SPRING-5x8 | Amazon | https://www.amazon.com/s?k=5mm+x+8mm+compression+spring+stainless | Ø5 x 8 mm stainless compression spring for left and right pinch idler arms (2x; installed at about 4.5 mm) | 0.22
 ISO4762-M3x8 | Amazon | https://www.amazon.com/NIULUNBAO-Socket-Machine-Threaded-Assortment/dp/B0BJQ6M8XW | ISO 4762 M3 x 8 mm socket-head cap screw (4x stator motor mount on geared + 2x idler pivots + 2x tension adjusters + 2x cell retainer + 1x ring lock) | 0.05

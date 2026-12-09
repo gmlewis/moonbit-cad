@@ -66,6 +66,11 @@ fn carrier_green() -> @step_cad.Rgb {
 }
 
 ///|
+fn carrier_hub_lime() -> @step_cad.Rgb {
+  @step_cad.Rgb::new(0.45, 0.85, 0.30)
+}
+
+///|
 fn web_slate() -> @step_cad.Rgb {
   @step_cad.Rgb::new(0.35, 0.40, 0.48)
 }
@@ -459,10 +464,38 @@ const CARRIER_JOURNAL_DIAM_MM : Double = 7.95
 const CARRIER_HEX_AF_MM : Double = 6.0
 
 ///|
-const CARRIER_PIN_DIAM_MM : Double = 4.9
+/// Planet carrier pins sized for MR74-2RS miniature ball bearings (4x7x2.5 mm),
+/// with integral 0.6 mm standoff collars contacting only the stationary inner
+/// race so the carrier plate never rubs against the sun or planet gear faces.
+const CARRIER_PIN_DIAM_MM : Double = 3.95
 
 ///|
-const CARRIER_PIN_LEN_MM : Double = 7.5
+const CARRIER_PIN_LEN_MM : Double = 6.0
+
+///|
+const CARRIER_STANDOFF_DIAM_MM : Double = 5.2
+
+///|
+const CARRIER_STANDOFF_HEIGHT_MM : Double = 0.6
+
+///|
+const PLANET_BEARING_ID_MM : Double = 4.0
+
+///|
+const PLANET_BEARING_OD_MM : Double = 7.0
+
+///|
+const PLANET_BEARING_WIDTH_MM : Double = 2.5
+
+///|
+const PLANET_BORE_RADIUS_MM : Double = 3.525
+
+///|
+/// Inner diameter of the integral Z=0 bearing stop shoulder inside each planet
+/// gear: clears the MR74-2RS inner race (Ø5.2 mm) and Ø3.95 mm carrier pin
+/// while supporting the Ø7.0 mm outer race from Z = 0..4.0 mm (flush 2.5 mm
+/// pocket at Z = 4.0..6.5 mm, 100% support-free on the build plate).
+const PLANET_BEARING_STOP_ID_MM : Double = 5.4
 
 ///|
 const CARRIER_PIN_RADIUS_MM : Double = 12.0
@@ -939,14 +972,39 @@ fn blinds_explode_offsets(p : BlindsParams) -> Map[String, Double] {
     ([motor_component_name(p.motor)], motor_rear, motor_rear + shaft.tip_mm),
   ]
   if geared {
-    // The carrier's integral planet pins reach back into the cartridge and its
-    // hex nose reaches forward, through the gear web, to the drive wheel.
+    // Sun clamp hub explodes cleanly off the motor shaft, ahead of the motor
+    // and right behind the planetary gear cartridge.
+    drive.push(
+      (
+        ["sun_clamp_hub"],
+        lay.gear_x0 - SUN_CLAMP_BODY_LEN_MM,
+        lay.gear_x0 + SUN_CLAMP_HEX_LEN_MM,
+      ),
+    )
+    drive.push((["gear_cartridge"], lay.gear_x0, lay.gear_x1))
+    drive.push(
+      (["planet_bearings"], lay.gear_x1 - PLANET_BEARING_WIDTH_MM, lay.gear_x1),
+    )
+    // Carrier plate (with integral pins & 0.6 mm bearing-inner-race standoffs)
+    // and its press-fit output hub explode as two distinct printed parts.
     let nose_local = axis_x -
       lay.carrier_x0 -
       half_wheel +
       (p.capstan_width_mm - 0.5)
-    drive.push((["gear_cartridge"], lay.gear_x0, lay.gear_x1))
-    drive.push((["carrier"], lay.carrier_x0 - 7.5, lay.carrier_x0 + nose_local))
+    drive.push(
+      (
+        ["carrier"],
+        lay.carrier_x0 - CARRIER_PIN_LEN_MM,
+        lay.carrier_x0 + CARRIER_PLATE_THICK_MM,
+      ),
+    )
+    drive.push(
+      (
+        ["carrier_hub"],
+        lay.carrier_x0 + CARRIER_SOCKET_MEMBRANE_MM,
+        lay.carrier_x0 + nose_local,
+      ),
+    )
     drive.push((["gear_web"], lay.web_x0 - 1.0, lay.web_x0 + 3.5))
     drive.push((["bearing_688_2rs"], lay.web_x0, lay.web_x0 + 5.0))
     drive.push(
@@ -2453,22 +2511,38 @@ fn build_carrier(p : BlindsParams) -> @cad.Component {
     let a = i.to_double() * (@math.PI / 2.0)
     let px = CARRIER_PIN_RADIUS_MM * @math.cos(a)
     let py = CARRIER_PIN_RADIUS_MM * @math.sin(a)
-    comp = comp.add_body(
-      @cad.BodyPart::cylinder_mm(
-        "carrier_pin_\{i}",
-        CARRIER_PIN_DIAM_MM,
-        CARRIER_PIN_LEN_MM,
-        density=@urdf.Density::petg(),
-        color=carrier_green(),
-        x_mm=px,
-        y_mm=py,
-        z_mm=-CARRIER_PIN_LEN_MM / 2.0,
-      ).with_part(plate_part),
-    )
+    // Integral 0.6 mm standoff collar at each pin base: contacts ONLY the
+    // stationary MR74-2RS inner race (Ø4..5.2 mm) so the carrier plate keeps
+    // its 0.6 mm axial clearance from the sun and planet gear faces.
+    comp = comp
+      .add_body(
+        @cad.BodyPart::cylinder_mm(
+          "carrier_pin_standoff_\{i}",
+          CARRIER_STANDOFF_DIAM_MM,
+          CARRIER_STANDOFF_HEIGHT_MM,
+          density=@urdf.Density::petg(),
+          color=carrier_green(),
+          x_mm=px,
+          y_mm=py,
+          z_mm=-CARRIER_STANDOFF_HEIGHT_MM / 2.0,
+        ).with_part(plate_part),
+      )
+      .add_body(
+        @cad.BodyPart::cylinder_mm(
+          "carrier_pin_\{i}",
+          CARRIER_PIN_DIAM_MM,
+          CARRIER_PIN_LEN_MM,
+          density=@urdf.Density::petg(),
+          color=carrier_green(),
+          x_mm=px,
+          y_mm=py,
+          z_mm=-CARRIER_PIN_LEN_MM / 2.0,
+        ).with_part(plate_part),
+      )
   }
 
-  // The hub press-fits into the plate, so it is merged into the rotating
-  // carrier link, but keeps its own printed part number for the BOM/print list.
+  // `HB-CARRIER-HUB-01` is attached in `build_home_blinds` as its own child
+  // link so the exploded view separates the press-fit hub from the plate.
   comp
   .add_mate_mm_deg("mount", x=0.0, y=0.0, z=0.0, axis=(0.0, 0.0, 1.0))
   .add_mate_mm_deg(
@@ -2478,14 +2552,82 @@ fn build_carrier(p : BlindsParams) -> @cad.Component {
     z=wheel_center_local_z,
     axis=(0.0, 0.0, 1.0),
   )
-  .attach(
-    "carrier_hub_merge",
-    parent_mate="mount",
-    build_carrier_hub(p),
-    child_mate="mount",
-    spec=@cad.JointSpec::merge_rigid(),
-    bom_external=true,
-  )
+}
+
+///|
+/// Adds an integral bearing stop shoulder (`Z = 0..4.0 mm`, `Ø5.4 mm` ID,
+/// `Ø7.55 mm` OD fusing into the `Ø7.05 mm` planet bore) inside each of the
+/// four planet gears. Prints flat on the build plate with zero supports and
+/// seats each `MR74-2RS` (4x7x2.5 mm) bearing flush at `Z = 4.0..6.5 mm` so it
+/// can never slide all the way through the planet gear.
+fn with_planet_bearing_stops(cartridge : @cad.Component) -> @cad.Component {
+  let stop_h = gear_face_mm - PLANET_BEARING_WIDTH_MM
+  let stop_od = PLANET_BORE_RADIUS_MM * 2.0 + 0.5
+  let mut out = cartridge
+  for i in 0..<4 {
+    let a = i.to_double() * (@math.PI / 2.0)
+    let px = CARRIER_PIN_RADIUS_MM * @math.cos(a)
+    let py = CARRIER_PIN_RADIUS_MM * @math.sin(a)
+    let body = @cad.BodyPart::tube_mm(
+      "planet_\{i}_bearing_stop",
+      stop_od,
+      PLANET_BEARING_STOP_ID_MM,
+      stop_h,
+      x_mm=px,
+      y_mm=py,
+      z_mm=stop_h / 2.0,
+      density=@urdf.Density::petg(),
+      color=@step_cad.Rgb::new(0.15, 0.65, 0.95),
+    )
+    out = out.add_body(
+      match cartridge.part {
+        Some(part) => body.with_part(part)
+        None => body
+      },
+    )
+  }
+  out
+}
+
+///|
+/// Four MR74-2RS (4x7x2.5 mm) miniature ball bearings pressed into the four
+/// planet gears on the Ø24 mm planet circle (`r = 12.0 mm`). Local +Z is the
+/// drive axis, with the bearings centered on `z = 0`.
+fn build_planet_bearings(p : BlindsParams) -> @cad.Component {
+  let part = purchased_part(
+    "BEARING-MR74-2RS", "MR74-2RS miniature shielded ball bearing (4x7x2.5 mm, planet gears, 4x)",
+    "Bearing steel", 0.55,
+  ).with_bom_quantity(4)
+  let mut comp = @cad.Component::new(
+      "planet_bearings",
+      description="Four MR74-2RS (4x7x2.5 mm) planet gear ball bearings",
+    )
+    .with_part(part)
+    .add_mate_mm_deg("mount", x=0.0, y=0.0, z=0.0, axis=(0.0, 0.0, 1.0))
+  for i in 0..<4 {
+    let a = i.to_double() * (@math.PI / 2.0)
+    let px = CARRIER_PIN_RADIUS_MM * @math.cos(a)
+    let py = CARRIER_PIN_RADIUS_MM * @math.sin(a)
+    let b = @components.ball_bearing(
+      name="planet_bearing_\{i}",
+      outer_diam_mm=PLANET_BEARING_OD_MM,
+      inner_diam_mm=PLANET_BEARING_ID_MM,
+      width_mm=PLANET_BEARING_WIDTH_MM,
+      detail=p.detail,
+    )
+    let mate = "planet_bearing_seat_\{i}"
+    comp = comp
+      .add_mate_mm_deg(mate, x=px, y=py, z=0.0, axis=(0.0, 0.0, 1.0))
+      .attach(
+        "planet_bearing_merge_\{i}",
+        parent_mate=mate,
+        b,
+        child_mate="origin",
+        spec=@cad.JointSpec::merge_rigid(),
+        bom_external=false,
+      )
+  }
+  comp
 }
 
 ///|
@@ -2513,7 +2655,7 @@ fn build_carrier_hub(p : BlindsParams) -> @cad.Component {
       hex_nose_len,
       [circle_segments_at(M3_PILOT_DIAM_MM, 0.0, 0.0)],
       @urdf.Density::petg(),
-      carrier_green(),
+      carrier_hub_lime(),
       Some(hub_part),
     )
     |> with_translation(z=wheel_back_local_z)
@@ -2530,7 +2672,7 @@ fn build_carrier_hub(p : BlindsParams) -> @cad.Component {
       CARRIER_JOURNAL_DIAM_MM,
       hub_journal_len,
       density=@urdf.Density::petg(),
-      color=carrier_green(),
+      color=carrier_hub_lime(),
       z_mm=hub_journal_bottom_z + hub_journal_len / 2.0,
     ).with_part(hub_part),
   )
@@ -4126,21 +4268,7 @@ fn build_motor(p : BlindsParams) -> @cad.Component {
             spec="3-phase U/V/W, 7.4V, 0.45A nom",
           ),
         )
-        .add_mate_mm_deg("mount", x=0.0, y=0.0, z=0.0, axis=(1.0, 0.0, 0.0))
-        .add_mate_mm_deg(
-          "sun_clamp_mount",
-          x=p.motor_length_mm() + MOTOR_GEAR_GAP_MM,
-          ry_deg=90.0,
-          axis=(1.0, 0.0, 0.0),
-        )
-        .attach(
-          "sun_clamp_merge",
-          parent_mate="sun_clamp_mount",
-          build_sun_clamp_hub(p),
-          child_mate="mount",
-          spec=@cad.JointSpec::merge_rigid(),
-          bom_external=true,
-        ),
+        .add_mate_mm_deg("mount", x=0.0, y=0.0, z=0.0, axis=(1.0, 0.0, 0.0)),
         p,
         1.5,
         [(12.0, 12.0), (12.0, -12.0), (-12.0, 12.0), (-12.0, -12.0)],
@@ -4238,21 +4366,7 @@ fn build_motor(p : BlindsParams) -> @cad.Component {
             spec="3-phase U/V/W, voltage-limited FOC",
           ),
         )
-        .add_mate_mm_deg("mount", x=0.0, y=0.0, z=0.0, axis=(1.0, 0.0, 0.0))
-        .add_mate_mm_deg(
-          "sun_clamp_mount",
-          x=p.motor_length_mm() + MOTOR_GEAR_GAP_MM,
-          ry_deg=90.0,
-          axis=(1.0, 0.0, 0.0),
-        )
-        .attach(
-          "sun_clamp_merge",
-          parent_mate="sun_clamp_mount",
-          build_sun_clamp_hub(p),
-          child_mate="mount",
-          spec=@cad.JointSpec::merge_rigid(),
-          bom_external=true,
-        ),
+        .add_mate_mm_deg("mount", x=0.0, y=0.0, z=0.0, axis=(1.0, 0.0, 0.0)),
         p,
         1.8,
         [(12.0, 12.0), (12.0, -12.0), (-12.0, 12.0), (-12.0, -12.0)],
@@ -4415,10 +4529,28 @@ pub fn build_home_blinds(
       z=0.0,
       axis=(1.0, 0.0, 0.0),
     )
+    // Sun clamp hub seat (explodes off the motor shaft, ahead of the motor)
+    .add_mate_mm_deg(
+      "sun_clamp_seat",
+      x=lay.gear_x0,
+      y=0.0,
+      z=0.0,
+      ry_deg=90.0,
+      axis=(0.0, 0.0, 1.0),
+    )
     // Gear cartridge seat (cartridge axis along X)
     .add_mate_mm_deg(
       "gear_seat",
       x=lay.gear_x0,
+      y=0.0,
+      z=0.0,
+      ry_deg=90.0,
+      axis=(0.0, 0.0, 1.0),
+    )
+    // Four MR74-2RS planet bearings seated in the carrier-side end of each planet
+    .add_mate_mm_deg(
+      "planet_bearings_seat",
+      x=lay.gear_x1 - PLANET_BEARING_WIDTH_MM / 2.0,
       y=0.0,
       z=0.0,
       ry_deg=90.0,
@@ -4768,6 +4900,22 @@ pub fn build_home_blinds(
   )
 
   if params.uses_gearbox() {
+    // Printed sun clamp hub (`HB-SUN-CLAMP-01`, with M2x2.5 radial set screw)
+    // attached as its own link so it explodes cleanly off the motor shaft.
+    root = root.attach(
+      "sun_clamp_joint",
+      parent_mate="sun_clamp_seat",
+      build_sun_clamp_hub(params),
+      child_mate="mount",
+      spec=@cad.JointSpec::fixed(),
+      explode=Some(
+        @cad.ExplodeSpec::offset_mm(
+          dx=ex.get("sun_clamp_hub").unwrap_or(0.0),
+          dy=0.0,
+          dz=0.0,
+        ),
+      ),
+    )
     // Assembly/exploded view uses straight extruded involute teeth
     // (`num_elbows: 0, resolution: 2`) so assembly.step / exploded.step stay
     // compact and render in seconds in SolidCraft; `run_cli` exports the full
@@ -4784,8 +4932,8 @@ pub fn build_home_blinds(
       num_elbows: 0,
       resolution: 2,
       bore_radius_mm: SUN_HEX_INRADIUS_MM,
-      planet_bore_radius_mm: 2.65,
-      carrier_pin_diam_mm: 4.9,
+      planet_bore_radius_mm: PLANET_BORE_RADIUS_MM,
+      carrier_pin_diam_mm: CARRIER_PIN_DIAM_MM,
       carrier_bearing_designation: "",
       output_shaft_diam_mm: 8.0,
       output_shaft_length_mm: 0.0,
@@ -4794,11 +4942,13 @@ pub fn build_home_blinds(
       outer_thickness_mm: 3.0,
       include_carrier: false,
     }
-    let cartridge = @components.planetary_print_in_place(
-      name="gear_cartridge",
-      params=cartridge_params,
-      detail=@step_common.DetailLevel::Detailed,
-      sun_hole_type="Hexagonal",
+    let cartridge = with_planet_bearing_stops(
+      @components.planetary_print_in_place(
+        name="gear_cartridge",
+        params=cartridge_params,
+        detail=@step_common.DetailLevel::Detailed,
+        sun_hole_type="Hexagonal",
+      ),
     )
     // The cartridge is a separate printed part that seats over the shaft, so it
     // is its own link (not merged) and the exploded view can show it removed.
@@ -4816,7 +4966,22 @@ pub fn build_home_blinds(
         ),
       ),
     )
-    // Carrier is the revolute output link (integral Ø8 journal + 6 mm hex nose)
+    // Four MR74-2RS (4x7x2.5 mm) planet bearings pressed into the planet bores
+    root = root.attach(
+      "planet_bearings_joint",
+      parent_mate="planet_bearings_seat",
+      build_planet_bearings(params),
+      child_mate="mount",
+      spec=@cad.JointSpec::fixed(),
+      explode=Some(
+        @cad.ExplodeSpec::offset_mm(
+          dx=ex.get("planet_bearings").unwrap_or(0.0),
+          dy=0.0,
+          dz=0.0,
+        ),
+      ),
+    )
+    // Carrier plate (`HB-CARRIER-01`) is the revolute output link
     let carrier = build_carrier(params)
     root = root.attach(
       "capstan_joint",
@@ -4838,6 +5003,24 @@ pub fn build_home_blinds(
           dx=ex.get("carrier").unwrap_or(0.0),
           dy=0.0,
           dz=0.0,
+        ),
+      ),
+    )
+    // Press-fit output hub (`HB-CARRIER-HUB-01`) explodes cleanly out of
+    // `HB-CARRIER-01`'s central socket along carrier local +Z (world +X).
+    root = root.attach_to(
+      "carrier",
+      "carrier_hub_joint",
+      parent_mate="mount",
+      build_carrier_hub(params),
+      child_mate="mount",
+      spec=@cad.JointSpec::fixed(),
+      explode=Some(
+        @cad.ExplodeSpec::offset_mm(
+          dx=0.0,
+          dy=0.0,
+          dz=ex.get("carrier_hub").unwrap_or(0.0) -
+            ex.get("carrier").unwrap_or(0.0),
         ),
       ),
     )
@@ -5351,8 +5534,8 @@ pub async fn run_cli() -> Unit {
           num_elbows: 4,
           resolution: 6,
           bore_radius_mm: SUN_HEX_INRADIUS_MM,
-          planet_bore_radius_mm: 2.65,
-          carrier_pin_diam_mm: 4.9,
+          planet_bore_radius_mm: PLANET_BORE_RADIUS_MM,
+          carrier_pin_diam_mm: CARRIER_PIN_DIAM_MM,
           carrier_bearing_designation: "",
           output_shaft_diam_mm: 8.0,
           output_shaft_length_mm: 0.0,
@@ -5361,11 +5544,13 @@ pub async fn run_cli() -> Unit {
           outer_thickness_mm: 3.0,
           include_carrier: false,
         }
-        let cartridge = @components.planetary_print_in_place(
-          name="gear_cartridge",
-          params=cartridge_params,
-          detail=@step_common.DetailLevel::Detailed,
-          sun_hole_type="Hexagonal",
+        let cartridge = with_planet_bearing_stops(
+          @components.planetary_print_in_place(
+            name="gear_cartridge",
+            params=cartridge_params,
+            detail=@step_common.DetailLevel::Detailed,
+            sun_hole_type="Hexagonal",
+          ),
         )
         @step_cad.write_text_file(
           @cad.orient_print_design(cartridge.to_design()).to_step_file(),

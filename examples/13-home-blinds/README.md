@@ -45,12 +45,14 @@ the headrail one way; pulling the other leg rotates it back.
     stator is held off the backplate by printed standoff posts so its rear
     phase wires can escape from behind the stator; there is no way to route
     them out of a flush-mounted motor.
-  - Print-in-place herringbone planetary cartridge (`PGB-CARTRIDGE.step`) and
+  - Print-in-place herringbone planetary cartridge (`PGB-CARTRIDGE.step`) with
+    four `MR74-2RS` miniature ball bearings pressed into the planet bores, and
     a two-piece printed carrier: `HB-CARRIER-01` is the plate with integral
-    planet pins, and `HB-CARRIER-HUB-01` is the output journal (riding in a
-    `688-2RS` bearing in `HB-GEAR-WEB-01`) with the hex drive nose that mates
-    directly into `HB-DRIVE-WHEEL-01`. The hub's spigot press-fits into the
-    carrier plate's central socket; no adhesive is used.
+    planet pins and inner-race standoff collars (keeping the plate clear of the
+    sun and planet gear faces), and `HB-CARRIER-HUB-01` is the output journal
+    (riding in a `688-2RS` bearing in `HB-GEAR-WEB-01`) with the hex drive nose
+    that mates directly into `HB-DRIVE-WHEEL-01`. The hub's spigot press-fits
+    into the carrier plate's central socket; no adhesive is used.
   - Two mirror-symmetric spring-loaded pinch idler arms
     (`HB-IDLER-ARM-L` / `HB-IDLER-ARM-R`) on M3 pivot screws, loaded by
     compression springs and M3 tension screws through the side walls.
