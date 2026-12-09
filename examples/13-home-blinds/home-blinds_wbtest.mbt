@@ -66,7 +66,8 @@ test "13-home-blinds supports all three on-hand brushless motors" {
     assert_true(bom_pns.contains("ORING-22x2.5"))
     assert_true(bom_pns.contains("SPRING-5x8"))
     assert_true(bom_pns.contains("HB-CELL-RETAINER-01"))
-    assert_true(bom_pns.contains("TAPE-VHB-20"))
+    assert_true(bom_pns.contains("ISO7049-M2x4"))
+    assert_true(!bom_pns.contains("TAPE-VHB-20"))
   }
 }
 

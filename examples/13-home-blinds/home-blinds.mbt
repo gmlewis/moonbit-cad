@@ -61,6 +61,36 @@ fn matte_white() -> @step_cad.Rgb {
 }
 
 ///|
+fn carrier_green() -> @step_cad.Rgb {
+  @step_cad.Rgb::new(0.20, 0.75, 0.40)
+}
+
+///|
+fn web_slate() -> @step_cad.Rgb {
+  @step_cad.Rgb::new(0.35, 0.40, 0.48)
+}
+
+///|
+fn wheel_cyan() -> @step_cad.Rgb {
+  @step_cad.Rgb::new(0.15, 0.68, 0.85)
+}
+
+///|
+fn idler_amber() -> @step_cad.Rgb {
+  @step_cad.Rgb::new(0.90, 0.55, 0.15)
+}
+
+///|
+fn clamp_orange() -> @step_cad.Rgb {
+  @step_cad.Rgb::new(0.88, 0.45, 0.14)
+}
+
+///|
+fn retainer_teal() -> @step_cad.Rgb {
+  @step_cad.Rgb::new(0.25, 0.72, 0.72)
+}
+
+///|
 fn soft_grey() -> @step_cad.Rgb {
   @step_cad.Rgb::new(0.76, 0.78, 0.80)
 }
@@ -195,6 +225,41 @@ fn shcs_screw(
     length_mm~,
     detail=p.detail,
   )
+}
+
+///|
+/// ISO 7049 M2 pan-head self-tapping screw (head extends along +Z, shank along -Z,
+/// `head_seat` at z = 0 — matching `iso_shcs_screw`).
+fn pan_head_m2_screw(name : String, length_mm : Double) -> @cad.Component {
+  let screw_blue = @step_cad.Rgb::new(0.20, 0.45, 0.90)
+  let part = purchased_part(
+    "ISO7049-M2x4", "M2 x 4 mm self-tapping pan-head screw (BMS, ESP32, SimpleFOC, and AS5600 retention)",
+    "Steel, zinc plated", 0.02,
+  )
+  @cad.Component::new(name, description="M2 x \{length_mm} mm pan-head screw")
+  .with_part(part)
+  .add_body(
+    @cad.BodyPart::cylinder_mm(
+      name + "_head",
+      4.0,
+      1.6,
+      z_mm=0.8,
+      density=@urdf.Density::steel(),
+      color=screw_blue,
+    ),
+  )
+  .add_body(
+    @cad.BodyPart::cylinder_mm(
+      name + "_shank",
+      2.0,
+      length_mm,
+      z_mm=-length_mm / 2.0,
+      density=@urdf.Density::steel(),
+      color=screw_blue,
+    ),
+  )
+  .add_mate_mm_deg("head_seat")
+  .add_mate_mm_deg("tip", z=-length_mm)
 }
 
 ///|
@@ -352,16 +417,21 @@ const IDLER_PIVOT_Y_MM : Double = 25.0
 const IDLER_PIVOT_Z_MM : Double = -16.0
 
 ///|
+/// World Z of the pinch-idler tension screws and compression springs, centered
+/// vertically on the idler arms' thumb-release tabs (`Z ∈ [+12, +20 mm]`).
+const IDLER_TENSION_Z_MM : Double = 16.0
+
+///|
 const IDLER_PIVOT_BOSS_DIAM_MM : Double = 7.5
 
 ///|
-const IDLER_PIVOT_BOSS_LEN_MM : Double = 3.5
+const IDLER_PIVOT_BOSS_LEN_MM : Double = 4.0
 
 ///|
-const IDLER_PIVOT_BOSS_BACK_MM : Double = 7.25
+const IDLER_PIVOT_BOSS_BACK_MM : Double = 7.5
 
 ///|
-const IDLER_PIVOT_WEB_W_MM : Double = 3.5
+const IDLER_PIVOT_WEB_W_MM : Double = 4.0
 
 ///|
 const IDLER_PIVOT_WEB_Y_MM : Double = 5.0
@@ -445,10 +515,51 @@ const WHEEL_5010_BOLT_CIRCLE_MM : Double = 12.0
 const WHEEL_HUB_DIAM_MM : Double = 14.0
 
 ///|
-const WHEEL_HUB_HEIGHT_MM : Double = 3.5
+/// Height of the geared drive-wheel front hub (`z = +5.0..+11.2 mm`): houses
+/// a 45-degree hex-to-M3 print transition, a 90-degree countersink for the
+/// flush M3x10 retainer screw (`head_top` at `z = +8.7`), and a Ø5.95 x 2.5 mm
+/// press-fit magnet pocket in front of the screw head (zero glue).
+const WHEEL_HUB_GEARED_HEIGHT_MM : Double = 6.2
+
+///|
+/// Height of the 5010 direct-drive front magnet collet (`z = +5.0..+8.0 mm`):
+/// Ø10 mm 4-jaw press-fit collet with Ø5.95 x 2.5 mm coaxial magnet pocket
+/// and 4x Ø5.8 mm flutes clearing the 4x M3x16 rotor bolts on Ø12 mm BCD.
+const WHEEL_HUB_5010_HEIGHT_MM : Double = 3.0
+
+///|
+const WHEEL_HUB_5010_COLLET_DIAM_MM : Double = 10.0
+
+///|
+const SENSE_MAGNET_POCKET_DIAM_MM : Double = 5.95
+
+///|
+const SENSE_MAGNET_THICK_MM : Double = 2.5
 
 ///|
 const WHEEL_HUB_BORE_MM : Double = 3.4
+
+///|
+/// Backplate PCB pocket rails and M2 edge-clamp bosses (zero VHB tape).
+const PCB_CLAMP_BOSS_OD_MM : Double = 4.4
+
+///|
+const PCB_CLAMP_BOSS_PILOT_MM : Double = 1.7
+
+///|
+const PCB_CLAMP_BOSS_H_MM : Double = 1.7
+
+///|
+const SIMPLEFOC_CENTER_Y_MM : Double = 15.0
+
+///|
+const SIMPLEFOC_CENTER_Z_MM : Double = -39.8
+
+///|
+const ESP32_CENTER_Y_MM : Double = 15.0
+
+///|
+const ESP32_CENTER_Z_MM : Double = -65.5
 
 ///|
 const WHEEL_5010_SPACER_HEIGHT_MM : Double = 3.0
@@ -715,9 +826,9 @@ fn blinds_layout(p : BlindsParams) -> Layout {
     // 688-2RS bearing sits inside the web plate (5 mm wide); drive wheel clears it.
     let wheel_back_x = web_x0 + 5.0 + 0.8
     let axis_x = wheel_back_x + half_wheel
-    // Front hub (+3.5 mm) + diametric sense magnet (+2.5 mm) + air gap (1.4) + AS5600 PCB (1.6)
-    let hub_front_x = axis_x + half_wheel + 3.5
-    let magnet_front_x = hub_front_x + 2.5
+    // Front hub (+6.2 mm) houses recessed countersunk M3 + flush Ø6x2.5 mm
+    // press-fit diametric sense magnet; + air gap (1.4) + AS5600 PCB (1.6)
+    let magnet_front_x = axis_x + half_wheel + WHEEL_HUB_GEARED_HEIGHT_MM
     let cover_inner_x = magnet_front_x + 1.4 + 1.6
     {
       gear_x0,
@@ -726,15 +837,16 @@ fn blinds_layout(p : BlindsParams) -> Layout {
       web_x0,
       capstan_axis_x: axis_x,
       cover_inner_x,
-      pod_depth_mm: cover_inner_x + 2.4,
+      pod_depth_mm: cover_inner_x + 2.8,
     }
   } else {
     // Direct drive (5010): 3.0 mm integral rear spacer boss on HB-DRIVE-WHEEL-01
-    // bolts straight to the 5010 rotor face at X = motor_face_x (21.0 mm).
+    // bolts straight to the 5010 rotor face at X = motor_face_x (27.0 mm).
     let wheel_back_x = motor_face_x + 3.0
     let axis_x = wheel_back_x + half_wheel
-    let hub_front_x = axis_x + half_wheel + 3.5
-    let magnet_front_x = hub_front_x + 2.5
+    // 5010 4-jaw coaxial press-fit magnet collet (+3.0 mm) holds the sense
+    // magnet flush at axis_x + half_wheel + 3.0 mm while clearing 4x M3x16 bolts.
+    let magnet_front_x = axis_x + half_wheel + WHEEL_HUB_5010_HEIGHT_MM
     let cover_inner_x = magnet_front_x + 1.4 + 1.6
     {
       gear_x0: 0.0,
@@ -743,7 +855,7 @@ fn blinds_layout(p : BlindsParams) -> Layout {
       web_x0: 0.0,
       capstan_axis_x: axis_x,
       cover_inner_x,
-      pod_depth_mm: cover_inner_x + 2.4,
+      pod_depth_mm: cover_inner_x + 2.8,
     }
   }
 }
@@ -838,22 +950,31 @@ fn blinds_explode_offsets(p : BlindsParams) -> Map[String, Double] {
     drive.push((["gear_web"], lay.web_x0 - 1.0, lay.web_x0 + 3.5))
     drive.push((["bearing_688_2rs"], lay.web_x0, lay.web_x0 + 5.0))
     drive.push(
-      (["drive_wheel"], axis_x - half_wheel, axis_x + half_wheel + 6.0),
+      (
+        ["drive_wheel"],
+        axis_x - half_wheel,
+        axis_x + half_wheel + WHEEL_HUB_GEARED_HEIGHT_MM,
+      ),
     )
   } else {
     // Direct drive: the wheel carries a 3 mm rear spacer boss onto the rotor.
     drive.push(
-      (["drive_wheel"], axis_x - half_wheel - 3.0, axis_x + half_wheel + 6.0),
+      (
+        ["drive_wheel"],
+        axis_x - half_wheel - 3.0,
+        axis_x + half_wheel + WHEEL_HUB_5010_HEIGHT_MM,
+      ),
     )
   }
   drive.push((["idler_arm_l", "idler_arm_r"], axis_x - 5.5, axis_x + 3.0))
-  drive.push((["idler_spring_l", "idler_spring_r"], axis_x - 2.5, axis_x + 2.5))
 
   //
-  // Electronics bay: the cells, the taped PCBs and the retainer bar all sit at
-  // different Y or Z inside one bay, so they share a single station.
+  // Electronics bay: separate the backplate PCBs from the 14500 cells and the
+  // cell retainer bar so every module and M2 clamp screw is clearly visible.
   let electronics : Array[(Array[String], Double, Double)] = [
-    (["battery_2s_14500", "electronics_stack", "cell_retainer"], 3.0, 21.5),
+    (["electronics_stack"], 3.0, 21.5),
+    (["battery_2s_14500"], 4.25, 18.75),
+    (["cell_retainer"], 3.0, 19.0),
   ]
 
   //
@@ -1294,15 +1415,16 @@ fn build_as5600() -> @cad.Component {
 }
 
 ///|
-/// The diametric sense magnet for the AS5600, glued to the drive wheel hub face.
+/// The diametric sense magnet for the AS5600, press-fit coaxially into the
+/// drive wheel's front magnet pocket (zero glue).
 fn build_sense_magnet() -> @cad.Component {
   @cad.Component::new(
     "capstan_sense_magnet",
-    description="Ø6 x 2.5 mm diametric magnetized sense magnet, glued to the drive wheel hub",
+    description="Ø6 x 2.5 mm diametric magnetized sense magnet, press-fit coaxially into the drive wheel hub",
   )
   .with_part(
     purchased_part(
-      "MAG-6x2.5-DIA", "Ø6 x 2.5 mm diametric magnetized disc magnet for AS5600 encoder",
+      "MAG-6x2.5-DIA", "Ø6 x 2.5 mm diametric magnetized disc magnet for AS5600 encoder (press-fit, zero glue)",
       "NdFeB (Ni-plated)", 0.45,
     ),
   )
@@ -1387,6 +1509,7 @@ fn build_idler_spring(
     x=0.0,
     y=side * 5.25,
     z=0.0,
+    rx_deg=-side * 90.0,
     axis=(0.0, side, 0.0),
   )
   .add_mate_mm_deg(
@@ -1394,6 +1517,7 @@ fn build_idler_spring(
     x=0.0,
     y=side * 5.75,
     z=0.0,
+    rx_deg=-side * 90.0,
     axis=(0.0, side, 0.0),
   )
   .attach(
@@ -1581,11 +1705,12 @@ fn build_wall_chassis(p : BlindsParams) -> @cad.Component {
     |> with_translation(x=wall, z=z_bot)
 
   // Side walls (full height) with M3 tension-screw pilot holes at world
-  // (X = capstan_axis_x, Z = +11.5). The plate is rotated with rotate_x(-90),
+  // (X = capstan_axis_x, Z = IDLER_TENSION_Z_MM = +16.0), centered on the
+  // idler arms' thumb-release tabs. The plate is rotated with rotate_x(-90),
   // which maps local +v to world -z, so the local v coordinate for a target
-  // world z is `z_mid - z_target` (not `z_target - z_mid`).
+  // world z is `z_mid - z_target`.
   let side_wall_tension_x = lay.capstan_axis_x - wall
-  let side_wall_tension_v = z_mid - 11.5
+  let side_wall_tension_v = z_mid - IDLER_TENSION_Z_MM
   let make_side_wall = fn(name : String, y_back : Double) -> @cad.BodyPart {
     let plate = arc_plate(
       name,
@@ -1626,8 +1751,13 @@ fn build_wall_chassis(p : BlindsParams) -> @cad.Component {
 
   //
   // Motor stator standoff posts: 6 mm tall so the motor's rear phase wires can
-  // escape behind the stator flange and bend into the pod. Ø9 mm post with a
-  // Ø2.5 mm self-tap pilot (M3) coaxial with the backplate's Ø3.2 mm clearance holes.
+  // escape behind the stator flange and bend into the pod.
+  // - Geared (`micro3ph`/`a2212`): Ø4.6 mm bore for M3 heat-set inserts;
+  //   motor bolts from the front so it is serviceable on the wall.
+  // - Direct-drive (`5010`): Ø3.2 mm through-clearance bore; 4x flush M3x12
+  //   countersunk screws enter from the rear backplate into the 5010's
+  //   M3-threaded aluminum stator base (inside its Ø50 mm rotor bell).
+  let standoff_bore = if geared { M3_INSERT_OD_MM } else { 3.2 }
   let mut post_i = 0
   for pair in stator_pattern {
     let (wy, wz) = pair
@@ -1636,7 +1766,7 @@ fn build_wall_chassis(p : BlindsParams) -> @cad.Component {
       @cad.BodyPart::tube_mm(
         "motor_standoff_\{post_i}",
         9.0,
-        M3_INSERT_OD_MM,
+        standoff_bore,
         motor_standoff_mm,
         density=@urdf.Density::petg(),
         color=matte_white(),
@@ -1647,6 +1777,101 @@ fn build_wall_chassis(p : BlindsParams) -> @cad.Component {
       ),
     )
   }
+
+  //
+  // Zero-VHB printed PCB pocket rails and M2 edge-clamp bosses on the backplate
+  // for SimpleFOC Mini (`Y = 15, Z = -39.8`) and ESP32-C3 SuperMini
+  // (`Y = 15, Z = -65.5`). All grow straight along +X off the backplate with
+  // zero overhangs or supports.
+  let rail_h = 2.0
+  let rail_x = wall + rail_h / 2.0
+  comp = comp
+    // Shared horizontal divider rail separating SimpleFOC and ESP32
+    .add_body(
+      @cad.BodyPart::box_mm(
+        "pcb_rail_mid",
+        rail_h,
+        21.0,
+        1.2,
+        density=@urdf.Density::petg(),
+        color=matte_white(),
+        x_mm=rail_x,
+        y_mm=SIMPLEFOC_CENTER_Y_MM,
+        z_mm=-53.5,
+      ),
+    )
+    // Bottom stop rail under ESP32 (clears the horizontal BMS below)
+    .add_body(
+      @cad.BodyPart::box_mm(
+        "pcb_rail_esp32_bot",
+        rail_h,
+        18.0,
+        1.0,
+        density=@urdf.Density::petg(),
+        color=matte_white(),
+        x_mm=rail_x,
+        y_mm=ESP32_CENTER_Y_MM,
+        z_mm=-77.3,
+      ),
+    )
+    // SimpleFOC left/right M2 edge-clamp bosses
+    .add_body(
+      @cad.BodyPart::tube_mm(
+        "simplefoc_clamp_boss_l",
+        PCB_CLAMP_BOSS_OD_MM,
+        PCB_CLAMP_BOSS_PILOT_MM,
+        PCB_CLAMP_BOSS_H_MM,
+        density=@urdf.Density::petg(),
+        color=matte_white(),
+        x_mm=wall + PCB_CLAMP_BOSS_H_MM / 2.0,
+        y_mm=3.3,
+        z_mm=SIMPLEFOC_CENTER_Z_MM,
+        ry_deg=90.0,
+      ),
+    )
+    .add_body(
+      @cad.BodyPart::tube_mm(
+        "simplefoc_clamp_boss_r",
+        PCB_CLAMP_BOSS_OD_MM,
+        PCB_CLAMP_BOSS_PILOT_MM,
+        PCB_CLAMP_BOSS_H_MM,
+        density=@urdf.Density::petg(),
+        color=matte_white(),
+        x_mm=wall + PCB_CLAMP_BOSS_H_MM / 2.0,
+        y_mm=26.7,
+        z_mm=SIMPLEFOC_CENTER_Z_MM,
+        ry_deg=90.0,
+      ),
+    )
+    // ESP32-C3 SuperMini left/right M2 edge-clamp bosses
+    .add_body(
+      @cad.BodyPart::tube_mm(
+        "esp32_clamp_boss_l",
+        PCB_CLAMP_BOSS_OD_MM,
+        PCB_CLAMP_BOSS_PILOT_MM,
+        PCB_CLAMP_BOSS_H_MM,
+        density=@urdf.Density::petg(),
+        color=matte_white(),
+        x_mm=wall + PCB_CLAMP_BOSS_H_MM / 2.0,
+        y_mm=4.8,
+        z_mm=ESP32_CENTER_Z_MM,
+        ry_deg=90.0,
+      ),
+    )
+    .add_body(
+      @cad.BodyPart::tube_mm(
+        "esp32_clamp_boss_r",
+        PCB_CLAMP_BOSS_OD_MM,
+        PCB_CLAMP_BOSS_PILOT_MM,
+        PCB_CLAMP_BOSS_H_MM,
+        density=@urdf.Density::petg(),
+        color=matte_white(),
+        x_mm=wall + PCB_CLAMP_BOSS_H_MM / 2.0,
+        y_mm=25.2,
+        z_mm=ESP32_CENTER_Z_MM,
+        ry_deg=90.0,
+      ),
+    )
 
   //
   // Magnet glue pads: small pads on the front rim plane so the four chassis-side
@@ -1920,25 +2145,29 @@ fn build_wall_chassis(p : BlindsParams) -> @cad.Component {
       0.08,
     )
   }
-  // Motor standoffs
-  for i in 0..<stator_pattern.length() {
-    let (wy, wz) = stator_pattern[i]
-    let name = "motor_insert_\{i}"
-    comp = comp.add_mate_mm_deg(
-      name + "_seat",
-      x=wall + motor_standoff_mm,
-      y=wy,
-      z=wz,
-      axis=(-1.0, 0.0, 0.0),
-    )
-    comp = comp.attach(
-      name + "_merge",
-      parent_mate=name + "_seat",
-      insert_m3(name, M3_INSERT_LEN_MM),
-      child_mate="seat",
-      spec=@cad.JointSpec::merge_rigid(),
-      bom_external=true,
-    )
+  // Motor standoffs (geared variants bolt from the front into heat-set inserts;
+  // 5010 bolts from the rear backplate straight into its M3-threaded stator).
+  if geared {
+    for i in 0..<stator_pattern.length() {
+      let (wy, wz) = stator_pattern[i]
+      let name = "motor_insert_\{i}"
+      comp = comp.add_mate_mm_deg(
+        name + "_seat",
+        x=wall + motor_standoff_mm,
+        y=wy,
+        z=wz,
+        ry_deg=-90.0,
+        axis=(-1.0, 0.0, 0.0),
+      )
+      comp = comp.attach(
+        name + "_merge",
+        parent_mate=name + "_seat",
+        insert_m3(name, M3_INSERT_LEN_MM),
+        child_mate="seat",
+        spec=@cad.JointSpec::merge_rigid(),
+        bom_external=true,
+      )
+    }
   }
   // Idler pivot bosses
   for i in 0..<2 {
@@ -1949,6 +2178,7 @@ fn build_wall_chassis(p : BlindsParams) -> @cad.Component {
       x=pivot_boss_x + IDLER_PIVOT_BOSS_LEN_MM / 2.0,
       y=side_sign * IDLER_PIVOT_Y_MM,
       z=IDLER_PIVOT_Z_MM,
+      ry_deg=-90.0,
       axis=(-1.0, 0.0, 0.0),
     )
     comp = comp.attach(
@@ -1960,8 +2190,8 @@ fn build_wall_chassis(p : BlindsParams) -> @cad.Component {
       bom_external=true,
     )
   }
-  // Tension-screw inserts: flush with the side-wall inner face, so the spring
-  // length is unchanged.
+  // Tension-screw inserts: flush with the side-wall inner face, centered on
+  // the idler thumb tabs (`Z = IDLER_TENSION_Z_MM = +16.0`).
   for i in 0..<2 {
     let side_sign = if i == 0 { 1.0 } else { -1.0 }
     let name = "tension_insert_\{i}"
@@ -1969,7 +2199,8 @@ fn build_wall_chassis(p : BlindsParams) -> @cad.Component {
       name + "_seat",
       x=lay.capstan_axis_x,
       y=side_sign * half_w,
-      z=11.5,
+      z=IDLER_TENSION_Z_MM,
+      rx_deg=side_sign * 90.0,
       axis=(0.0, -side_sign, 0.0),
     )
     comp = comp.attach(
@@ -1989,6 +2220,7 @@ fn build_wall_chassis(p : BlindsParams) -> @cad.Component {
       x=rcx + wall,
       y=0.0,
       z=z_top,
+      rx_deg=180.0,
       axis=(0.0, 0.0, -1.0),
     )
     comp = comp.attach(
@@ -2010,6 +2242,7 @@ fn build_wall_chassis(p : BlindsParams) -> @cad.Component {
         x=lay.web_x0,
         y=side_sign * GEAR_WEB_SCREW_Y_MM,
         z=GEAR_WEB_SCREW_Z_MM,
+        ry_deg=-90.0,
         axis=(-1.0, 0.0, 0.0),
       )
       comp = comp.attach(
@@ -2056,18 +2289,22 @@ fn build_gear_web(p : BlindsParams) -> @cad.Component {
   )
   .with_part(part)
   .add_body(
+    // `gear_web` is mounted with `ry_deg = 90.0`, which maps local `(x, y, z)`
+    // to world `(web_x0 + z, y, -x)`. Negate `GEAR_WEB_SCREW_Z_MM` so the
+    // holes, countersinks, and screws land at world `Z = -8.0` on the bosses.
     {
+      let web_screw_local_x = -GEAR_WEB_SCREW_Z_MM
       let web = arc_plate(
         "gear_web_plate",
         rect_segments(-12.5, -inner_half, 12.5, inner_half),
         3.5,
         [
           circle_segments_at(16.1, 0.0, 0.0),
-          circle_segments_at(3.3, GEAR_WEB_SCREW_Z_MM, GEAR_WEB_SCREW_Y_MM),
-          circle_segments_at(3.3, GEAR_WEB_SCREW_Z_MM, -GEAR_WEB_SCREW_Y_MM),
+          circle_segments_at(3.3, web_screw_local_x, GEAR_WEB_SCREW_Y_MM),
+          circle_segments_at(3.3, web_screw_local_x, -GEAR_WEB_SCREW_Y_MM),
         ],
         @urdf.Density::petg(),
-        matte_white(),
+        web_slate(),
         Some(part),
       )
       // Print-only 90-degree countersinks for the flush ISO 10642 web screws.
@@ -2076,7 +2313,7 @@ fn build_gear_web(p : BlindsParams) -> @cad.Component {
         @step_cad.RevolvedProfile::frustum(1.35, 3.05, 1.7)
         .as_shape()
         .with_name(name)
-        .translate(x=GEAR_WEB_SCREW_Z_MM, y~, z=1.8)
+        .translate(x=web_screw_local_x, y~, z=1.8)
       }
       {
         ..web,
@@ -2088,29 +2325,37 @@ fn build_gear_web(p : BlindsParams) -> @cad.Component {
     },
   )
   .add_body(
-    @cad.BodyPart::tube_mm(
-      "gear_web_lip",
-      18.2,
-      16.1,
-      1.0,
-      density=@urdf.Density::petg(),
-      color=matte_white(),
-      z_mm=-0.5,
-    ),
+    {
+      let lip = @cad.BodyPart::tube_mm(
+        "gear_web_lip",
+        18.2,
+        16.1,
+        1.0,
+        density=@urdf.Density::petg(),
+        color=web_slate(),
+        z_mm=-0.5,
+      )
+      // Disjoint no-op cutter so the CSG print exporter keeps the lip body
+      // alongside the boolean-cut `gear_web_plate`.
+      let noop = @step_cad.Cylinder::new(1.0, 1.0)
+        .with_name("gear_web_lip_noop_cutter")
+        .translate(z=1000.0)
+      { ..lip, print_cutters: [noop], }
+    },
   )
   // The web is a separate fixed plate; these two countersunk screws through
   // its front face into the chassis side-wall bosses give it positive axial
   // retention. The flush heads clear the idler-arm sweep.
   .add_mate_mm_deg(
     "web_screw_r",
-    x=GEAR_WEB_SCREW_Z_MM,
+    x=-GEAR_WEB_SCREW_Z_MM,
     y=GEAR_WEB_SCREW_Y_MM,
     z=3.5,
     axis=(0.0, 0.0, 1.0),
   )
   .add_mate_mm_deg(
     "web_screw_l",
-    x=GEAR_WEB_SCREW_Z_MM,
+    x=-GEAR_WEB_SCREW_Z_MM,
     y=-GEAR_WEB_SCREW_Y_MM,
     z=3.5,
     axis=(0.0, 0.0, 1.0),
@@ -2179,7 +2424,7 @@ fn build_carrier(p : BlindsParams) -> @cad.Component {
         CARRIER_PLATE_THICK_MM,
         [circle_segments_at(CARRIER_SOCKET_DIAM_MM, 0.0, 0.0)],
         @urdf.Density::petg(),
-        matte_white(),
+        carrier_green(),
         Some(plate_part),
       ),
     )
@@ -2199,7 +2444,7 @@ fn build_carrier(p : BlindsParams) -> @cad.Component {
         CARRIER_SOCKET_MEMBRANE_MM,
         [],
         @urdf.Density::petg(),
-        matte_white(),
+        carrier_green(),
         Some(plate_part),
       ),
     )
@@ -2214,7 +2459,7 @@ fn build_carrier(p : BlindsParams) -> @cad.Component {
         CARRIER_PIN_DIAM_MM,
         CARRIER_PIN_LEN_MM,
         density=@urdf.Density::petg(),
-        color=matte_white(),
+        color=carrier_green(),
         x_mm=px,
         y_mm=py,
         z_mm=-CARRIER_PIN_LEN_MM / 2.0,
@@ -2268,7 +2513,7 @@ fn build_carrier_hub(p : BlindsParams) -> @cad.Component {
       hex_nose_len,
       [circle_segments_at(M3_PILOT_DIAM_MM, 0.0, 0.0)],
       @urdf.Density::petg(),
-      matte_white(),
+      carrier_green(),
       Some(hub_part),
     )
     |> with_translation(z=wheel_back_local_z)
@@ -2285,7 +2530,7 @@ fn build_carrier_hub(p : BlindsParams) -> @cad.Component {
       CARRIER_JOURNAL_DIAM_MM,
       hub_journal_len,
       density=@urdf.Density::petg(),
-      color=matte_white(),
+      color=carrier_green(),
       z_mm=hub_journal_bottom_z + hub_journal_len / 2.0,
     ).with_part(hub_part),
   )
@@ -2381,8 +2626,9 @@ fn build_drive_wheel(p : BlindsParams) -> @cad.Component {
     .with_name("wheel_noop_cutter")
     .translate(z=WHEEL_NOOP_CUTTER_OFFSET_Z_MM),
   ]
-  // Geared hub only: a 45-degree countersink from the hex bore's corners down
-  // to the M3 clearance hole, so the bore's ceiling is not a flat overhang.
+  // Geared hub only: a 45-degree transition from the hex bore's corners down
+  // to the M3 clearance hole (bottom), plus a 90-degree countersink (top) for
+  // the flush ISO 10642 M3x10 retainer screw (`head_top` at `z = half_w + 3.7`).
   let hex_corner_r = WHEEL_HEX_BORE_AF_MM / 2.0 * HEX_CIRCUMRADIUS_FACTOR
   let hub_bore_r = WHEEL_HUB_BORE_MM / 2.0
   let hub_countersink_drop = hex_corner_r - hub_bore_r
@@ -2397,35 +2643,57 @@ fn build_drive_wheel(p : BlindsParams) -> @cad.Component {
     ),
     @step_cad.RevLine((hub_bore_r, half_w), (hex_corner_r, half_w)),
   ])
-  // 5010 hub: the bolt holes and center bore stop in the rear flange, so the
-  // hub's underside is exposed through them. Give each a 45-degree conical
-  // ceiling (`frustum` with a zero top radius) instead of a flat overhang.
-  let hub_hole_cones : Array[@step_cad.SceneNode] = []
+  let geared_cs_z0 = half_w +
+    WHEEL_HUB_GEARED_HEIGHT_MM -
+    SENSE_MAGNET_THICK_MM -
+    1.7
+  let geared_screw_cs = @step_cad.RevolvedProfile::frustum(1.35, 3.05, 1.7)
+    .as_shape()
+    .with_name("wheel_hub_retainer_cs")
+    .translate(z=geared_cs_z0)
+  // 5010 direct-drive hub: 4x Ø5.8 mm bolt-head clearance flutes on Ø12 mm BCD
+  // carve the Ø10 mm hub into a sturdy 4-jaw press-fit magnet collet at
+  // 0/90/180/270 deg while leaving unobstructed access for the 4x M3x16 bolts.
+  let collet_flutes : Array[@step_cad.SceneNode] = []
   if !geared {
-    let r_center = WHEEL_5010_CENTER_BORE_MM / 2.0
-    hub_hole_cones.push(
-      @step_cad.RevolvedProfile::frustum(r_center, 0.0, r_center)
-      .as_shape()
-      .with_name("wheel_hub_center_cone")
-      .translate(z=half_w),
-    )
-    let r_bolt = WHEEL_5010_BOLT_DIAM_MM / 2.0
     let r_bc = WHEEL_5010_BOLT_CIRCLE_MM / 2.0
     for i in 0..<4 {
       let a = (i.to_double() * 90.0 + 45.0) * @math.PI / 180.0
-      hub_hole_cones.push(
-        @step_cad.RevolvedProfile::frustum(r_bolt, 0.0, r_bolt)
-        .as_shape()
-        .with_name("wheel_hub_bolt_cone_\{i}")
-        .translate(x=r_bc * @math.cos(a), y=r_bc * @math.sin(a), z=half_w),
+      collet_flutes.push(
+        @step_cad.Cylinder::new(5.8, WHEEL_HUB_5010_HEIGHT_MM + 1.0)
+        .with_name("wheel_5010_bolt_flute_\{i}")
+        .translate(
+          x=r_bc * @math.cos(a),
+          y=r_bc * @math.sin(a),
+          z=half_w + WHEEL_HUB_5010_HEIGHT_MM / 2.0,
+        ),
       )
     }
   }
-  let hub_cutters : Array[@step_cad.SceneNode] = if geared {
-    [hub_countersink.as_shape().with_name("wheel_hub_countersink")]
+  let hub_base_cutters : Array[@step_cad.SceneNode] = if geared {
+    [
+      hub_countersink.as_shape().with_name("wheel_hub_countersink"),
+      geared_screw_cs,
+    ]
   } else {
-    hub_hole_cones
+    collet_flutes
   }
+  let hub_collar_cutters : Array[@step_cad.SceneNode] = if geared {
+    noop_cutters
+  } else {
+    collet_flutes
+  }
+  let hub_diam = if geared {
+    WHEEL_HUB_DIAM_MM
+  } else {
+    WHEEL_HUB_5010_COLLET_DIAM_MM
+  }
+  let hub_base_h = if geared {
+    WHEEL_HUB_GEARED_HEIGHT_MM - SENSE_MAGNET_THICK_MM
+  } else {
+    WHEEL_HUB_5010_HEIGHT_MM - SENSE_MAGNET_THICK_MM
+  }
+  let magnet_pocket_z0 = half_w + hub_base_h
 
   let mut comp = @cad.Component::new(
       "drive_wheel",
@@ -2441,7 +2709,7 @@ fn build_drive_wheel(p : BlindsParams) -> @cad.Component {
             WHEEL_FLANGE_THICK_MM,
             bore_holes,
             @urdf.Density::petg(),
-            matte_white(),
+            wheel_cyan(),
             Some(part),
           )
           |> with_translation(z=-half_w)
@@ -2457,7 +2725,7 @@ fn build_drive_wheel(p : BlindsParams) -> @cad.Component {
             WHEEL_CHEEK_THICK_MM,
             bore_holes,
             @urdf.Density::petg(),
-            matte_white(),
+            wheel_cyan(),
             Some(part),
           )
           |> with_translation(z=-half_w + WHEEL_FLANGE_THICK_MM)
@@ -2473,7 +2741,7 @@ fn build_drive_wheel(p : BlindsParams) -> @cad.Component {
             w - 2.0 * WHEEL_CHEEK_FLANGE_ZONE_MM,
             bore_holes,
             @urdf.Density::petg(),
-            matte_white(),
+            wheel_cyan(),
             Some(part),
           )
           |> with_translation(z=-half_w + WHEEL_CHEEK_FLANGE_ZONE_MM)
@@ -2489,7 +2757,7 @@ fn build_drive_wheel(p : BlindsParams) -> @cad.Component {
             WHEEL_CHEEK_THICK_MM,
             bore_holes,
             @urdf.Density::petg(),
-            matte_white(),
+            wheel_cyan(),
             Some(part),
           )
           |> with_translation(z=half_w - WHEEL_CHEEK_FLANGE_ZONE_MM)
@@ -2505,31 +2773,47 @@ fn build_drive_wheel(p : BlindsParams) -> @cad.Component {
             WHEEL_FLANGE_THICK_MM,
             bore_holes,
             @urdf.Density::petg(),
-            matte_white(),
+            wheel_cyan(),
             Some(part),
           )
           |> with_translation(z=half_w - WHEEL_FLANGE_THICK_MM)
         { ..body, print_cutters: front_cutters, }
       },
     )
-    // Front magnet hub (z = +5.0..+8.5)
+    // Front magnet hub base (below the press-fit magnet pocket)
     .add_body(
       {
         let body = arc_plate(
-            "wheel_magnet_hub",
-            circle_segments_at(WHEEL_HUB_DIAM_MM, 0.0, 0.0),
-            WHEEL_HUB_HEIGHT_MM,
+            "wheel_magnet_hub_base",
+            circle_segments_at(hub_diam, 0.0, 0.0),
+            hub_base_h,
             if geared {
               [circle_segments_at(WHEEL_HUB_BORE_MM, 0.0, 0.0)]
             } else {
               []
             },
             @urdf.Density::petg(),
-            matte_white(),
+            wheel_cyan(),
             Some(part),
           )
           |> with_translation(z=half_w)
-        { ..body, print_cutters: hub_cutters, }
+        { ..body, print_cutters: hub_base_cutters, }
+      },
+    )
+    // Front press-fit magnet collar (Ø5.95 x 2.5 mm coaxial pocket, zero glue)
+    .add_body(
+      {
+        let body = arc_plate(
+            "wheel_magnet_hub_collar",
+            circle_segments_at(hub_diam, 0.0, 0.0),
+            SENSE_MAGNET_THICK_MM,
+            [circle_segments_at(SENSE_MAGNET_POCKET_DIAM_MM, 0.0, 0.0)],
+            @urdf.Density::petg(),
+            wheel_cyan(),
+            Some(part),
+          )
+          |> with_translation(z=magnet_pocket_z0)
+        { ..body, print_cutters: hub_collar_cutters, }
       },
     )
 
@@ -2543,11 +2827,62 @@ fn build_drive_wheel(p : BlindsParams) -> @cad.Component {
         WHEEL_5010_SPACER_HEIGHT_MM,
         bore_holes,
         @urdf.Density::petg(),
-        matte_white(),
+        wheel_cyan(),
         Some(part),
       )
       |> with_translation(z=-half_w - WHEEL_5010_SPACER_HEIGHT_MM)
     comp = comp.add_body({ ..body, print_cutters: noop_cutters, })
+  }
+
+  // Model the drive wheel retention screw(s):
+  // - Geared: 1x flush countersunk ISO 10642 M3x10 screw seated at the floor
+  //   of the magnet pocket (`z = magnet_pocket_z0`), behind the press-fit magnet.
+  // - 5010: 4x ISO 4762 M3x16 SHCS on Ø12 mm BCD seated on the front face
+  //   (`z = half_w`), clearing the 4-jaw coaxial magnet collet.
+  if geared {
+    comp = comp
+      .add_mate_mm_deg(
+        "retainer_screw_seat",
+        x=0.0,
+        y=0.0,
+        z=magnet_pocket_z0,
+        axis=(0.0, 0.0, 1.0),
+      )
+      .attach(
+        "drive_wheel_retainer_merge",
+        parent_mate="retainer_screw_seat",
+        @components.iso_cs_screw(
+          name="drive_wheel_retainer_screw",
+          size=@step_standards.M3,
+          length_mm=10.0,
+          detail=p.detail,
+        ),
+        child_mate="head_top",
+        spec=@cad.JointSpec::merge_rigid(),
+        bom_external=false,
+      )
+  } else {
+    let r_bc = WHEEL_5010_BOLT_CIRCLE_MM / 2.0
+    for i in 0..<4 {
+      let a = (i.to_double() * 90.0 + 45.0) * @math.PI / 180.0
+      let mate = "rotor_screw_\{i}"
+      comp = comp
+        .add_mate_mm_deg(
+          mate,
+          x=r_bc * @math.cos(a),
+          y=r_bc * @math.sin(a),
+          z=half_w,
+          axis=(0.0, 0.0, 1.0),
+        )
+        .attach(
+          mate + "_merge",
+          parent_mate=mate,
+          shcs_screw("drive_wheel_rotor_screw_\{i}", 16.0, p),
+          child_mate="head_seat",
+          spec=@cad.JointSpec::merge_rigid(),
+          bom_external=false,
+        )
+    }
   }
 
   //
@@ -2558,7 +2893,7 @@ fn build_drive_wheel(p : BlindsParams) -> @cad.Component {
     "magnet_seat",
     x=0.0,
     y=0.0,
-    z=half_w + 3.5 + 1.25,
+    z=magnet_pocket_z0 + SENSE_MAGNET_THICK_MM / 2.0,
     axis=(0.0, 0.0, 1.0),
   )
   .attach(
@@ -2609,7 +2944,7 @@ fn build_idler_arm(side : Double, p : BlindsParams) -> @cad.Component {
     IDLER_ARM_PLATE_THICK_MM,
     [circle_segments_at(3.3, 0.0, 0.0)],
     @urdf.Density::petg(),
-    matte_white(),
+    idler_amber(),
     Some(part),
   )
   let arm_plate_node = plate_facing_x(arm_plate.node, IDLER_ARM_PLATE_BACK_X_MM)
@@ -2634,7 +2969,7 @@ fn build_idler_arm(side : Double, p : BlindsParams) -> @cad.Component {
       IDLER_BEARING_POST_DIAM_MM,
       IDLER_BEARING_POST_LEN_MM,
       density=@urdf.Density::petg(),
-      color=matte_white(),
+      color=idler_amber(),
       x_mm=0.0,
       y_mm=-side * 2.5,
       z_mm=16.0,
@@ -2649,7 +2984,7 @@ fn build_idler_arm(side : Double, p : BlindsParams) -> @cad.Component {
       IDLER_BEARING_PAD_DIAM_MM,
       IDLER_ARM_PLATE_THICK_MM,
       density=@urdf.Density::petg(),
-      color=matte_white(),
+      color=idler_amber(),
       x_mm=IDLER_ARM_PLATE_BACK_X_MM + IDLER_ARM_PLATE_THICK_MM / 2.0,
       y_mm=-side * 2.5,
       z_mm=16.0,
@@ -2664,20 +2999,27 @@ fn build_idler_arm(side : Double, p : BlindsParams) -> @cad.Component {
       5.0,
       8.0,
       density=@urdf.Density::petg(),
-      color=matte_white(),
+      color=idler_amber(),
       x_mm=0.25,
       y_mm=-side * 1.0,
       z_mm=32.0,
     ),
   )
   .add_mate_mm_deg("pivot", x=0.0, y=0.0, z=0.0, axis=(1.0, 0.0, 0.0))
-  // Pivot screw head on the lever plate's front face, through the plate into
-  // the chassis boss heat-set insert.
-  .add_mate_mm_deg("pivot_screw", x=-2.5, y=0.0, z=0.0, axis=(1.0, 0.0, 0.0))
+  // Pivot screw head on the lever plate's front face, through the 3 mm plate
+  // into the 4 mm chassis boss heat-set insert.
+  .add_mate_mm_deg(
+    "pivot_screw",
+    x=-2.5,
+    y=0.0,
+    z=0.0,
+    ry_deg=90.0,
+    axis=(1.0, 0.0, 0.0),
+  )
   .attach(
     "idler_pivot_screw_merge_\{tag}",
     parent_mate="pivot_screw",
-    shcs_screw("idler_pivot_screw_\{tag}", 10.0, p),
+    shcs_screw("idler_pivot_screw_\{tag}", 8.0, p),
     child_mate="head_seat",
     spec=@cad.JointSpec::merge_rigid(),
     bom_external=false,
@@ -2736,7 +3078,7 @@ fn build_front_cover(p : BlindsParams) -> @cad.Component {
   let half_w = w / 2.0
   let lay = blinds_layout(p)
   let cover_inner = lay.cover_inner_x
-  let cover_t = 2.4
+  let cover_t = 2.8
   let z_top = 30.0
   let z_bot = -84.0
   let h_total = z_top - z_bot
@@ -2938,6 +3280,109 @@ fn build_front_cover(p : BlindsParams) -> @cad.Component {
       )
     },
   )
+  // Zero-glue AS5600 PCB pocket rails and M2 edge-clamp bosses on the cover
+  // inner face (`X = cover_inner`). Printed faceplate-down, these grow straight
+  // upward along `-X` with zero supports; bottom edge stays open for the 4-pin
+  // I2C harness.
+  .add_body(
+    @cad.BodyPart::box_mm(
+      "as5600_rail_top",
+      2.0,
+      16.4,
+      1.5,
+      density=@urdf.Density::petg(),
+      color=matte_white(),
+      x_mm=cover_inner - 1.0,
+      y_mm=0.0,
+      z_mm=8.9,
+    ),
+  )
+  .add_body(
+    @cad.BodyPart::box_mm(
+      "as5600_rail_bot_l",
+      2.0,
+      3.0,
+      1.5,
+      density=@urdf.Density::petg(),
+      color=matte_white(),
+      x_mm=cover_inner - 1.0,
+      y_mm=-6.7,
+      z_mm=-8.9,
+    ),
+  )
+  .add_body(
+    @cad.BodyPart::box_mm(
+      "as5600_rail_bot_r",
+      2.0,
+      3.0,
+      1.5,
+      density=@urdf.Density::petg(),
+      color=matte_white(),
+      x_mm=cover_inner - 1.0,
+      y_mm=6.7,
+      z_mm=-8.9,
+    ),
+  )
+  .add_body(
+    @cad.BodyPart::tube_mm(
+      "as5600_clamp_boss_l",
+      PCB_CLAMP_BOSS_OD_MM,
+      PCB_CLAMP_BOSS_PILOT_MM,
+      PCB_CLAMP_BOSS_H_MM,
+      density=@urdf.Density::petg(),
+      color=matte_white(),
+      x_mm=cover_inner - PCB_CLAMP_BOSS_H_MM / 2.0,
+      y_mm=-9.2,
+      z_mm=0.0,
+      ry_deg=90.0,
+    ),
+  )
+  .add_body(
+    @cad.BodyPart::tube_mm(
+      "as5600_clamp_boss_r",
+      PCB_CLAMP_BOSS_OD_MM,
+      PCB_CLAMP_BOSS_PILOT_MM,
+      PCB_CLAMP_BOSS_H_MM,
+      density=@urdf.Density::petg(),
+      color=matte_white(),
+      x_mm=cover_inner - PCB_CLAMP_BOSS_H_MM / 2.0,
+      y_mm=9.2,
+      z_mm=0.0,
+      ry_deg=90.0,
+    ),
+  )
+  .add_mate_mm_deg(
+    "as5600_screw_l",
+    x=cover_inner - PCB_CLAMP_BOSS_H_MM,
+    y=-9.2,
+    z=0.0,
+    ry_deg=-90.0,
+    axis=(-1.0, 0.0, 0.0),
+  )
+  .add_mate_mm_deg(
+    "as5600_screw_r",
+    x=cover_inner - PCB_CLAMP_BOSS_H_MM,
+    y=9.2,
+    z=0.0,
+    ry_deg=-90.0,
+    axis=(-1.0, 0.0, 0.0),
+  )
+  .attach(
+    "as5600_screw_l_merge",
+    parent_mate="as5600_screw_l",
+    pan_head_m2_screw("as5600_clamp_screw_l", 4.0),
+    child_mate="head_seat",
+    spec=@cad.JointSpec::merge_rigid(),
+    bom_external=false,
+  )
+  .attach(
+    "as5600_screw_r_merge",
+    parent_mate="as5600_screw_r",
+    pan_head_m2_screw("as5600_clamp_screw_r", 4.0),
+    child_mate="head_seat",
+    spec=@cad.JointSpec::merge_rigid(),
+    bom_external=false,
+  )
   .attach(
     "cover_magnets_merge",
     parent_mate="mount",
@@ -2967,8 +3412,8 @@ fn build_front_cover(p : BlindsParams) -> @cad.Component {
 
 ///|
 /// ESP32-C3 SuperMini with its RF shield can, mounted flush on the backplate
-/// (`X ∈ [3.0, 6.8 mm]`, well behind the vertical cords). Retained with VHB
-/// foam tape (the board has no mounting holes).
+/// (`X ∈ [3.0, 6.8 mm]`, well behind the vertical cords). Retained by integral
+/// printed pocket rails and 2x M2x5 pan-head edge-clamp screws (zero VHB tape).
 fn build_esp32() -> @cad.Component {
   let meta = purchased_part(
     "MCU-ESP32-C3-MINI", "ESP32-C3 SuperMini Wi-Fi/BLE/ESP-NOW MCU (~45 uA deep sleep, 22.5x18 mm)",
@@ -2990,8 +3435,8 @@ fn build_esp32() -> @cad.Component {
       density=@urdf.Density::fr4_pcb(),
       color=pcb_dark_blue(),
       x_mm=3.8,
-      y_mm=15.0,
-      z_mm=-64.0,
+      y_mm=ESP32_CENTER_Y_MM,
+      z_mm=ESP32_CENTER_Z_MM,
     ),
   )
   .add_body(
@@ -3003,9 +3448,41 @@ fn build_esp32() -> @cad.Component {
       density=@urdf.Density::aluminum_6061(),
       color=alu_silver(),
       x_mm=5.7,
-      y_mm=15.0,
-      z_mm=-60.5,
+      y_mm=ESP32_CENTER_Y_MM,
+      z_mm=ESP32_CENTER_Z_MM + 3.5,
     ),
+  )
+  .add_mate_mm_deg(
+    "clamp_screw_l",
+    x=3.0 + PCB_CLAMP_BOSS_H_MM,
+    y=4.8,
+    z=ESP32_CENTER_Z_MM,
+    ry_deg=90.0,
+    axis=(1.0, 0.0, 0.0),
+  )
+  .add_mate_mm_deg(
+    "clamp_screw_r",
+    x=3.0 + PCB_CLAMP_BOSS_H_MM,
+    y=25.2,
+    z=ESP32_CENTER_Z_MM,
+    ry_deg=90.0,
+    axis=(1.0, 0.0, 0.0),
+  )
+  .attach(
+    "esp32_clamp_screw_l_merge",
+    parent_mate="clamp_screw_l",
+    pan_head_m2_screw("esp32_clamp_screw_l", 4.0),
+    child_mate="head_seat",
+    spec=@cad.JointSpec::merge_rigid(),
+    bom_external=false,
+  )
+  .attach(
+    "esp32_clamp_screw_r_merge",
+    parent_mate="clamp_screw_r",
+    pan_head_m2_screw("esp32_clamp_screw_r", 4.0),
+    child_mate="head_seat",
+    spec=@cad.JointSpec::merge_rigid(),
+    bom_external=false,
   )
   .add_port(
     @cad.Port::new(
@@ -3022,8 +3499,8 @@ fn build_esp32() -> @cad.Component {
 
 ///|
 /// SimpleFOC Mini (DRV8313) 3-phase driver, mounted flush on the backplate
-/// (`X ∈ [3.0, 6.1 mm]`, well behind the vertical cords). Retained with VHB
-/// foam tape (the board has no mounting holes).
+/// (`X ∈ [3.0, 6.1 mm]`, well behind the vertical cords). Retained by integral
+/// printed pocket rails and 2x M2x5 pan-head edge-clamp screws (zero VHB tape).
 fn build_simplefoc() -> @cad.Component {
   let meta = purchased_part(
     "DRV-SIMPLEFOC-MINI", "SimpleFOC Mini (DRV8313) 3-phase BLDC driver with Hi-Z nSLEEP pin (26x21 mm)",
@@ -3045,8 +3522,8 @@ fn build_simplefoc() -> @cad.Component {
       density=@urdf.Density::fr4_pcb(),
       color=pcb_green(),
       x_mm=3.8,
-      y_mm=15.0,
-      z_mm=-39.5,
+      y_mm=SIMPLEFOC_CENTER_Y_MM,
+      z_mm=SIMPLEFOC_CENTER_Z_MM,
     ),
   )
   .add_body(
@@ -3058,9 +3535,41 @@ fn build_simplefoc() -> @cad.Component {
       density=@urdf.Density::abs(),
       color=motor_black(),
       x_mm=5.35,
-      y_mm=15.0,
-      z_mm=-39.5,
+      y_mm=SIMPLEFOC_CENTER_Y_MM,
+      z_mm=SIMPLEFOC_CENTER_Z_MM,
     ),
+  )
+  .add_mate_mm_deg(
+    "clamp_screw_l",
+    x=3.0 + PCB_CLAMP_BOSS_H_MM,
+    y=3.3,
+    z=SIMPLEFOC_CENTER_Z_MM,
+    ry_deg=90.0,
+    axis=(1.0, 0.0, 0.0),
+  )
+  .add_mate_mm_deg(
+    "clamp_screw_r",
+    x=3.0 + PCB_CLAMP_BOSS_H_MM,
+    y=26.7,
+    z=SIMPLEFOC_CENTER_Z_MM,
+    ry_deg=90.0,
+    axis=(1.0, 0.0, 0.0),
+  )
+  .attach(
+    "simplefoc_clamp_screw_l_merge",
+    parent_mate="clamp_screw_l",
+    pan_head_m2_screw("simplefoc_clamp_screw_l", 4.0),
+    child_mate="head_seat",
+    spec=@cad.JointSpec::merge_rigid(),
+    bom_external=false,
+  )
+  .attach(
+    "simplefoc_clamp_screw_r_merge",
+    parent_mate="clamp_screw_r",
+    pan_head_m2_screw("simplefoc_clamp_screw_r", 4.0),
+    child_mate="head_seat",
+    spec=@cad.JointSpec::merge_rigid(),
+    bom_external=false,
   )
   .add_port(@cad.Port::new("vm", @cad.PortKind::Power, spec="7.4V VM input"))
   .add_port(
@@ -3074,7 +3583,8 @@ fn build_simplefoc() -> @cad.Component {
 
 ///|
 /// 2S USB-C BMS / charger board (`X ∈ [3.5, 21.5 mm]`, well behind the
-/// vertical cords). USB-C receptacle sits over the rear floor slot.
+/// vertical cords). USB-C receptacle sits over the rear floor slot; retained
+/// by 2x M2x5 pan-head screws into the bay-floor bosses.
 fn build_bms() -> @cad.Component {
   let meta = purchased_part(
     "BMS-2S-USBC", "2S 8.4V USB-C Li-Ion boost charger & protection BMS breakout (18x12 mm)",
@@ -3112,6 +3622,36 @@ fn build_bms() -> @cad.Component {
       y_mm=15.0,
       z_mm=-79.5,
     ),
+  )
+  .add_mate_mm_deg(
+    "bms_screw_a",
+    x=BMS_BOSS_X_A_MM,
+    y=BMS_BOSS_Y_MM,
+    z=-77.9,
+    axis=(0.0, 0.0, 1.0),
+  )
+  .add_mate_mm_deg(
+    "bms_screw_b",
+    x=BMS_BOSS_X_B_MM,
+    y=BMS_BOSS_Y_MM,
+    z=-77.9,
+    axis=(0.0, 0.0, 1.0),
+  )
+  .attach(
+    "bms_screw_a_merge",
+    parent_mate="bms_screw_a",
+    pan_head_m2_screw("bms_screw_a", 4.0),
+    child_mate="head_seat",
+    spec=@cad.JointSpec::merge_rigid(),
+    bom_external=false,
+  )
+  .attach(
+    "bms_screw_b_merge",
+    parent_mate="bms_screw_b",
+    pan_head_m2_screw("bms_screw_b", 4.0),
+    child_mate="head_seat",
+    spec=@cad.JointSpec::merge_rigid(),
+    bom_external=false,
   )
   .add_port(
     @cad.Port::new("vbat_in", @cad.PortKind::Power, spec="7.4V 2S battery in"),
@@ -3220,29 +3760,9 @@ fn build_battery_pack() -> @cad.Component {
 }
 
 ///|
-/// VHB acrylic foam mounting tape for the two tape-mounted PCBs (ESP32-C3
-/// SuperMini and SimpleFOC Mini) against the chassis backplate. The boards
-/// have no mounting holes, so foam tape is the mounting method; the tape adds
-/// a few BOM cents and no geometry.
-fn build_vhb_tape() -> @cad.Component {
-  @cad.Component::new(
-    "vhb_tape",
-    description="VHB acrylic foam mounting tape (board mounting for the ESP32-C3 and SimpleFOC Mini)",
-  )
-  .with_part(
-    purchased_part(
-      "TAPE-VHB-20", "3M VHB acrylic foam mounting tape, 19 mm wide (ESP32 / SimpleFOC Mini mounting, 1 roll)",
-      "Acrylic foam", 4.50,
-    ),
-  )
-  .add_mate_mm_deg("mount", x=0.0, y=0.0, z=0.0, axis=(1.0, 0.0, 0.0))
-}
-
-///|
 /// Retainer bar holding the two upright 14500 cells so they cannot walk out
 /// of the pod. The bar rests on the cell tops with a small clearance and is
-/// bonded to the backplate with VHB foam tape; it drops in above the cells
-/// and presses down on them.
+/// screwed from the bay divider down into two M3 heat-set inserts.
 fn build_cell_retainer(p : BlindsParams) -> @cad.Component {
   let part = printed_part(
     "HB-CELL-RETAINER-01", "Retainer bar for the two 14500 cells (PETG); screwed from the bay divider into M3 inserts",
@@ -3265,7 +3785,7 @@ fn build_cell_retainer(p : BlindsParams) -> @cad.Component {
       circle_segments_at(M3_INSERT_OD_MM, 4.0, -3.0),
     ],
     @urdf.Density::petg(),
-    matte_white(),
+    retainer_teal(),
     Some(part),
   )
 
@@ -3296,6 +3816,7 @@ fn build_cell_retainer(p : BlindsParams) -> @cad.Component {
         x=sx,
         y=sy,
         z=-26.3,
+        rx_deg=180.0,
         axis=(0.0, 0.0, -1.0),
       )
       .add_mate_mm_deg(
@@ -3402,7 +3923,7 @@ fn build_sun_clamp_hub(p : BlindsParams) -> @cad.Component {
     SUN_CLAMP_BODY_LEN_MM,
     z_mm=-SUN_CLAMP_BODY_LEN_MM / 2.0,
     density=@urdf.Density::petg(),
-    color=matte_white(),
+    color=clamp_orange(),
   )
   let hex = arc_plate(
     "sun_clamp_hex",
@@ -3410,7 +3931,7 @@ fn build_sun_clamp_hub(p : BlindsParams) -> @cad.Component {
     SUN_CLAMP_HEX_LEN_MM,
     [circle_segments_at(shaft_bore, 0.0, 0.0)],
     @urdf.Density::petg(),
-    matte_white(),
+    clamp_orange(),
     Some(part),
   )
 
@@ -3428,6 +3949,7 @@ fn build_sun_clamp_hub(p : BlindsParams) -> @cad.Component {
     x=0.0,
     y=2.75,
     z=-SUN_CLAMP_BODY_LEN_MM / 2.0,
+    rx_deg=90.0,
     axis=(0.0, 1.0, 0.0),
   )
   .attach(
@@ -3441,9 +3963,12 @@ fn build_sun_clamp_hub(p : BlindsParams) -> @cad.Component {
 }
 
 ///|
-/// Adds the four modelled motor mounting screws to a motor component. The
-/// heads sit on the stator flange's front face and the shanks run back into the
-/// chassis standoff inserts.
+/// Adds the four modelled motor mounting screws to a motor component.
+/// - Geared (`micro3ph`/`a2212`): M3x8 SHCS heads sit on the stator flange's
+///   front face (`+X`) and shanks run `-X` into the chassis standoff inserts.
+/// - Direct-drive (`5010`): flush countersunk M3x12 screws enter from the
+///   chassis backplate rear (`X = 0`) and run `+X` through the 6 mm standoffs
+///   into the 5010's M3-threaded aluminum stator base.
 fn with_motor_screws(
   comp : @cad.Component,
   p : BlindsParams,
@@ -3451,24 +3976,50 @@ fn with_motor_screws(
   pattern : Array[(Double, Double)],
 ) -> @cad.Component {
   let mut out = comp
+  let geared = p.uses_gearbox()
   for i in 0..<pattern.length() {
     let (py, pz) = pattern[i]
     let mate = "motor_screw_\{i}"
-    out = out.add_mate_mm_deg(
-      mate,
-      x=flange_x,
-      y=py,
-      z=pz,
-      axis=(1.0, 0.0, 0.0),
-    )
-    out = out.attach(
-      mate + "_merge",
-      parent_mate=mate,
-      shcs_screw("motor_screw_\{i}", 8.0, p),
-      child_mate="head_seat",
-      spec=@cad.JointSpec::merge_rigid(),
-      bom_external=false,
-    )
+    if geared {
+      out = out.add_mate_mm_deg(
+        mate,
+        x=flange_x,
+        y=py,
+        z=pz,
+        ry_deg=90.0,
+        axis=(1.0, 0.0, 0.0),
+      )
+      out = out.attach(
+        mate + "_merge",
+        parent_mate=mate,
+        shcs_screw("motor_screw_\{i}", 8.0, p),
+        child_mate="head_seat",
+        spec=@cad.JointSpec::merge_rigid(),
+        bom_external=false,
+      )
+    } else {
+      out = out.add_mate_mm_deg(
+        mate,
+        x=-(p.wall_thickness_mm + motor_standoff_mm),
+        y=py,
+        z=pz,
+        ry_deg=-90.0,
+        axis=(-1.0, 0.0, 0.0),
+      )
+      out = out.attach(
+        mate + "_merge",
+        parent_mate=mate,
+        @components.iso_cs_screw(
+          name="motor_screw_\{i}",
+          size=@step_standards.M3,
+          length_mm=12.0,
+          detail=p.detail,
+        ),
+        child_mate="head_top",
+        spec=@cad.JointSpec::merge_rigid(),
+        bom_external=false,
+      )
+    }
   }
 
   //
@@ -3531,12 +4082,13 @@ fn build_motor(p : BlindsParams) -> @cad.Component {
             ry_deg=90.0,
           ),
         )
-        // Ø30x12.5 mm spinning silver outrunner magnet bell
+        // Ø28x12.5 mm spinning silver outrunner magnet bell (clears the 4x M3
+        // corner screws on the 24x24 mm flange pattern)
         .add_body(
           @cad.BodyPart::tube_mm(
             "micro3ph_rotor_bell",
-            30.0,
-            25.0,
+            28.0,
+            23.5,
             12.0,
             density=@urdf.Density::steel(),
             color=soft_grey(),
@@ -3547,7 +4099,7 @@ fn build_motor(p : BlindsParams) -> @cad.Component {
         .add_body(
           @cad.BodyPart::cylinder_mm(
             "micro3ph_rotor_cap",
-            30.0,
+            28.0,
             1.5,
             density=@urdf.Density::steel(),
             color=soft_grey(),
@@ -3578,6 +4130,7 @@ fn build_motor(p : BlindsParams) -> @cad.Component {
         .add_mate_mm_deg(
           "sun_clamp_mount",
           x=p.motor_length_mm() + MOTOR_GEAR_GAP_MM,
+          ry_deg=90.0,
           axis=(1.0, 0.0, 0.0),
         )
         .attach(
@@ -3689,6 +4242,7 @@ fn build_motor(p : BlindsParams) -> @cad.Component {
         .add_mate_mm_deg(
           "sun_clamp_mount",
           x=p.motor_length_mm() + MOTOR_GEAR_GAP_MM,
+          ry_deg=90.0,
           axis=(1.0, 0.0, 0.0),
         )
         .attach(
@@ -3818,7 +4372,6 @@ pub fn build_home_blinds(
   let battery = build_battery_pack()
   let electronics = build_electronics_stack()
   let retainer = build_cell_retainer(params)
-  let tape = build_vhb_tape()
   let cover = build_front_cover(params)
   let idler_l = build_idler_arm(-1.0, params)
   let idler_r = build_idler_arm(1.0, params)
@@ -3928,14 +4481,14 @@ pub fn build_home_blinds(
       "idler_spring_seat_l",
       x=lay.capstan_axis_x,
       y=-28.75,
-      z=11.5,
+      z=IDLER_TENSION_Z_MM,
       axis=(1.0, 0.0, 0.0),
     )
     .add_mate_mm_deg(
       "idler_spring_seat_r",
       x=lay.capstan_axis_x,
       y=28.75,
-      z=11.5,
+      z=IDLER_TENSION_Z_MM,
       axis=(1.0, 0.0, 0.0),
     )
     // Cover, context, battery, and electronics mounts (world-aligned)
@@ -3992,16 +4545,23 @@ pub fn build_home_blinds(
         "motor_stator_screws",
         @cad.FastenerKind::Screw,
         thread="M3",
-        length_mm=8.0,
-        engagement_mm=6.0,
+        length_mm=if params.uses_gearbox() { 8.0 } else { 12.0 },
+        engagement_mm=if params.uses_gearbox() { 4.0 } else { 3.0 },
         quantity=4,
         torque_nm=0.6,
         references=[motor_comp_name, "wall_chassis"],
         part=Some(
-          purchased_part(
-            "ISO4762-M3x8", "ISO 4762 M3 x 8 mm socket-head cap screw (motor stator mount 4x; ring anti-rotation 1x on geared)",
-            "Steel 8.8", 0.05,
-          ),
+          if params.uses_gearbox() {
+            purchased_part(
+              "ISO4762-M3x8", "ISO 4762 M3 x 8 mm socket-head cap screw (motor stator mount 4x; ring anti-rotation 1x on geared)",
+              "Steel 8.8", 0.05,
+            )
+          } else {
+            purchased_part(
+              "ISO10642-M3x12", "ISO 10642 M3 x 12 mm countersunk socket-head cap screw (5010 rear stator mount, flush with drywall, 4x)",
+              "Steel 8.8", 0.06,
+            )
+          },
         ),
       ),
     )
@@ -4010,15 +4570,15 @@ pub fn build_home_blinds(
         "idler_pivot_screws",
         @cad.FastenerKind::Screw,
         thread="M3",
-        length_mm=10.0,
-        engagement_mm=3.5,
+        length_mm=8.0,
+        engagement_mm=4.0,
         quantity=2,
         torque_nm=0.4,
         references=["wall_chassis", "idler_arm_l", "idler_arm_r"],
         part=Some(
           purchased_part(
-            "ISO4762-M3x10", "ISO 4762 M3 x 10 mm socket-head cap screw (pinch idler arm pivots 2x; drive-wheel / rotor retention)",
-            "Steel 8.8", 0.06,
+            "ISO4762-M3x8", "ISO 4762 M3 x 8 mm socket-head cap screw (pinch idler arm pivots 2x)",
+            "Steel 8.8", 0.05,
           ),
         ),
       ),
@@ -4036,24 +4596,24 @@ pub fn build_home_blinds(
         part=Some(
           purchased_part(
             "ISO4762-M3x8", "ISO 4762 M3 x 8 mm socket-head cap screw (pinch spring tension adjusters with M3 washers, 2x)",
-            "Steel 8.8", 0.06,
+            "Steel 8.8", 0.05,
           ),
         ),
       ),
     )
     .add_fastener(
       @cad.Fastener::new(
-        "bms_screws",
+        "pcb_clamp_screws",
         @cad.FastenerKind::Screw,
         thread="M2",
-        length_mm=5.0,
-        engagement_mm=3.0,
-        quantity=2,
+        length_mm=4.0,
+        engagement_mm=2.3,
+        quantity=8,
         torque_nm=0.2,
-        references=["electronics_stack"],
+        references=["electronics_stack", "front_cover"],
         part=Some(
           purchased_part(
-            "ISO7049-M2x5", "M2 x 5 mm self-tapping pan-head screw (BMS board, 2x)",
+            "ISO7049-M2x4", "M2 x 4 mm self-tapping pan-head screw (2x BMS, 2x SimpleFOC, 2x ESP32, 2x AS5600)",
             "Steel, zinc plated", 0.02,
           ),
         ),
@@ -4157,34 +4717,34 @@ pub fn build_home_blinds(
           @cad.FastenerKind::Screw,
           thread="M3",
           length_mm=10.0,
-          engagement_mm=6.0,
+          engagement_mm=5.8,
           quantity=1,
           torque_nm=0.5,
           references=["drive_wheel", "carrier"],
           part=Some(
             purchased_part(
-              "ISO4762-M3x10", "ISO 4762 M3 x 10 mm socket-head cap screw (drive wheel axial retention)",
-              "Steel 8.8", 0.06,
+              "ISO10642-M3x10", "ISO 10642 M3 x 10 mm countersunk socket-head cap screw (recessed drive-wheel retainer behind press-fit sense magnet)",
+              "Stainless A2", 0.07,
             ),
           ),
         ),
       )
   } else {
-    // 5010 direct-drive: 4x M3x10 screws bolt HB-DRIVE-WHEEL-01 straight to the 5010 rotor face
+    // 5010 direct-drive: 4x M3x16 screws bolt HB-DRIVE-WHEEL-01 straight to the 5010 rotor face
     root = root.add_fastener(
       @cad.Fastener::new(
         "drive_wheel_rotor_screws",
         @cad.FastenerKind::Screw,
         thread="M3",
-        length_mm=10.0,
-        engagement_mm=4.0,
+        length_mm=16.0,
+        engagement_mm=3.0,
         quantity=4,
         torque_nm=0.6,
         references=["drive_wheel", "motor_5010"],
         part=Some(
           purchased_part(
-            "ISO4762-M3x10", "ISO 4762 M3 x 10 mm socket-head cap screw (drive wheel to 5010 rotor face, 4x)",
-            "Steel 8.8", 0.06,
+            "ISO4762-M3x16", "ISO 4762 M3 x 16 mm socket-head cap screw (drive wheel to 5010 rotor face, 4x)",
+            "Steel 8.8", 0.07,
           ),
         ),
       ),
@@ -4395,13 +4955,7 @@ pub fn build_home_blinds(
       spring_l,
       child_mate="mount",
       spec=@cad.JointSpec::fixed(),
-      explode=Some(
-        @cad.ExplodeSpec::offset_mm(
-          dx=ex.get("idler_spring_l").unwrap_or(0.0),
-          dy=0.0,
-          dz=0.0,
-        ),
-      ),
+      explode=Some(@cad.ExplodeSpec::offset_mm(dx=0.0, dy=-28.0, dz=0.0)),
     )
     .attach(
       "idler_spring_r_joint",
@@ -4409,13 +4963,7 @@ pub fn build_home_blinds(
       spring_r,
       child_mate="mount",
       spec=@cad.JointSpec::fixed(),
-      explode=Some(
-        @cad.ExplodeSpec::offset_mm(
-          dx=ex.get("idler_spring_r").unwrap_or(0.0),
-          dy=0.0,
-          dz=0.0,
-        ),
-      ),
+      explode=Some(@cad.ExplodeSpec::offset_mm(dx=0.0, dy=28.0, dz=0.0)),
     )
     .attach(
       "battery_mount_joint",
@@ -4458,14 +5006,6 @@ pub fn build_home_blinds(
           dz=0.0,
         ),
       ),
-    )
-    .attach(
-      "tape_mount_joint",
-      parent_mate="electronics_bay",
-      tape,
-      child_mate="mount",
-      spec=@cad.JointSpec::merge_rigid(),
-      bom_external=true,
     )
     .attach(
       "cover_mount_joint",

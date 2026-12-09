@@ -61,8 +61,9 @@ the headrail one way; pulling the other leg rotates it back.
 - **Electronics bay**:
   - Two `14500` Li-Ion cells in series, retained by the printed
     `HB-CELL-RETAINER-01` bar (screwed up into M3 inserts in the bay divider).
-  - An ESP32-C3 SuperMini and a SimpleFOC Mini (DRV8313), both flush-mounted
-    on the backplate with VHB foam tape (neither board has mounting holes).
+  - An ESP32-C3 SuperMini and a SimpleFOC Mini (DRV8313), both seated in
+    integral printed backplate pocket rails and edge-clamped with M2 pan-head
+    screws (zero VHB tape, zero glue).
   - A 2S USB-C charger/BMS facing a floor slot so the pack charges from below;
     the BMS board is screwed to printed bosses.
 - **Exact dimensions, fastener lengths, and quantities** are generated into
@@ -108,25 +109,29 @@ ESP32-C3 `5V`/`GND`, driver `U/V/W` to motor phase leads, `GPIO2/3/4` to
 `U/V/W`, `GPIO5` to `nSLEEP`, `GPIO8/9` to AS5600 `SDA`/`SCL`. Route the
 harness through the divider grommet: motor phases on the grommet's lower
 side, I2C/encoder alongside. The firmware sleeps between moves; the driver
-idles in Hi-Z so the cords always turn freely by hand. The ESP32 and driver
-are mounted with foam tape, so no solder-side or connector access is blocked.
+idles in Hi-Z so the cords always turn freely by hand. All three PCBs
+(SimpleFOC, ESP32, AS5600) are edge-clamped with M2 screws into printed
+bosses, leaving solder-side and connector access unobstructed.
 
 ## Assembly notes
 
 - Press the `HB-CARRIER-HUB-01` spigot into the `HB-CARRIER-01` central socket
   until it stops on the socket's two-layer bridging floor. The fit is a light
   interference fit; ream the socket lightly if the print is tight. No adhesive
-  is used.
+  is used anywhere in the assembly.
+- Install the countersunk drive-wheel retainer screw into the carrier hex nose
+  before pressing the diametric sense magnet coaxially into the wheel hub's
+  press-fit pocket (on the `5010` variant, bolt the four rotor screws first,
+  then press the magnet into the four-jaw center collet).
 - Press the four chassis-side cover magnets into the printed collars on the
   chassis front rim, and the four cover magnets into the collars on the cover
   inner face, with opposing polarity. The collars are a light press fit; no
   adhesive is used.
-- The ESP32 and SimpleFOC boards are VHB-tape mounted (neither has mounting
-  holes); press each firmly against the backplate and give the tape its full
-  cure time before loading the bay. The cell retainer is screwed to the bay
-  divider instead of taped.
-- Drop the cells in, press the retainer bar over their tops, and route wires
-  before fitting the front cover; the cover closes over everything.
+- Seat the ESP32-C3 SuperMini, SimpleFOC Mini, and AS5600 in their printed
+  pocket rails and secure each with two M2 pan-head edge-clamp screws. Screw
+  the BMS board to its floor bosses, drop the cells in, fasten the cell
+  retainer bar to the bay divider, and route wires before snapping on the
+  magnetic front cover.
 
 ## Safety
 
