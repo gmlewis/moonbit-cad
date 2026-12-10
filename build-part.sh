@@ -367,6 +367,15 @@ if [[ -f scripts/check-explode/main.mbt && -f "${OUT}/explode-plan.json" ]]; the
   fi
 fi
 
+# Audit START-HERE title, unique exploded part names, and boolean cutter leaks.
+if [[ -f scripts/check-assembly/main.mbt ]]; then
+  if ! moon run scripts/check-assembly -- "${OUT}"; then
+    cleanup_background
+    echo "error: assembly audit failed." >&2
+    exit 1
+  fi
+fi
+
 if [[ -n "${RENDER_VIEWS_PID}" ]]; then
   if ! wait "${RENDER_VIEWS_PID}"; then
     echo "warning: view rendering did not complete." >&2
