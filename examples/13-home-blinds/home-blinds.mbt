@@ -2893,11 +2893,19 @@ fn build_carrier(p : BlindsParams) -> @cad.Component {
     )
     .with_part(plate_part)
     .add_body(carrier_monolith)
-    // Flush rear ISO 10642 M3x10 steel countersunk bolt: `axis = +Z` aligns
-    // anti-parallel with `iso_cs_screw`'s `head_top` (+Z) so the flat head
-    // sits flush at `z = 0.0` and the M3x10 shank extends along `+Z` through
-    // `HB-CARRIER` straight into `HB-CARRIER-HUB`'s brass heat-set insert.
-    .add_mate_mm_deg("hub_bolt_seat", x=0.0, y=0.0, z=0.0, axis=(0.0, 0.0, 1.0))
+    // Flush rear ISO 10642 M3x10 steel countersunk bolt: `rx_deg = 180.0`
+    // turns `hub_bolt_seat` to face `-Z` (world `-X`) so `iso_cs_screw`'s
+    // `head_top` sits flush at `z = 0.0` and the M3x10 shank extends along
+    // carrier `+Z` (world `+X`, `X = 37.3..47.3 mm`) straight through
+    // `HB-CARRIER` into `HB-CARRIER-HUB`'s brass heat-set insert.
+    .add_mate_mm_deg(
+      "hub_bolt_seat",
+      x=0.0,
+      y=0.0,
+      z=0.0,
+      rx_deg=180.0,
+      axis=(0.0, 0.0, -1.0),
+    )
     .attach(
       "carrier_hub_bolt_joint",
       parent_mate="hub_bolt_seat",
@@ -2910,7 +2918,7 @@ fn build_carrier(p : BlindsParams) -> @cad.Component {
       child_mate="head_top",
       spec=@cad.JointSpec::fixed(),
       bom_external=false,
-      explode=Some(@cad.ExplodeSpec::offset_mm(dx=0.0, dy=0.0, dz=-12.0)),
+      explode=Some(@cad.ExplodeSpec::offset_mm(dx=0.0, dy=0.0, dz=-16.0)),
     )
 
   // `HB-CARRIER-HUB` is attached in `build_home_blinds` as its own child

@@ -88,6 +88,74 @@ pub(all) struct OutputPaths {
 }
 
 ///|
+/// Returns true when `node` contains a `Difference` boolean whose cutters must
+/// be subtracted via OCCT so holes/countersinks appear cut out (not as positive
+/// cutter solids) in `assembly.step`, `exploded.step`, and `assembly.glb`.
+fn node_has_difference(node : @step_cad.SceneNode) -> Bool {
+  match node.shape {
+    @step_cad.Shape::Difference(_) => true
+    @step_cad.Shape::Union(u) => u.nodes.any(node_has_difference)
+    @step_cad.Shape::Fillet(_) | @step_cad.Shape::Chamfer(_) => false
+    _ => false
+  }
+}
+
+///|
+/// Evaluates any `Difference` nodes in `design` via OCCT and replaces each one
+/// with an `ImportedStep` solid carrying the same node name and color so
+/// `assembly.step` / `exploded.step` / `assembly.glb` show real boolean holes.
+async fn evaluate_difference_nodes(
+  design : @step_cad.Design,
+) -> @step_cad.Design {
+  let mut any_diff = false
+  for node in design.nodes() {
+    if node_has_difference(node) {
+      any_diff = true
+      break
+    }
+  }
+  if !any_diff {
+    return design
+  }
+  let mut out = @step_cad.Design::new(
+    name=design.name,
+    description=design.description,
+    documentation=design.documentation,
+  )
+  for node in design.nodes() {
+    if node_has_difference(node) {
+      let single = @step_cad.Design::new(name=node.name).add(node)
+      let evaluated = single.to_step_evaluated() catch {
+        err => {
+          @cli.eprintln(
+            "warning: OCCT evaluation failed for \{node.name}: \{err}",
+          )
+          ""
+        }
+      }
+      if evaluated != "" {
+        let renamed = evaluated.replace_all(
+          old="'evaluated'",
+          new="'" + node.name + "'",
+        )
+        match @step_cad.ImportedStep::from_string(renamed, source=node.name) {
+          Ok(imp) =>
+            out = out.add(
+              imp.as_shape().with_name(node.name).with_color(node.color),
+            )
+          Err(_) => out = out.add(node)
+        }
+      } else {
+        out = out.add(node)
+      }
+    } else {
+      out = out.add(node)
+    }
+  }
+  out
+}
+
+///|
 /// Returns true when a design contains boolean or edge-feature nodes that the
 /// flat STEP writer cannot trim.
 fn design_has_boolean(design : @step_cad.Design) -> Bool {
@@ -1362,13 +1430,14 @@ pub async fn write_output(
           }
         }
       }
-      if design.nodes.length() > 1 && !design_has_boolean(design) {
+      let asm_design = evaluate_difference_nodes(design)
+      if asm_design.nodes.length() > 1 && !design_has_boolean(asm_design) {
         @step_cad.write_text_file(
-          design.to_instanced_step_string(assembly_name=comp.display_name()),
+          asm_design.to_instanced_step_string(assembly_name=comp.display_name()),
           Some(dir + "/assembly.step"),
         )
       } else {
-        design.write_step_file(Some(dir + "/assembly.step"))
+        asm_design.write_step_file(Some(dir + "/assembly.step"))
       }
       @cad.gltf_safe_design(design).to_gltf_file(Some(dir + "/assembly.gltf"))
       // The interactive preview: START-HERE.html loads viewer.js, which fetches
@@ -1410,8 +1479,10 @@ pub async fn write_output(
           trace_lines=true,
           cap=assembly_cap,
         )
-        let exp_design = raw_exp.with_documentation(
-          build_step_documentation(comp, raw_exp.documentation),
+        let exp_design = evaluate_difference_nodes(
+          raw_exp.with_documentation(
+            build_step_documentation(comp, raw_exp.documentation),
+          ),
         )
         if exp_design.nodes.length() > 1 && !design_has_boolean(exp_design) {
           @step_cad.write_text_file(

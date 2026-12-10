@@ -93,6 +93,20 @@ test "13-home-blinds geared variants carry the print-in-place cartridge" {
       a.joint_name == "capstan_joint"
     })
     assert_eq(joint.length(), 1)
+    // Verify `carrier_hub_bolt` points +X from `carrier_x0` into `HB-CARRIER-HUB`
+    // (its assembled X center must be > `carrier_x0`, NOT < `carrier_x0`).
+    let lay = blinds_layout(p)
+    let design = comp.to_design()
+    let mut bolt_found = false
+    for node in design.nodes {
+      if node.name.contains("carrier_hub_bolt") {
+        let (x0, x1, _, _, _, _) = node.bounding_box()
+        let cx = (x0 + x1) / 2.0
+        assert_true(cx > lay.carrier_x0 + 2.0)
+        bolt_found = true
+      }
+    }
+    assert_true(bolt_found)
   }
 }
 
