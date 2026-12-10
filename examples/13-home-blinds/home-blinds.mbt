@@ -775,6 +775,16 @@ const SUN_CLAMP_BODY_LEN_MM : Double = 6.8
 const SUN_CLAMP_HEX_LEN_MM : Double = 6.0
 
 ///|
+/// Integral sun-face standoff collar on `HB-SUN-CLAMP` (`Ø8.0 x 0.6 mm`,
+/// `r = 4.0 mm`): contacts ONLY the sun gear's solid hub (`r = 3.35..4.75 mm`)
+/// while clearing all four planet gears (`r >= 5.0 mm`) by 1.0 mm radially and
+/// holding the `Ø18.0 mm` clamp collar 0.6 mm axially clear of the planet faces.
+const SUN_CLAMP_STANDOFF_DIAM_MM : Double = 8.0
+
+///|
+const SUN_CLAMP_STANDOFF_HEIGHT_MM : Double = 0.6
+
+///|
 /// Captive ISO 4032 M3 steel hex nut pocket dimensions in `HB-SUN-CLAMP`.
 const SUN_CLAMP_NUT_SLOT_W_MM : Double = 5.7
 
@@ -782,10 +792,10 @@ const SUN_CLAMP_NUT_SLOT_W_MM : Double = 5.7
 const SUN_CLAMP_NUT_SLOT_D_MM : Double = 2.6
 
 ///|
-const SUN_CLAMP_NUT_SLOT_H_MM : Double = 6.0
+const SUN_CLAMP_NUT_SLOT_H_MM : Double = 5.6
 
 ///|
-const SUN_CLAMP_NUT_CENTER_Y_MM : Double = 4.7
+const SUN_CLAMP_NUT_CENTER_Y_MM : Double = 5.4
 
 ///|
 const SUN_CLAMP_FISSURE_X_MM : Double = 2.35
@@ -4733,9 +4743,12 @@ fn build_sun_clamp_hub(p : BlindsParams) -> @cad.Component {
     "HB-SUN-CLAMP", "Heavy-duty sun clamp hub: Ø18 mm collar with dual captive M3 steel nuts, dual M3x8 clamp screws, and 5.6 mm hex sun driver (PETG). Print collar-down",
     "PETG (Matte White)", 0.25,
   ).with_print_bed_orient(@cad.PrintBedOrient::KeepAsIs)
-  // Solid 0.8 mm collar floor (`z = -6.8 .. -6.0 mm`) sits flat on the build
+  // Solid 0.6 mm collar floor (`z = -6.8 .. -6.2 mm`) sits flat on the build
   // plate with a pure circular Z=0 footprint (zero sharp first-layer corners).
-  let floor_h = SUN_CLAMP_BODY_LEN_MM - SUN_CLAMP_NUT_SLOT_H_MM
+  let collar_top_z = -SUN_CLAMP_STANDOFF_HEIGHT_MM
+  let floor_h = SUN_CLAMP_BODY_LEN_MM -
+    SUN_CLAMP_STANDOFF_HEIGHT_MM -
+    SUN_CLAMP_NUT_SLOT_H_MM
   let floor_body = arc_plate(
       "sun_clamp_floor",
       circle_segments_at(SUN_CLAMP_BODY_DIAM_MM, 0.0, 0.0),
@@ -4746,9 +4759,10 @@ fn build_sun_clamp_hub(p : BlindsParams) -> @cad.Component {
       Some(part),
     )
     |> with_translation(z=-SUN_CLAMP_BODY_LEN_MM)
-  // Upper 6.0 mm slotted collar (`z = -6.0 .. 0.0 mm`, overlapping 0.2 mm into
+  // Upper 5.6 mm slotted collar (`z = -6.2 .. -0.6 mm`, overlapping 0.2 mm into
   // the floor for a clean OCCT union): carries the two top-entry captive M3
-  // hex nut pockets natively in BOTH the exploded view and the printable STEP.
+  // hex nut pockets natively in BOTH the exploded view and the printable STEP,
+  // stopping 0.6 mm short of `PGB-CARTRIDGE` so it never rubs the planet gears.
   let nut_half_w = SUN_CLAMP_NUT_SLOT_W_MM / 2.0
   let nut_half_d = SUN_CLAMP_NUT_SLOT_D_MM / 2.0
   let collar_body = arc_plate(
@@ -4774,7 +4788,23 @@ fn build_sun_clamp_hub(p : BlindsParams) -> @cad.Component {
       clamp_orange(),
       Some(part),
     )
-    |> with_translation(z=-SUN_CLAMP_NUT_SLOT_H_MM - PRINT_FUSE_OVERLAP_MM)
+    |> with_translation(
+      z=collar_top_z - SUN_CLAMP_NUT_SLOT_H_MM - PRINT_FUSE_OVERLAP_MM,
+    )
+  // Integral Ø8.0 x 0.6 mm sun standoff collar (`z = -0.6 .. 0.0 mm`): steps
+  // strictly inward from the Ø18 mm collar (zero overhangs), clears both M3
+  // nut slots (`y >= 4.1 mm`) and all four planet gears (`r >= 5.0 mm`), and
+  // contacts only the sun gear face so the clamp never rubs the planets.
+  let standoff_body = arc_plate(
+      "sun_clamp_standoff",
+      circle_segments_at(SUN_CLAMP_STANDOFF_DIAM_MM, 0.0, 0.0),
+      SUN_CLAMP_STANDOFF_HEIGHT_MM + PRINT_FUSE_OVERLAP_MM,
+      [circle_segments_at(shaft_bore, 0.0, 0.0)],
+      @urdf.Density::petg(),
+      clamp_orange(),
+      Some(part),
+    )
+    |> with_translation(z=collar_top_z - PRINT_FUSE_OVERLAP_MM)
   let hex = arc_plate(
       "sun_clamp_hex",
       hex_segments(SUN_CLAMP_HEX_AF_MM),
@@ -4791,7 +4821,7 @@ fn build_sun_clamp_hub(p : BlindsParams) -> @cad.Component {
   //    clamp screws (45-deg roof peak in +Z -> zero overhang walls).
   // 2. Two Ø0.5 mm blind vertical micro-fissures spanning the collar-to-hex seam.
   let r_out = SUN_CLAMP_BODY_DIAM_MM / 2.0
-  let screw_z = -SUN_CLAMP_BODY_LEN_MM / 2.0
+  let screw_z = collar_top_z - SUN_CLAMP_NUT_SLOT_H_MM / 2.0
   // Build the 45-deg teardrop with its peak in +Y (rotate 2D coords 90 deg CCW:
   // `(u, v) -> (-v, u)`), extrude symmetrically `z = -(r_out+1)..+(r_out+1)`,
   // then apply ONE single `rotate_x(90.0)` so:
@@ -4844,7 +4874,7 @@ fn build_sun_clamp_hub(p : BlindsParams) -> @cad.Component {
   // monolith node so BOTH the exploded view and the printable STEP show the
   // exact side-entry holes for the two opposed M3x8 clamping screws.
   let base_solid = @step_cad.union_all(
-    [floor_body.node, collar_body.node, hex.node],
+    [floor_body.node, collar_body.node, standoff_body.node, hex.node],
     name="sun_clamp_raw",
   )
   let monolith : @cad.BodyPart = {
@@ -4857,6 +4887,7 @@ fn build_sun_clamp_hub(p : BlindsParams) -> @cad.Component {
     inertial: @urdf.Inertial::combine([
       floor_body.inertial,
       collar_body.inertial,
+      standoff_body.inertial,
       hex.inertial,
     ]),
     collisions: clamp_collisions,
