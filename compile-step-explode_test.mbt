@@ -117,3 +117,51 @@ test "explode tree diagnostics serialize advisories for build artifacts" {
   assert_true(json.contains("no effect"))
   assert_true(json.contains("is_ok"))
 }
+
+///|
+test "merge_rigid respects explode specs and gives merged fasteners unique names" {
+  let screw_a = @cad.Component::new("screw_a")
+    .add_body(
+      @cad.BodyPart::cylinder_mm("ISO4762-M3-8/body", 3.0, 8.0).with_part_group(
+        "ISO4762-M3-8",
+      ),
+    )
+    .add_mate_mm_deg("head")
+  let screw_b = @cad.Component::new("screw_b")
+    .add_body(
+      @cad.BodyPart::cylinder_mm("ISO4762-M3-8/body", 3.0, 8.0).with_part_group(
+        "ISO4762-M3-8",
+      ),
+    )
+    .add_mate_mm_deg("head")
+  let plate = @cad.Component::new("plate")
+    .add_body(@cad.BodyPart::box_mm("plate_body", 30.0, 30.0, 5.0))
+    .add_mate_mm_deg("hole_a", x=-8.0, z=2.5)
+    .add_mate_mm_deg("hole_b", x=8.0, z=2.5)
+    .attach(
+      "screw_a_merge",
+      parent_mate="hole_a",
+      screw_a,
+      child_mate="head",
+      spec=@cad.JointSpec::merge_rigid(),
+      explode=Some(@cad.ExplodeSpec::offset_mm(dx=0.0, dy=0.0, dz=12.0)),
+    )
+    .attach(
+      "screw_b_merge",
+      parent_mate="hole_b",
+      screw_b,
+      child_mate="head",
+      spec=@cad.JointSpec::merge_rigid(),
+      explode=Some(@cad.ExplodeSpec::offset_mm(dx=0.0, dy=0.0, dz=18.0)),
+    )
+  // URDF stays compact: both screws are merged into the single `plate` link.
+  let (links, joints, _) = plate.compile_links()
+  assert_eq(links.length(), 1)
+  assert_eq(joints.length(), 0)
+  // Exploded view gives each merged screw a unique node name AND its own offset.
+  let offsets = plate.explode_offsets()
+  assert_eq(offsets.length(), 3)
+  assert_eq(offset_z_of(offsets, "plate_plate_body"), 0.0)
+  assert_eq(offset_z_of(offsets, "plate_screw_a_ISO4762-M3-8"), 12.0)
+  assert_eq(offset_z_of(offsets, "plate_screw_b_ISO4762-M3-8"), 18.0)
+}

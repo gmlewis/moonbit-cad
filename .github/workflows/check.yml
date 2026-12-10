@@ -6,6 +6,9 @@ on:
       - master
   pull_request:
   workflow_dispatch:
+  # daily-tests.yml calls this workflow on its daily schedule, so the build
+  # steps are maintained in exactly one place.
+  workflow_call:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -21,7 +24,7 @@ jobs:
         os: [ubuntu-latest]
 
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
 
@@ -30,6 +33,15 @@ jobs:
         run: |
           /bin/bash -c "$(curl -fsSL https://cli.moonbitlang.com/install/unix.sh)"
           echo "/home/runner/.moon/bin" >> $GITHUB_PATH
+
+      - name: install OpenCASCADE and Python OCP
+        if: ${{ matrix.os == 'ubuntu-latest' }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y occt-draw
+          sudo apt-get install -y libocct-draw-dev || true
+          python3 -m pip install --user --break-system-packages cadquery-ocp==8.0.1.1.0
+          command -v DRAWEXE || command -v occt-draw
 
       - name: moon version
         run: |

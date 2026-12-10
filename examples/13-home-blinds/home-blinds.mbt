@@ -72,7 +72,7 @@ fn carrier_hub_lime() -> @step_cad.Rgb {
 
 ///|
 fn web_slate() -> @step_cad.Rgb {
-  @step_cad.Rgb::new(0.35, 0.40, 0.48)
+  @step_cad.Rgb::new(0.48, 0.32, 0.72)
 }
 
 ///|
@@ -2734,7 +2734,7 @@ fn build_gear_web(p : BlindsParams) -> @cad.Component {
     axis=(0.0, 0.0, 1.0),
   )
   .attach(
-    "web_screw_r_merge",
+    "web_screw_r_joint",
     parent_mate="web_screw_r",
     @components.iso_cs_screw(
       name="gear_web_screw_r",
@@ -2743,11 +2743,12 @@ fn build_gear_web(p : BlindsParams) -> @cad.Component {
       detail=p.detail,
     ),
     child_mate="head_top",
-    spec=@cad.JointSpec::merge_rigid(),
+    spec=@cad.JointSpec::fixed(),
     bom_external=false,
+    explode=Some(@cad.ExplodeSpec::offset_mm(dx=0.0, dy=0.0, dz=14.0)),
   )
   .attach(
-    "web_screw_l_merge",
+    "web_screw_l_joint",
     parent_mate="web_screw_l",
     @components.iso_cs_screw(
       name="gear_web_screw_l",
@@ -2756,8 +2757,9 @@ fn build_gear_web(p : BlindsParams) -> @cad.Component {
       detail=p.detail,
     ),
     child_mate="head_top",
-    spec=@cad.JointSpec::merge_rigid(),
+    spec=@cad.JointSpec::fixed(),
     bom_external=false,
+    explode=Some(@cad.ExplodeSpec::offset_mm(dx=0.0, dy=0.0, dz=14.0)),
   )
   .add_mate_mm_deg("mount", x=0.0, y=0.0, z=0.0, axis=(0.0, 0.0, 1.0))
 }
@@ -2924,7 +2926,7 @@ fn build_carrier(p : BlindsParams) -> @cad.Component {
       axis=(0.0, 0.0, -1.0),
     )
     .attach(
-      "carrier_hub_bolt_merge",
+      "carrier_hub_bolt_joint",
       parent_mate="hub_bolt_seat",
       @components.iso_cs_screw(
         name="carrier_hub_bolt",
@@ -2933,8 +2935,9 @@ fn build_carrier(p : BlindsParams) -> @cad.Component {
         detail=p.detail,
       ),
       child_mate="head_top",
-      spec=@cad.JointSpec::merge_rigid(),
+      spec=@cad.JointSpec::fixed(),
       bom_external=false,
+      explode=Some(@cad.ExplodeSpec::offset_mm(dx=0.0, dy=0.0, dz=-12.0)),
     )
 
   // `HB-CARRIER-HUB` is attached in `build_home_blinds` as its own child
@@ -3237,7 +3240,7 @@ fn build_carrier_hub(p : BlindsParams) -> @cad.Component {
     axis=(0.0, 0.0, 1.0),
   )
   .attach(
-    "carrier_hub_insert_merge",
+    "carrier_hub_insert_joint",
     parent_mate="insert_seat",
     heat_set_insert_comp(
       "carrier_hub_insert",
@@ -3248,8 +3251,9 @@ fn build_carrier_hub(p : BlindsParams) -> @cad.Component {
       0.08,
     ),
     child_mate="seat",
-    spec=@cad.JointSpec::merge_rigid(),
+    spec=@cad.JointSpec::fixed(),
     bom_external=false,
+    explode=Some(@cad.ExplodeSpec::offset_mm(dx=0.0, dy=0.0, dz=-8.0)),
   )
   .add_mate_mm_deg("mount", x=0.0, y=0.0, z=0.0, axis=(0.0, 0.0, 1.0))
 }
@@ -4669,7 +4673,7 @@ fn build_cell_retainer(p : BlindsParams) -> @cad.Component {
         bom_external=true,
       )
       .attach(
-        name + "_washer_merge",
+        name + "_washer_joint",
         parent_mate=name + "_washer_seat",
         @components.iso_flat_washer(
           name=name + "_washer",
@@ -4677,16 +4681,18 @@ fn build_cell_retainer(p : BlindsParams) -> @cad.Component {
           detail=p.detail,
         ),
         child_mate="bottom",
-        spec=@cad.JointSpec::merge_rigid(),
+        spec=@cad.JointSpec::fixed(),
         bom_external=true,
+        explode=Some(@cad.ExplodeSpec::offset_mm(dx=0.0, dy=0.0, dz=8.0)),
       )
       .attach(
-        name + "_merge",
+        name + "_joint",
         parent_mate=name + "_head",
         shcs_screw(name, 8.0, p),
         child_mate="head_seat",
-        spec=@cad.JointSpec::merge_rigid(),
+        spec=@cad.JointSpec::fixed(),
         bom_external=false,
+        explode=Some(@cad.ExplodeSpec::offset_mm(dx=0.0, dy=0.0, dz=16.0)),
       )
   }
 
@@ -4942,12 +4948,13 @@ fn with_motor_screws(
         axis=(1.0, 0.0, 0.0),
       )
       out = out.attach(
-        mate + "_merge",
+        mate + "_joint",
         parent_mate=mate,
         shcs_screw("motor_screw_\{i}", 8.0, p),
         child_mate="head_seat",
-        spec=@cad.JointSpec::merge_rigid(),
+        spec=@cad.JointSpec::fixed(),
         bom_external=false,
+        explode=Some(@cad.ExplodeSpec::offset_mm(dx=14.0, dy=0.0, dz=0.0)),
       )
     } else {
       out = out.add_mate_mm_deg(
@@ -4959,7 +4966,7 @@ fn with_motor_screws(
         axis=(-1.0, 0.0, 0.0),
       )
       out = out.attach(
-        mate + "_merge",
+        mate + "_joint",
         parent_mate=mate,
         @components.iso_cs_screw(
           name="motor_screw_\{i}",
@@ -4968,8 +4975,9 @@ fn with_motor_screws(
           detail=p.detail,
         ),
         child_mate="head_top",
-        spec=@cad.JointSpec::merge_rigid(),
+        spec=@cad.JointSpec::fixed(),
         bom_external=false,
+        explode=Some(@cad.ExplodeSpec::offset_mm(dx=-14.0, dy=0.0, dz=0.0)),
       )
     }
   }
@@ -5329,6 +5337,7 @@ pub fn build_home_blinds(
   let d_outer = lay.cover_inner_x - 3.2
 
   let mut root = chassis
+    .with_robot_name("home_blinds")
     // Motor stationary stator flange bolts straight to chassis_backplate
     // Motor stationary stator flange bolts to the chassis backplate through
     // the 6 mm standoff posts (wire clearance behind the stator).

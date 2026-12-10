@@ -1319,7 +1319,16 @@ pub async fn write_output(
       @fs.mkdir(dir + "/printable", recursive=true, allow_exist=true)
       write_provenance_json(dir, comp)
       let written : Map[String, Bool] = Map([])
-      for file in comp.build_package_files(bed~, joint_positions~) {
+      let pkg_name = if example_dir == "" {
+        ""
+      } else {
+        match example_dir.rev_find("/") {
+          Some(slash) => example_dir[slash + 1:].to_owned()
+          None => example_dir
+        }
+      }
+      for
+        file in comp.build_package_files(name=pkg_name, bed~, joint_positions~) {
         let full_path = dir + "/" + file.path
         match file.path.rev_find("/") {
           Some(slash) =>

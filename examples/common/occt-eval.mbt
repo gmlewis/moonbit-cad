@@ -143,7 +143,7 @@ async fn run_imported_difference(
       @step_cad.write_text_file(tcl, Some(tcl_path))
       @process.collect_output_merged("sh", [
         "-c",
-        "DRAWEXE -b < \"\{tcl_path}\"",
+        "$(command -v DRAWEXE || command -v occt-draw || echo DRAWEXE) -b < \"\{tcl_path}\"",
       ]) catch {
         err => {
           @cli.eprintln("eval_imported_difference DRAWEXE spawn failed: \{err}")

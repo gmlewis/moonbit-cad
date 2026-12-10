@@ -690,35 +690,30 @@ fn collect_explode_offsets(
       None => snap_world
     }
     let child_offset = match att.explode {
-      Some(spec) =>
-        if att.spec.kind is MergeRigid {
-          // A rigidly merged child is welded into the parent link, so it moves
-          // with the parent; only its kinematic descendants can separate.
-          parent_offset
-        } else {
-          let d = explode_displacement(
-            spec,
-            world,
-            p_mate,
-            pair.flip_axis,
-            ctx.scale,
+      Some(spec) => {
+        let d = explode_displacement(
+          spec,
+          world,
+          p_mate,
+          pair.flip_axis,
+          ctx.scale,
+        )
+        let offset = (
+          parent_offset.0 + d.0,
+          parent_offset.1 + d.1,
+          parent_offset.2 + d.2,
+        )
+        if d.0 * d.0 + d.1 * d.1 + d.2 * d.2 > 1.0e-12 {
+          let from = world.apply(p_mate.placement.trans)
+          let to = (
+            child_world.trans.0 + offset.0,
+            child_world.trans.1 + offset.1,
+            child_world.trans.2 + offset.2,
           )
-          let offset = (
-            parent_offset.0 + d.0,
-            parent_offset.1 + d.1,
-            parent_offset.2 + d.2,
-          )
-          if d.0 * d.0 + d.1 * d.1 + d.2 * d.2 > 1.0e-12 {
-            let from = world.apply(p_mate.placement.trans)
-            let to = (
-              child_world.trans.0 + offset.0,
-              child_world.trans.1 + offset.1,
-              child_world.trans.2 + offset.2,
-            )
-            ctx.traces.push((from, to))
-          }
-          offset
+          ctx.traces.push((from, to))
         }
+        offset
+      }
       None => parent_offset
     }
     collect_explode_offsets(att.child, child_offset, child_world, ctx)
@@ -831,6 +826,34 @@ fn explode_add_trace(
 }
 
 ///|
+/// Resolves the explode offset for `body` inside `link_name`. If `body` was
+/// folded into `link_name` via `MergeRigid` from a child component that
+/// declared its own `ExplodeSpec`, its qualified name starts with that child's
+/// component name and receives the child's offset (preferring the longest
+/// matching prefix for nested `MergeRigid` chains).
+fn body_explode_offset(
+  link_name : String,
+  body : BodyPart,
+  offsets : Map[String, (Double, Double, Double)],
+) -> (Double, Double, Double) {
+  let mut best_len = -1
+  let mut best = offsets.get(link_name).unwrap_or((0.0, 0.0, 0.0))
+  for k, off in offsets {
+    if k != link_name &&
+      (
+        body.name == k ||
+        body.name.has_prefix(k + "_") ||
+        body.name.has_prefix(k + "/")
+      ) &&
+      k.length() > best_len {
+      best_len = k.length()
+      best = off
+    }
+  }
+  best
+}
+
+///|
 /// Produces an exploded, role-colored design for this component tree.
 ///
 /// Each `ExplodeSpec` on an attachment moves that child and every descendant
@@ -866,11 +889,11 @@ pub fn Component::to_exploded_design(
   )
   for link in links {
     let world = fk.get(link.name).unwrap_or(@urdf.Transform::identity())
-    let offset = offsets.get(link.name).unwrap_or((0.0, 0.0, 0.0))
     for body in link.bodies {
       if !body_passes_detail_cap(body, cap) {
         continue
       }
+      let offset = body_explode_offset(link.name, body, offsets)
       let node_name = design_node_name(link.name, body)
       let placed = rename_imported_products(
         transform_scene_node_urdf(body.node, world),
@@ -1088,8 +1111,8 @@ pub fn Component::explode_offsets(
   let (links, _, _) = self.compile_links()
   let out : Array[(String, (Double, Double, Double))] = []
   for link in links {
-    let offset = offsets.get(link.name).unwrap_or((0.0, 0.0, 0.0))
     for body in link.bodies {
+      let offset = body_explode_offset(link.name, body, offsets)
       out.push((design_node_name(link.name, body), offset))
     }
   }

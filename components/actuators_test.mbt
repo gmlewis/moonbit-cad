@@ -169,7 +169,7 @@ test "Tier-1 brushless motor adapts to the two-link motor interface" {
   let names : Array[String] = design.nodes.map(fn(node) { node.name })
   assert_true(names.contains("bldc_motor_stator_stator-hub"))
   assert_true(names.contains("bldc_motor_rotor_bell"))
-  assert_true(names.contains("bldc_motor_rotor_shaft"))
+  assert_true(names.contains("bldc_motor_rotor_bldc_motor_shaft"))
 }
 
 ///|

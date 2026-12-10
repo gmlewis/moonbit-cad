@@ -161,7 +161,31 @@ fn merge_rigid_into(
   let snap_xform = transform_of_placement(snap_placement)
   let snap_shared = placement_of_transform(snap_xform)
   for body in att.child.bodies {
-    bodies.push(body.transform_by(snap_xform))
+    let transformed = body.transform_by(snap_xform)
+    let qualified_name = if transformed.name == att.child.name ||
+      transformed.name.has_prefix(att.child.name + "_") ||
+      transformed.name.has_prefix(att.child.name + "/") {
+      transformed.name
+    } else if att.child.name.has_suffix("_" + transformed.name) {
+      att.child.name
+    } else {
+      att.child.name + "_" + transformed.name
+    }
+    let qualified_group = match transformed.part_group {
+      Some(g) =>
+        if g == att.child.name || g.has_prefix(att.child.name + "_") {
+          Some(g)
+        } else {
+          Some(att.child.name + "_" + g)
+        }
+      None => None
+    }
+    bodies.push({
+      ..transformed,
+      name: qualified_name,
+      node: transformed.node.with_name(qualified_name),
+      part_group: qualified_group,
+    })
   }
   for mate_name, mate in att.child.mates {
     let rebased = mate.transformed(snap_shared)
