@@ -652,6 +652,20 @@ const RING_KEY_RAIL_INNER_Y_MM : Double = 22.6
 const RING_KEY_RAIL_THICK_MM : Double = 1.8
 
 ///|
+/// Corner fillet radii on `PGB-CARTRIDGE` ring lugs, `HB-GEAR-WEB`, and
+/// `HB-IDLER-ARM-L/R` so no 3D-printed part has sharp 90-deg bed corners.
+const RING_KEY_LUG_FILLET_MM : Double = 1.5
+
+///|
+const RING_TOP_PAD_FILLET_MM : Double = 1.0
+
+///|
+const GEAR_WEB_CORNER_RADIUS_MM : Double = 3.0
+
+///|
+const IDLER_ARM_CORNER_RADIUS_MM : Double = 2.5
+
+///|
 /// Outer corner fillet radius on `HB-CHASSIS` (reduces first-layer bed
 /// warping and matches `HB-COVER`'s 4.0 mm inner skirt fillet).
 const CHASSIS_CORNER_RADIUS_MM : Double = 4.0
@@ -2637,7 +2651,7 @@ fn build_gear_web(p : BlindsParams) -> @cad.Component {
       let web_screw_local_x = -GEAR_WEB_SCREW_Z_MM
       let web = arc_plate(
         "gear_web_plate",
-        rect_segments(-12.5, -inner_half, 12.5, inner_half),
+        rounded_rect_segments(25.0, 2.0 * inner_half, GEAR_WEB_CORNER_RADIUS_MM),
         3.5,
         [
           circle_segments_at(16.1, 0.0, 0.0),
@@ -2929,40 +2943,45 @@ fn with_planet_bearing_stops(cartridge : @cad.Component) -> @cad.Component {
     )
     out = attach_body(out, body)
   }
-  // Left & right anti-rotation key lugs fusing 1.0 mm into the outer ring.
+  // Left & right anti-rotation key lugs with rounded 1.5 mm corners (zero sharp
+  // Z=0 bed corners), fusing 1.0 mm into the outer ring.
   let lug_inner_y = RING_OUTER_RADIUS_MM - 1.0
   let lug_len_y = RING_KEY_LUG_OUTER_Y_MM - lug_inner_y
   let lug_cy = lug_inner_y + lug_len_y / 2.0
+  let lug_profile = rounded_rect_segments(
+    RING_KEY_LUG_HEIGHT_MM,
+    lug_len_y,
+    RING_KEY_LUG_FILLET_MM,
+  )
   for i in 0..<2 {
     let side_sign = if i == 0 { 1.0 } else { -1.0 }
     let side_tag = if i == 0 { "r" } else { "l" }
-    let lug = @cad.BodyPart::box_mm(
-      "ring_key_lug_\{side_tag}",
-      RING_KEY_LUG_HEIGHT_MM,
-      lug_len_y,
-      gear_face_mm,
-      x_mm=0.0,
-      y_mm=side_sign * lug_cy,
-      z_mm=gear_face_mm / 2.0,
-      density=@urdf.Density::petg(),
-      color=@step_cad.Rgb::new(0.15, 0.65, 0.95),
-    )
+    let lug = arc_plate(
+        "ring_key_lug_\{side_tag}",
+        lug_profile,
+        gear_face_mm,
+        [],
+        @urdf.Density::petg(),
+        @step_cad.Rgb::new(0.15, 0.65, 0.95),
+        cartridge.part,
+      )
+      |> with_translation(y=side_sign * lug_cy)
     out = attach_body(out, lug)
   }
-  // Flat top retention pad (cartridge local -X = world +Z, outer face at
-  // world Z = +22.5 mm so the M3x8 top `ring_lock_screw` bears squarely on it).
-  let pad_h = 1.5
-  let top_pad = @cad.BodyPart::box_mm(
-    "ring_top_lock_pad",
-    pad_h,
-    6.0,
-    gear_face_mm,
-    x_mm=-(22.5 - pad_h / 2.0),
-    y_mm=0.0,
-    z_mm=gear_face_mm / 2.0,
-    density=@urdf.Density::petg(),
-    color=@step_cad.Rgb::new(0.15, 0.65, 0.95),
-  )
+  // Flat top retention pad with rounded 1.0 mm corners (cartridge local -X =
+  // world +Z, outer face at world Z = +22.5 mm so the M3x8 top `ring_lock_screw`
+  // bears squarely on it without sharp bed corners).
+  let pad_h = 2.4
+  let top_pad = arc_plate(
+      "ring_top_lock_pad",
+      rounded_rect_segments(pad_h, 6.0, RING_TOP_PAD_FILLET_MM),
+      gear_face_mm,
+      [],
+      @urdf.Density::petg(),
+      @step_cad.Rgb::new(0.15, 0.65, 0.95),
+      cartridge.part,
+    )
+    |> with_translation(x=-(22.5 - pad_h / 2.0))
   attach_body(out, top_pad)
 }
 
@@ -3564,9 +3583,22 @@ fn build_idler_arm(side : Double, p : BlindsParams) -> @cad.Component {
   // Plate local u maps to world -z, local v maps to world +y via plate_facing_x.
   // Pivot is at (u = 0, v = 0); bearing post at (u = -16, v = -side * 2.5);
   // thumb tab at u ∈ [-36, -28] (world Z ∈ [+12, +20]).
+  let arm_plate_profile = rounded_rect_segments(
+    40.5,
+    9.0,
+    IDLER_ARM_CORNER_RADIUS_MM,
+  ).map(fn(seg) {
+    let dx = -15.75
+    match seg {
+      @step_cad.SegmentLine((x0, y0), (x1, y1)) =>
+        @step_cad.SegmentLine((x0 + dx, y0), (x1 + dx, y1))
+      @step_cad.SegmentArc((x0, y0), (x1, y1), (cx, cy)) =>
+        @step_cad.SegmentArc((x0 + dx, y0), (x1 + dx, y1), (cx + dx, cy))
+    }
+  })
   let arm_plate = arc_plate(
     "idler_arm_plate_\{tag}",
-    rect_segments(-36.0, -4.5, 4.5, 4.5),
+    arm_plate_profile,
     IDLER_ARM_PLATE_THICK_MM,
     [circle_segments_at(3.3, 0.0, 0.0)],
     @urdf.Density::petg(),
@@ -4606,19 +4638,29 @@ fn build_sun_clamp_hub(p : BlindsParams) -> @cad.Component {
   // 3. Two Ø0.5 mm blind vertical micro-fissures spanning the collar-to-hex seam.
   let r_out = SUN_CLAMP_BODY_DIAM_MM / 2.0
   let screw_z = -SUN_CLAMP_BODY_LEN_MM / 2.0
-  // Extrude 45-deg teardrop along local +Z, then rotate_x(90) so local +Z -> -Y
-  // and local +X (the teardrop peak) -> wait: rotate_x(90) maps (u, v, w) ->
-  // (u, -w, v), so to put the teardrop peak in +Z we first rotate_z(90) so
-  // +X -> +Y, then rotate_x(90) maps +Y -> +Z and +Z -> -Y!
+  // Build the 45-deg teardrop with its peak in +Y (rotate 2D coords 90 deg CCW:
+  // `(u, v) -> (-v, u)`), extrude symmetrically `z = -(r_out+1)..+(r_out+1)`,
+  // then apply ONE single `rotate_x(90.0)` so:
+  //   - local `+Y` peak -> `+Z` (pointing straight UP in print-Z, zero overhang)
+  //   - local `Z ∈ [-10, +10]` -> `Y ∈ [-10, +10]` (piercing both sides of the
+  //     Ø18 mm collar, both captive M3 nut slots, and the central shaft bore).
+  let bore_half = r_out + 1.0
+  let teardrop_y_up = teardrop_segments(3.4, 0.0, 0.0).map(fn(seg) {
+    match seg {
+      @step_cad.SegmentLine((x0, y0), (x1, y1)) =>
+        @step_cad.SegmentLine((-y0, x0), (-y1, x1))
+      @step_cad.SegmentArc((x0, y0), (x1, y1), (cx, cy)) =>
+        @step_cad.SegmentArc((-y0, x0), (-y1, x1), (-cy, cx))
+    }
+  })
   let m3_teardrop_bore = @step_cad.ExtrudedArcProfile::new(
-      teardrop_segments(3.4, 0.0, 0.0),
-      2.0 * (r_out + 1.0),
+      teardrop_y_up,
+      2.0 * bore_half,
     )
     .as_shape()
     .with_name("sun_clamp_m3_bore")
-    .rotate_z(90.0)
     .rotate_x(90.0)
-    .translate(y=r_out + 1.0, z=screw_z)
+    .translate(y=bore_half, z=screw_z)
   let clamp_cutters : Array[@step_cad.SceneNode] = [m3_teardrop_bore]
   for i in 0..<2 {
     let side_sign = if i == 0 { 1.0 } else { -1.0 }

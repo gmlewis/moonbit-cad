@@ -17,6 +17,51 @@ assembled, or physically validated, and none of the examples has a physical
 prototype. The STEP, URDF, glTF, BOM and assembly outputs describe a proposed
 design, not a tested machine.
 
+## External tools
+
+`moon test` needs the MoonBit toolchain; `./test-all.sh` also needs Python 3
+for its stdlib-only test scripts. Generating examples or build packages, and
+STEP validation, additionally require OCCT and Python OCP.
+
+**Required** for `./run-example.sh`, `./build-part.sh`, and
+`scripts/validate-step`:
+
+| Tool | Used for |
+| --- | --- |
+| MoonBit toolchain (`moon`, `moonc`, `moonrun`) | Building, testing, and generating docs. |
+| Python 3 (3.11–3.14 with current `cadquery-ocp` wheels) | `scripts/step_to_glb.py`, `scripts/check_interferences.py`, and the test scripts. |
+| Open CASCADE (`occt-draw` on Debian/Ubuntu, `DRAWEXE` on macOS) | Evaluated STEP export, OCCT `checkshape` and tessellation in `scripts/validate-step`, and interference checks. |
+| Python OCP (`cadquery-ocp`) | Multi-edge and bottom-face chamfers plus per-solid colours in `scripts/csg_eval.py`, and `scripts/step_to_glb.py`. |
+
+```bash
+# Open CASCADE
+brew install opencascade              # macOS: provides DRAWEXE
+sudo apt-get install occt-draw        # Debian/Ubuntu
+
+# Python OCP (a virtual environment avoids PEP 668 restrictions)
+python3 -m venv ~/.venvs/ocp
+~/.venvs/ocp/bin/pip install cadquery-ocp
+export PATH="$HOME/.venvs/ocp/bin:$PATH"  # example generation shells out to `python3`
+```
+
+Example generation fails when OCCT or OCP is missing, and
+`scripts/validate-step` fails when OCCT is missing; evaluated output is never
+silently downgraded to a nominal STEP. CI installs both and pins
+`cadquery-ocp==8.0.1.1.0`.
+
+**Optional**, needed only for the listed feature:
+
+| Tool | Used for |
+| --- | --- |
+| `gmsh` + CalculiX (`ccx`) | `scripts/fea-check` structural analysis. |
+| SolidCraft (`solidcraft-cli`) | `--view`, `scripts/check-interference`, and `scripts/render-views`. |
+| `vectorcraft-cli` / Inkscape | Drawing sheets and four-view composite previews. |
+| `sips` (macOS) or ImageMagick | PPM-to-PNG conversion in the preview scripts. |
+| Blender | `--blender` / `--bpy` exports. |
+| MuJoCo | RL simulation and `scripts/watch_rl.py`. |
+| Node.js (`npx`) + `@gltf-transform/cli` | Draco compression of glTF exports. |
+| `pandoc` | Rendered `START-HERE.html` in `./build-part.sh`. |
+
 ## Quick start
 
 ```bash
@@ -118,19 +163,19 @@ the layer boundaries.
 | `./run-example.sh <n> --view` | Open one example in SolidCraft. |
 | `./run-example.sh <n> -o model.step` | Write a STEP assembly for one example. |
 | `./run-example.sh <n> --package <dir>` | Write the full build package to a directory of your choice. |
-| `./test-all.sh` | `moon fmt`, `moon info`, and the full unit suite. |
+| `./test-all.sh` | `moon fmt`, `moon check`, `moon info`, the unit suite, and repository checks. |
 | `./customize.sh <n>` | Local parameter editor for one example. |
 | `./train-rl.sh <n>` | Train a policy for examples with an `RlTaskSpec`. |
 | `scripts/new-example.sh <name>` | Scaffold a new example. |
-| `scripts/validate_step.py --no-mesh <file.step>` | STEP topology and OCCT `checkshape` checks. |
+| `moon run scripts/validate-step -- --no-mesh <file.step>` | STEP topology and OCCT `checkshape`; omit `--no-mesh` for tessellation. |
 | `moon run scripts/validate-urdf -- --check-meshes <file.urdf>` | URDF structural and mesh checks. |
 | `scripts/check_interferences.py --parts-dir <dir>` | OCCT solid-solid interference. |
-| `scripts/make_drawings.py build/<n>` | A3 drawing sheets. |
-| `scripts/fea_check.py build/<n>` | Optional gmsh/CalculiX structural check. |
+| `moon run scripts/make-drawings -- build/<n>` | A3 drawing sheets. |
+| `moon run scripts/fea-check -- build/<n>` | Optional gmsh/CalculiX structural check. |
 | `./view-md.sh <file.md>` | Render Markdown to a self-contained HTML page. |
 
-Validation and rendering helpers live in `scripts/`; each documents its own
-external requirements.
+Validation and rendering helpers live in `scripts/`; the
+[External tools](#external-tools) section lists what each one needs.
 
 ## API documentation
 

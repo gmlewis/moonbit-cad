@@ -29,6 +29,13 @@ jobs:
           /bin/bash -c "$(curl -fsSL https://cli.moonbitlang.com/install/unix.sh)"
           echo "/home/runner/.moon/bin" >> $GITHUB_PATH
 
+      - name: install OpenCASCADE and Python OCP
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y occt-draw
+          sudo apt-get install -y libocct-draw-dev || true
+          python3 -m pip install --user --break-system-packages cadquery-ocp==8.0.1.1.0
+
       - name: moon version
         run: moon version --all
 
@@ -46,8 +53,8 @@ jobs:
             ./examples/run-example.sh "$n" --headless --urdf "/tmp/cad-fixtures/$n.urdf"
           done
 
-      - name: validate generated STEP files (syntax and topology)
-        run: moon run scripts/validate-step -- --no-mesh /tmp/cad-fixtures/*.step
+      - name: validate generated STEP files (including tessellation)
+        run: moon run scripts/validate-step -- /tmp/cad-fixtures/*.step
 
       - name: validate generated URDF files
         run: |
@@ -67,12 +74,14 @@ jobs:
           /bin/bash -c "$(curl -fsSL https://cli.moonbitlang.com/install/unix.sh)"
           echo "/home/runner/.moon/bin" >> $GITHUB_PATH
 
-      - name: install OpenCASCADE
+      - name: install OpenCASCADE and Python OCP
         run: |
           sudo apt-get update
           sudo apt-get install -y occt-draw
           sudo apt-get install -y libocct-draw-dev || true
+          python3 -m pip install --user --break-system-packages cadquery-ocp==8.0.1.1.0
           command -v occt-draw || command -v DRAWEXE
+          python3 -c "import OCP"
 
       - name: moon version
         run: moon version --all

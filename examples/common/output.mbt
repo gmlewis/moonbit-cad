@@ -182,8 +182,8 @@ const MAX_CHAMFER_STEP_BYTES : Int32 = 10 * 1024 * 1024
 ///|
 /// Applies a 45-degree bottom-face (`z = 0`) elephant-foot chamfer to a
 /// printable STEP file in place via `scripts/csg_eval.py --chamfer-bottom`.
-/// Fails soft with a warning if OCP is unavailable or the file exceeds
-/// `MAX_CHAMFER_STEP_BYTES`.
+/// Requires Python OCP and aborts when the chamfer cannot be applied or the
+/// file exceeds `MAX_CHAMFER_STEP_BYTES`.
 pub async fn apply_bottom_chamfer(
   path : String,
   chamfer_mm~ : Double = @cad.DEFAULT_ELEPHANT_FOOT_CHAMFER_MM,
@@ -191,9 +191,16 @@ pub async fn apply_bottom_chamfer(
   if chamfer_mm <= 0.0 {
     return
   }
-  let size = @fs.read_file(path).binary().length() catch { _ => 0 }
-  if size <= 0 || size > MAX_CHAMFER_STEP_BYTES {
-    return
+  let size = @fs.read_file(path).binary().length() catch {
+      err => abort("cannot read \{path} for the bottom chamfer: \{err}")
+    }
+  if size <= 0 {
+    abort("cannot apply the bottom chamfer: \{path} is empty")
+  }
+  if size > MAX_CHAMFER_STEP_BYTES {
+    abort(
+      "cannot apply the bottom chamfer: \{path} exceeds \{MAX_CHAMFER_STEP_BYTES} bytes",
+    )
   }
   let res = Some(
     @process.collect_output_merged("python3", [
@@ -212,11 +219,11 @@ pub async fn apply_bottom_chamfer(
       if code != 0 {
         let msg = out.text() catch { _ => "" }
         let trimmed = msg.trim()
-        @cli.eprintln("warning: bottom chamfer skipped for \{path}: \{trimmed}")
+        abort("bottom chamfer failed for \{path}: \{trimmed}")
       }
     None =>
-      @cli.eprintln(
-        "warning: python3/OCP unavailable; skipped bottom chamfer for " + path,
+      abort(
+        "python3 and Python OCP are required for the bottom chamfer of " + path,
       )
   }
 }
@@ -224,8 +231,8 @@ pub async fn apply_bottom_chamfer(
 ///|
 /// Writes one printable part. Parts whose geometry is a boolean or edge
 /// feature are OCCT-evaluated so the printed STEP carries the trimmed solid;
-/// if OCCT is unavailable the nominal export is written with a warning.
-/// Applies the default 0.35 mm bottom-face elephant-foot chamfer afterward.
+/// OCCT and Python OCP are required. Applies the default 0.35 mm bottom-face
+/// elephant-foot chamfer afterward.
 async fn write_print_part(
   design : @step_cad.Design,
   path : String,
@@ -233,18 +240,10 @@ async fn write_print_part(
   print_settings~ : String? = None,
 ) -> Unit {
   if design_has_boolean(design) {
-    let evaluated = Some(design.to_step_evaluated()) catch { _ => None }
-    match evaluated {
-      Some(text) => @step_cad.write_text_file(text, Some(path))
-      None => {
-        @cli.eprintln(
-          "warning: OCCT evaluation failed for " +
-          path +
-          "; writing the nominal boolean instead",
-        )
-        @step_cad.write_text_file(design.to_step_file(), Some(path))
-      }
+    let text = design.to_step_evaluated() catch {
+      err => abort("OCCT evaluation failed for \{path}: \{err}")
     }
+    @step_cad.write_text_file(text, Some(path))
   } else {
     @step_cad.write_text_file(design.to_step_file(), Some(path))
   }

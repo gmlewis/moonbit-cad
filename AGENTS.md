@@ -132,6 +132,10 @@ The `cad` package follows an **intent-based architecture**. Do not revert to eag
   OCCT/OCCT-subprocess tooling and `test-all.sh` pytest-style glue.
 - `./test-all.sh` runs both the MoonBit suite and the remaining Python tool
   tests.
+- Example generation and STEP validation require OCCT (`DRAWEXE`/`occt-draw`)
+  and Python OCP. CI installs both; example generation and
+  `scripts/validate-step` fail loudly when either is missing rather than
+  writing nominal output.
 - `scripts/validate_step.py <file.step>`: STEP syntax/reference checks, per-shell
   edge topology and orientation, PLANE planarity, OCCT checkshape, and
   watertight tessellation (`--no-mesh` skips tessellation; `--gmsh` adds a
