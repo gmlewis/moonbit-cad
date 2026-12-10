@@ -1,6 +1,6 @@
 ///|
 /// `version` is on a line by itself so tools can automatically bump it.
-let version = "0.2.46"
+let version = "0.2.48"
 
 ///|
 /// Returns the package version string (synced from `moon.mod` by the release
