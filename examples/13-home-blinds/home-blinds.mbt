@@ -39,11 +39,11 @@
 ///   inside the **print-in-place 4:1 herringbone planetary cartridge**
 ///   (module 1.0, 12T sun / 4× 12T planets / 36T ring, 4 elbows, from
 ///   `gmlewis/step/components/planetary`) -> printed carrier plate with
-///   integral planet pins (`HB-CARRIER-01`) and a press-fit output hub
-///   (`HB-CARRIER-HUB-01`) carrying the `Ø8 mm` bearing journal (riding in a
+///   integral planet pins (`HB-CARRIER`) and a press-fit output hub
+///   (`HB-CARRIER-HUB`) carrying the `Ø8 mm` bearing journal (riding in a
 ///   `688-2RS` bearing in the gear web) and the **6 mm hex drive nose** that
-///   mates directly into `HB-DRIVE-WHEEL-01` (retained by 1× `M3×10` screw).
-/// - `5010` (1:1 direct drive): skips the gearbox; `HB-DRIVE-WHEEL-01` has a
+///   mates directly into `HB-DRIVE-WHEEL` (retained by 1× `M3×10` screw).
+/// - `5010` (1:1 direct drive): skips the gearbox; `HB-DRIVE-WHEEL` has a
 ///   `Ø4.2 mm` centering bore and 4× `Ø3.2 mm` bolt holes on a `Ø12 mm` bolt
 ///   circle that bolt straight onto the 5010-360KV's 4-bolt rotor face.
 ///
@@ -630,13 +630,35 @@ const CELL_RETAINER_CENTER_Y_MM : Double = -15.0
 const CELL_RETAINER_BOTTOM_Z_MM : Double = -30.8
 
 ///|
-/// Outer corner fillet radius on `HB-CHASSIS-01` (reduces first-layer bed
-/// warping and matches `HB-COVER-01`'s 4.0 mm inner skirt fillet).
+/// Keyed anti-rotation cradle dimensions for `PGB-CARTRIDGE`'s outer ring gear
+/// (`r_outer = 22.25 mm`). Two horizontal lugs on the ring slide into matching
+/// U-channel rails on `HB-CHASSIS` (grown straight off the backplate, 100%
+/// support-free) with a rear axial stop at `X = lay.gear_x0`.
+const RING_OUTER_RADIUS_MM : Double = 22.25
+
+///|
+const RING_KEY_LUG_OUTER_Y_MM : Double = 27.0
+
+///|
+const RING_KEY_LUG_HEIGHT_MM : Double = 4.0
+
+///|
+const RING_KEY_RAIL_CLEARANCE_MM : Double = 0.2
+
+///|
+const RING_KEY_RAIL_INNER_Y_MM : Double = 22.6
+
+///|
+const RING_KEY_RAIL_THICK_MM : Double = 1.8
+
+///|
+/// Outer corner fillet radius on `HB-CHASSIS` (reduces first-layer bed
+/// warping and matches `HB-COVER`'s 4.0 mm inner skirt fillet).
 const CHASSIS_CORNER_RADIUS_MM : Double = 4.0
 
 ///|
-/// Outer corner fillet radius on `HB-COVER-01` (2.0 mm skirt wall thickness
-/// gives a 4.0 mm inner fillet matching `HB-CHASSIS-01`).
+/// Outer corner fillet radius on `HB-COVER` (2.0 mm skirt wall thickness
+/// gives a 4.0 mm inner fillet matching `HB-CHASSIS`).
 const COVER_CORNER_RADIUS_MM : Double = 6.0
 
 ///|
@@ -698,24 +720,43 @@ const M3_INSERT_LEN_MM : Double = 4.0
 const M3_INSERT_SHORT_LEN_MM : Double = 3.0
 
 ///|
-/// Motor-to-sun positive coupling: a hexagonal sun bore driven by a printed
-/// clamp hub with an M2 radial set screw.
-const SUN_HEX_INRADIUS_MM : Double = 2.5
+/// Motor-to-sun positive coupling: a `5.8 mm AF` hexagonal sun bore driven by
+/// a heavy-duty `Ø18 x 6.8 mm` printed clamp hub (`HB-SUN-CLAMP`) with dual
+/// opposed captive ISO 4032 M3 steel hex nuts and dual M3x8 steel SHCS.
+const SUN_HEX_INRADIUS_MM : Double = 2.9
 
 ///|
-const MOTOR_GEAR_GAP_MM : Double = 2.8
+/// Axial gap between motor front face and `PGB-CARTRIDGE` (`7.2 mm`): houses
+/// `HB-SUN-CLAMP` while keeping `2.3..2.8 mm` of shaft inside the sun gear.
+const MOTOR_GEAR_GAP_MM : Double = 7.2
 
 ///|
-const SUN_CLAMP_HEX_AF_MM : Double = 4.9
+const SUN_CLAMP_HEX_AF_MM : Double = 5.6
 
 ///|
-const SUN_CLAMP_BODY_DIAM_MM : Double = 7.0
+const SUN_CLAMP_BODY_DIAM_MM : Double = 18.0
 
 ///|
-const SUN_CLAMP_BODY_LEN_MM : Double = 2.5
+const SUN_CLAMP_BODY_LEN_MM : Double = 6.8
 
 ///|
-const SUN_CLAMP_HEX_LEN_MM : Double = 5.0
+const SUN_CLAMP_HEX_LEN_MM : Double = 6.0
+
+///|
+/// Captive ISO 4032 M3 steel hex nut pocket dimensions in `HB-SUN-CLAMP`.
+const SUN_CLAMP_NUT_SLOT_W_MM : Double = 5.7
+
+///|
+const SUN_CLAMP_NUT_SLOT_D_MM : Double = 2.6
+
+///|
+const SUN_CLAMP_NUT_SLOT_H_MM : Double = 6.0
+
+///|
+const SUN_CLAMP_NUT_CENTER_Y_MM : Double = 4.7
+
+///|
+const SUN_CLAMP_FISSURE_X_MM : Double = 2.35
 
 ///|
 /// Gear-web retention: two M3 screws through the web into side-wall bosses.
@@ -922,7 +963,7 @@ fn blinds_layout(p : BlindsParams) -> Layout {
       pod_depth_mm: cover_inner_x + 2.8,
     }
   } else {
-    // Direct drive (5010): 3.0 mm integral rear spacer boss on HB-DRIVE-WHEEL-01
+    // Direct drive (5010): 3.0 mm integral rear spacer boss on HB-DRIVE-WHEEL
     // bolts straight to the 5010 rotor face at X = motor_face_x (27.0 mm).
     let wheel_back_x = motor_face_x + 3.0
     let axis_x = wheel_back_x + half_wheel
@@ -1672,7 +1713,7 @@ fn build_wall_chassis(p : BlindsParams) -> @cad.Component {
   let slot_x_back = lay.capstan_axis_x - wall - 2.5
 
   let chassis_part = printed_part(
-    "HB-CHASSIS-01", "Flat-wall pod chassis shell with open-front cord slots (white PETG, 20% infill). Print flat on back face",
+    "HB-CHASSIS", "Flat-wall pod chassis shell with open-front cord slots (white PETG, 20% infill). Print flat on back face",
     "PETG (Matte White)", 1.85,
   ).with_print_bed_orient(@cad.PrintBedOrient::RotateDeg(0.0, -90.0, 0.0))
 
@@ -2314,6 +2355,64 @@ fn build_wall_chassis(p : BlindsParams) -> @cad.Component {
   // beneath it, so it is removed; the closed drive-bay walls carry the load.
 
   //
+  // Keyed anti-rotation cradle for `PGB-CARTRIDGE` (geared variants): two
+  // U-channel guide rails on the left/right side walls plus a rear axial stop
+  // at `X = lay.gear_x0`. Every rail grows straight up in print-Z (world +X)
+  // from the backplate (`X = wall`), so the cradle is 100% support-free and
+  // locks the ring gear coaxially against reaction torque and axial drift.
+  if geared {
+    let rail_len = lay.gear_x1 - wall
+    let stop_len = lay.gear_x0 - wall
+    let rail_w_y = pivot_wall_y - RING_KEY_RAIL_INNER_Y_MM
+    let rail_cy = RING_KEY_RAIL_INNER_Y_MM + rail_w_y / 2.0
+    let slot_half_z = RING_KEY_LUG_HEIGHT_MM / 2.0 + RING_KEY_RAIL_CLEARANCE_MM
+    for i in 0..<2 {
+      let side_sign = if i == 0 { 1.0 } else { -1.0 }
+      let side_tag = if i == 0 { "r" } else { "l" }
+      comp = comp
+        .add_body(
+          @cad.BodyPart::box_mm(
+            "ring_cradle_rail_top_\{side_tag}",
+            rail_len,
+            rail_w_y,
+            RING_KEY_RAIL_THICK_MM,
+            density=@urdf.Density::petg(),
+            color=matte_white(),
+            x_mm=wall + rail_len / 2.0,
+            y_mm=side_sign * rail_cy,
+            z_mm=slot_half_z + RING_KEY_RAIL_THICK_MM / 2.0,
+          ),
+        )
+        .add_body(
+          @cad.BodyPart::box_mm(
+            "ring_cradle_rail_bot_\{side_tag}",
+            rail_len,
+            rail_w_y,
+            RING_KEY_RAIL_THICK_MM,
+            density=@urdf.Density::petg(),
+            color=matte_white(),
+            x_mm=wall + rail_len / 2.0,
+            y_mm=side_sign * rail_cy,
+            z_mm=-(slot_half_z + RING_KEY_RAIL_THICK_MM / 2.0),
+          ),
+        )
+        .add_body(
+          @cad.BodyPart::box_mm(
+            "ring_cradle_stop_\{side_tag}",
+            stop_len,
+            rail_w_y,
+            2.0 * slot_half_z,
+            density=@urdf.Density::petg(),
+            color=matte_white(),
+            x_mm=wall + stop_len / 2.0,
+            y_mm=side_sign * rail_cy,
+            z_mm=0.0,
+          ),
+        )
+    }
+  }
+
+  //
   // Gear-web retention: two side-wall bosses anchored to the side walls with
   // 45-degree triangular wedges (zero mid-air apex in the back-face print) and
   // M3 heat-set inserts. The gear web screws through its front face into these.
@@ -2520,7 +2619,7 @@ fn build_gear_web(p : BlindsParams) -> @cad.Component {
   // Flip the plate so its flat bearing face lies on the build plate and the
   // 1.0 mm retaining lip prints upward: no support under the plate.
   let part = printed_part(
-    "HB-GEAR-WEB-01", "Gear-bay web plate with 688-2RS bearing bore and retaining lip (PETG)",
+    "HB-GEAR-WEB", "Gear-bay web plate with 688-2RS bearing bore and retaining lip (PETG)",
     "PETG (Matte White)", 0.45,
   ).with_print_bed_orient(@cad.PrintBedOrient::RotateDeg(180.0, 0.0, 0.0))
 
@@ -2634,9 +2733,9 @@ fn build_gear_web(p : BlindsParams) -> @cad.Component {
 ///|
 /// The printed planetary carrier (zero steel drilling!), split into two
 /// support-free prints:
-/// - `HB-CARRIER-01`: the carrier plate with four integral planet pins. It is
+/// - `HB-CARRIER`: the carrier plate with four integral planet pins. It is
 ///   printed plate-down with the pins pointing up, so nothing overhangs.
-/// - `HB-CARRIER-HUB-01`: the Ø8 mm bearing journal and 6 mm hex drive nose,
+/// - `HB-CARRIER-HUB`: the Ø8 mm bearing journal and 6 mm hex drive nose,
 ///   printed journal-down. Its Ø7.95 mm spigot press-fits into the carrier
 ///   plate's central Ø7.9 mm socket (0.05 mm interference), with no adhesive.
 ///
@@ -2649,7 +2748,7 @@ fn build_carrier(p : BlindsParams) -> @cad.Component {
   let lay = blinds_layout(p)
   let wheel_center_local_z = lay.capstan_axis_x - lay.carrier_x0
   let plate_part = printed_part(
-    "HB-CARRIER-01", "Planetary carrier plate with four integral planet pins and a central Ø7.9 mm press-fit hub socket (PETG, zero steel drilling). Print pins-up; press in the output hub",
+    "HB-CARRIER", "Planetary carrier plate with four integral planet pins and a central Ø7.9 mm press-fit hub socket (PETG, zero steel drilling). Print pins-up; press in the output hub",
     "PETG (Matte White)", 0.28,
   ).with_print_bed_orient(@cad.PrintBedOrient::RotateDeg(180.0, 0.0, 0.0))
 
@@ -2774,7 +2873,7 @@ fn build_carrier(p : BlindsParams) -> @cad.Component {
     .with_part(plate_part)
     .add_body(carrier_monolith)
 
-  // `HB-CARRIER-HUB-01` is attached in `build_home_blinds` as its own child
+  // `HB-CARRIER-HUB` is attached in `build_home_blinds` as its own child
   // link so the exploded view separates the press-fit hub from the plate.
   comp
   .add_mate_mm_deg("mount", x=0.0, y=0.0, z=0.0, axis=(0.0, 0.0, 1.0))
@@ -2788,15 +2887,31 @@ fn build_carrier(p : BlindsParams) -> @cad.Component {
 }
 
 ///|
-/// Adds an integral bearing stop shoulder (`Z = 0..4.0 mm`, `Ø5.4 mm` ID,
-/// `Ø7.55 mm` OD fusing into the `Ø7.05 mm` planet bore) inside each of the
-/// four planet gears. Prints flat on the build plate with zero supports and
-/// seats each `MR74-2RS` (4x7x2.5 mm) bearing flush at `Z = 4.0..6.5 mm` so it
-/// can never slide all the way through the planet gear.
+/// Adds two features to `PGB-CARTRIDGE` (both the assembly view and the
+/// standalone printable `PGB-CARTRIDGE.step`, all printing flat on the build
+/// plate with zero supports):
+/// 1. Integral bearing stop shoulders (`Z = 0..4.0 mm`, `Ø5.4 mm` ID) inside
+///    each of the four planet gears so each `MR74-2RS` bearing seats flush at
+///    `Z = 4.0..6.5 mm` and cannot slide through.
+/// 2. Two horizontal anti-rotation key lugs (`Y = ±21.25..±27.0 mm`,
+///    `X_local ∈ [-2.0, +2.0]`) that slide into `HB-CHASSIS`'s keyed cradle
+///    rails, plus a flat top screw-landing pad at `X_local = -22.5 mm`
+///    (world `Z = +22.5 mm`) where the M3×8 top `ring_lock_screw` bears.
 fn with_planet_bearing_stops(cartridge : @cad.Component) -> @cad.Component {
   let stop_h = gear_face_mm - PLANET_BEARING_WIDTH_MM
   let stop_od = PLANET_BORE_RADIUS_MM * 2.0 + 0.5
   let mut out = cartridge
+  let attach_body = fn(
+    c : @cad.Component,
+    body : @cad.BodyPart,
+  ) -> @cad.Component {
+    c.add_body(
+      match cartridge.part {
+        Some(part) => body.with_part(part)
+        None => body
+      },
+    )
+  }
   for i in 0..<4 {
     let a = i.to_double() * (@math.PI / 2.0)
     let px = CARRIER_PIN_RADIUS_MM * @math.cos(a)
@@ -2812,14 +2927,43 @@ fn with_planet_bearing_stops(cartridge : @cad.Component) -> @cad.Component {
       density=@urdf.Density::petg(),
       color=@step_cad.Rgb::new(0.15, 0.65, 0.95),
     )
-    out = out.add_body(
-      match cartridge.part {
-        Some(part) => body.with_part(part)
-        None => body
-      },
-    )
+    out = attach_body(out, body)
   }
-  out
+  // Left & right anti-rotation key lugs fusing 1.0 mm into the outer ring.
+  let lug_inner_y = RING_OUTER_RADIUS_MM - 1.0
+  let lug_len_y = RING_KEY_LUG_OUTER_Y_MM - lug_inner_y
+  let lug_cy = lug_inner_y + lug_len_y / 2.0
+  for i in 0..<2 {
+    let side_sign = if i == 0 { 1.0 } else { -1.0 }
+    let side_tag = if i == 0 { "r" } else { "l" }
+    let lug = @cad.BodyPart::box_mm(
+      "ring_key_lug_\{side_tag}",
+      RING_KEY_LUG_HEIGHT_MM,
+      lug_len_y,
+      gear_face_mm,
+      x_mm=0.0,
+      y_mm=side_sign * lug_cy,
+      z_mm=gear_face_mm / 2.0,
+      density=@urdf.Density::petg(),
+      color=@step_cad.Rgb::new(0.15, 0.65, 0.95),
+    )
+    out = attach_body(out, lug)
+  }
+  // Flat top retention pad (cartridge local -X = world +Z, outer face at
+  // world Z = +22.5 mm so the M3x8 top `ring_lock_screw` bears squarely on it).
+  let pad_h = 1.5
+  let top_pad = @cad.BodyPart::box_mm(
+    "ring_top_lock_pad",
+    pad_h,
+    6.0,
+    gear_face_mm,
+    x_mm=-(22.5 - pad_h / 2.0),
+    y_mm=0.0,
+    z_mm=gear_face_mm / 2.0,
+    density=@urdf.Density::petg(),
+    color=@step_cad.Rgb::new(0.15, 0.65, 0.95),
+  )
+  attach_body(out, top_pad)
 }
 
 ///|
@@ -2864,7 +3008,7 @@ fn build_planet_bearings(p : BlindsParams) -> @cad.Component {
 }
 
 ///|
-/// `HB-CARRIER-HUB-01`: the carrier's bearing journal, press-fit spigot, and
+/// `HB-CARRIER-HUB`: the carrier's bearing journal, press-fit spigot, and
 /// 6 mm hex drive nose. Printed journal-down (the Ø7.95 mm cylinder on the
 /// build plate, the smaller hex above it), so it needs no support. The spigot
 /// press-fits into the carrier plate and stops on its two-layer bridging
@@ -2879,7 +3023,7 @@ fn build_carrier_hub(p : BlindsParams) -> @cad.Component {
   let hub_journal_bottom_z = CARRIER_SOCKET_MEMBRANE_MM
   let hub_journal_len = wheel_back_local_z - hub_journal_bottom_z
   let hub_part = printed_part(
-    "HB-CARRIER-HUB-01", "Carrier output hub: Ø7.95 mm bearing journal with Ø7.9 mm press-fit spigot and 6 mm hex drive nose (PETG). Print journal-down",
+    "HB-CARRIER-HUB", "Carrier output hub: Ø7.95 mm bearing journal with Ø7.9 mm press-fit spigot and 6 mm hex drive nose (PETG). Print journal-down",
     "PETG (Matte White)", 0.14,
   ).with_print_bed_orient(@cad.PrintBedOrient::KeepAsIs)
   let journal_body = @cad.BodyPart::cylinder_mm(
@@ -2965,7 +3109,7 @@ fn build_carrier_hub(p : BlindsParams) -> @cad.Component {
 }
 
 ///|
-/// Central O-ring-tired drive wheel (`HB-DRIVE-WHEEL-01`): Ø26 mm pitch
+/// Central O-ring-tired drive wheel (`HB-DRIVE-WHEEL`): Ø26 mm pitch
 /// diameter, 10 mm axial width, deep V-groove cradling a Ø22×2.5 mm rubber
 /// O-ring (`ORING-22x2.5`), and front AS5600 sense magnet hub.
 /// - Geared (`micro3ph`/`a2212`): 6 mm hex bore mating directly onto the
@@ -2982,7 +3126,7 @@ fn build_drive_wheel(p : BlindsParams) -> @cad.Component {
   let geared = p.uses_gearbox()
 
   let part = printed_part(
-    "HB-DRIVE-WHEEL-01",
+    "HB-DRIVE-WHEEL",
     if geared {
       "Ø26 mm V-groove pinch drive wheel with 6 mm hex bore for Ø22x2.5 O-ring tire (PETG)"
     } else {
@@ -3625,8 +3769,8 @@ fn build_front_cover(p : BlindsParams) -> @cad.Component {
   // Print faceplate-down: the flat outer face is on the build plate and the
   // four skirt walls rise vertically, so the shell needs no support.
   let part = printed_part(
-    "HB-COVER-01", "Magnetic snap-on front cover shell with AS5600 mount (PETG)",
-    "PETG (Matte White)", 0.95,
+    "HB-COVER", "Magnetic snap-on front cover shell with AS5600 mount (PETG)", "PETG (Matte White)",
+    0.95,
   ).with_print_bed_orient(@cad.PrintBedOrient::RotateDeg(0.0, 90.0, 0.0))
 
   //
@@ -3667,7 +3811,7 @@ fn build_front_cover(p : BlindsParams) -> @cad.Component {
     },
   )
   // Rounded-corner skirt frame overlapping the chassis rim (6 mm outer / 4 mm
-  // inner fillet matching `HB-CHASSIS-01`, all clear of vertical cords).
+  // inner fillet matching `HB-CHASSIS`, all clear of vertical cords).
   .add_body(
     {
       let skirt_wall = 2.0
@@ -4282,7 +4426,7 @@ fn build_battery_pack() -> @cad.Component {
 /// screwed from the bay divider down into two M3 heat-set inserts.
 fn build_cell_retainer(p : BlindsParams) -> @cad.Component {
   let part = printed_part(
-    "HB-CELL-RETAINER-01", "Retainer bar for the two 14500 cells (PETG); screwed from the bay divider into M3 inserts",
+    "HB-CELL-RETAINER", "Retainer bar for the two 14500 cells (PETG); screwed from the bay divider into M3 inserts",
     "PETG (Matte White)", 0.20,
   )
 
@@ -4392,52 +4536,47 @@ fn build_cell_retainer(p : BlindsParams) -> @cad.Component {
 }
 
 ///|
-/// M2 socket set screw for the sun clamp hub.
-fn build_m2_set_screw() -> @cad.Component {
-  @cad.Component::new(
-    "sun_clamp_set_screw",
-    description="M2 x 2.5 mm socket set screw",
+/// ISO 4032 M3 steel hex nut (captive inside `HB-SUN-CLAMP` so the radial M3x8
+/// clamp screws thread into steel, never bare PETG).
+fn build_m3_hex_nut(name : String) -> @cad.Component {
+  let nut_part = purchased_part(
+    "ISO4032-M3", "ISO 4032 M3 stainless steel hex nut (2x captive in HB-SUN-CLAMP)",
+    "Steel", 0.03,
   )
-  .with_part(
-    purchased_part(
-      "SET-M2x2.5", "M2 x 2.5 mm socket set screw (sun clamp hub)", "Steel", 0.05,
-    ),
-  )
-  .add_body(
-    @cad.BodyPart::cylinder_mm(
-      "sun_clamp_set_screw_body",
-      2.0,
-      2.5,
-      density=@urdf.Density::steel(),
-      color=steel_grey(),
-    ),
-  )
-  .add_mate_mm_deg("mount", x=0.0, y=0.0, z=0.0, axis=(0.0, 1.0, 0.0))
+  let body = arc_plate(
+      name + "_body",
+      hex_segments(5.5),
+      2.4,
+      [circle_segments_at(3.0, 0.0, 0.0)],
+      @urdf.Density::steel(),
+      steel_grey(),
+      Some(nut_part),
+    )
+    |> with_translation(z=-1.2)
+  @cad.Component::new(name, description="ISO 4032 M3 steel hex nut")
+  .with_part(nut_part)
+  .add_body(body)
+  .add_mate_mm_deg("mount", x=0.0, y=0.0, z=0.0, axis=(0.0, 0.0, 1.0))
 }
 
 ///|
-/// Printed sun clamp hub. Its clamp body sits behind the cartridge and a hex
-/// boss keys the sun gear's hexagonal bore, so the motor shaft drives the sun
-/// positively instead of relying on a friction fit. An M2 set screw clamps the
-/// shaft (a filed flat is recommended).
+/// Heavy-duty printed sun clamp hub (`HB-SUN-CLAMP`), shared by both `micro3ph`
+/// (`Ø3.0 mm` shaft) and `a2212` (`Ø3.17 mm` shaft).
+///
+/// Features:
+/// - `Ø18.0 x 6.8 mm` clamp collar with two opposed bottom-entry captive
+///   `ISO4032-M3` steel hex nut pockets and two opposed `ISO4762-M3x8` steel
+///   SHCS clamping straight onto the steel motor shaft (zero plastic threads;
+///   a filed flat on one side of the shaft makes it 100% positive-keyed).
+/// - `5.6 mm AF x 6.0 mm` hex drive boss keying `PGB-CARTRIDGE`'s sun gear.
+/// - Two print-only Ø0.5 mm internal micro-fissures crossing the collar-to-hex
+///   Z-layer seam so the hex drive boss cannot shear off under stall torque.
 fn build_sun_clamp_hub(p : BlindsParams) -> @cad.Component {
   let shaft_bore = p.motor_shaft_diam_mm() + 0.1
   let part = printed_part(
-    "HB-SUN-CLAMP-01", "Sun clamp hub: motor-shaft clamp with M2 set screw and hex boss into the sun gear (PETG). Print clamp-body-down",
-    "PETG (Matte White)", 0.12,
+    "HB-SUN-CLAMP", "Heavy-duty sun clamp hub: Ø18 mm collar with dual captive M3 steel nuts, dual M3x8 clamp screws, and 5.6 mm hex sun driver (PETG). Print collar-down",
+    "PETG (Matte White)", 0.25,
   ).with_print_bed_orient(@cad.PrintBedOrient::KeepAsIs)
-  // Radial Ø1.6 mm M2 set-screw pilot hole piercing cleanly from the outside
-  // wall (`y = +3.5 mm`) into the motor-shaft bore (`y = +1.59 mm`).
-  // `rotate_x(90.0)` maps `+Z` to `-Y`, so translating to `y = r_out + 0.5`
-  // spans `y = 0.0 .. r_out + 0.5`.
-  let pilot_len = SUN_CLAMP_BODY_DIAM_MM / 2.0 + 0.5
-  let pilot = @step_cad.Cylinder::new(1.6, pilot_len)
-    .with_name("sun_clamp_set_screw_pilot")
-    .rotate_x(90.0)
-    .translate(y=pilot_len, z=-SUN_CLAMP_BODY_LEN_MM / 2.0)
-  let noop = @step_cad.Cylinder::new(1.0, 1.0)
-    .with_name("sun_clamp_noop_cutter")
-    .translate(z=1000.0)
   let body = @cad.BodyPart::tube_mm(
     "sun_clamp_body",
     SUN_CLAMP_BODY_DIAM_MM,
@@ -4448,40 +4587,129 @@ fn build_sun_clamp_hub(p : BlindsParams) -> @cad.Component {
     color=clamp_orange(),
   )
   let hex = arc_plate(
-    "sun_clamp_hex",
-    hex_segments(SUN_CLAMP_HEX_AF_MM),
-    SUN_CLAMP_HEX_LEN_MM,
-    [circle_segments_at(shaft_bore, 0.0, 0.0)],
-    @urdf.Density::petg(),
-    clamp_orange(),
-    Some(part),
-  )
+      "sun_clamp_hex",
+      hex_segments(SUN_CLAMP_HEX_AF_MM),
+      SUN_CLAMP_HEX_LEN_MM + PRINT_FUSE_OVERLAP_MM,
+      [circle_segments_at(shaft_bore, 0.0, 0.0)],
+      @urdf.Density::petg(),
+      clamp_orange(),
+      Some(part),
+    )
+    |> with_translation(z=-PRINT_FUSE_OVERLAP_MM)
 
-  //
-  @cad.Component::new(
-    "sun_clamp_hub",
-    description="Printed sun clamp hub with M2 shaft clamp and hex sun driver",
-  )
-  .with_part(part)
-  .add_body({ ..body, print_cutters: [pilot], })
-  .add_body({ ..hex, print_cutters: [noop], })
-  .add_mate_mm_deg("mount", x=0.0, y=0.0, z=0.0, axis=(0.0, 0.0, 1.0))
-  .add_mate_mm_deg(
-    "set_screw_seat",
-    x=0.0,
-    y=2.75,
-    z=-SUN_CLAMP_BODY_LEN_MM / 2.0,
-    rx_deg=90.0,
-    axis=(0.0, 1.0, 0.0),
-  )
-  .attach(
-    "sun_clamp_set_screw_merge",
-    parent_mate="set_screw_seat",
-    build_m2_set_screw(),
-    child_mate="mount",
-    spec=@cad.JointSpec::merge_rigid(),
-    bom_external=true,
-  )
+  // Print-only cutters evaluated by OCCT into one monolithic solid:
+  // 1. Two opposed radial Ø3.4 mm teardrop through-holes for the M3x8 steel
+  //    clamp screws (45-deg roof peak in +Z -> zero overhang walls).
+  // 2. Two opposed top-entry captive M3 steel hex nut pockets (`z = -6.0..+0.1`,
+  //    open at the collar's flat top shelf around the 5.6 mm hex nose so the
+  //    pockets have zero overhangs and `PGB-CARTRIDGE` traps the nuts once seated).
+  // 3. Two Ø0.5 mm blind vertical micro-fissures spanning the collar-to-hex seam.
+  let r_out = SUN_CLAMP_BODY_DIAM_MM / 2.0
+  let screw_z = -SUN_CLAMP_BODY_LEN_MM / 2.0
+  // Extrude 45-deg teardrop along local +Z, then rotate_x(90) so local +Z -> -Y
+  // and local +X (the teardrop peak) -> wait: rotate_x(90) maps (u, v, w) ->
+  // (u, -w, v), so to put the teardrop peak in +Z we first rotate_z(90) so
+  // +X -> +Y, then rotate_x(90) maps +Y -> +Z and +Z -> -Y!
+  let m3_teardrop_bore = @step_cad.ExtrudedArcProfile::new(
+      teardrop_segments(3.4, 0.0, 0.0),
+      2.0 * (r_out + 1.0),
+    )
+    .as_shape()
+    .with_name("sun_clamp_m3_bore")
+    .rotate_z(90.0)
+    .rotate_x(90.0)
+    .translate(y=r_out + 1.0, z=screw_z)
+  let clamp_cutters : Array[@step_cad.SceneNode] = [m3_teardrop_bore]
+  for i in 0..<2 {
+    let side_sign = if i == 0 { 1.0 } else { -1.0 }
+    let tag = if i == 0 { "pos" } else { "neg" }
+    // Top-entry captive M3 nut pocket (`z = -6.0 .. +0.1 mm`, zero ceiling overhang)
+    clamp_cutters.push(
+      @step_cad.Cuboid::new(
+        SUN_CLAMP_NUT_SLOT_W_MM,
+        SUN_CLAMP_NUT_SLOT_D_MM,
+        SUN_CLAMP_NUT_SLOT_H_MM + 0.1,
+      )
+      .with_name("sun_clamp_nut_slot_\{tag}")
+      .translate(
+        x=-SUN_CLAMP_NUT_SLOT_W_MM / 2.0,
+        y=side_sign * SUN_CLAMP_NUT_CENTER_Y_MM - SUN_CLAMP_NUT_SLOT_D_MM / 2.0,
+        z=-SUN_CLAMP_NUT_SLOT_H_MM,
+      ),
+    )
+    // Internal Ø0.5 mm micro-fissure tying the hex nose deep into the collar
+    let fiss_z0 = -SUN_CLAMP_BODY_LEN_MM + FISSURE_END_MARGIN_MM
+    let fiss_h = SUN_CLAMP_BODY_LEN_MM +
+      SUN_CLAMP_HEX_LEN_MM -
+      2.0 * FISSURE_END_MARGIN_MM
+    clamp_cutters.push(
+      @step_cad.Cylinder::new(FISSURE_DIAM_MM, fiss_h)
+      .with_name("sun_clamp_fissure_\{tag}")
+      .translate(x=side_sign * SUN_CLAMP_FISSURE_X_MM, y=0.0, z=fiss_z0),
+    )
+  }
+  let clamp_collisions : Array[@urdf.Collision] = []
+  for c in body.collisions {
+    clamp_collisions.push(c)
+  }
+  for c in hex.collisions {
+    clamp_collisions.push(c)
+  }
+  let monolith : @cad.BodyPart = {
+    ..body,
+    node: @step_cad.union_all([body.node, hex.node], name="sun_clamp_body").with_color(
+      clamp_orange(),
+    ),
+    inertial: @urdf.Inertial::combine([body.inertial, hex.inertial]),
+    collisions: clamp_collisions,
+    print_cutters: clamp_cutters,
+  }.with_part(part)
+
+  let mut comp = @cad.Component::new(
+      "sun_clamp_hub",
+      description="Heavy-duty printed sun clamp hub with dual captive M3 steel nuts and M3x8 clamp screws",
+    )
+    .with_part(part)
+    .add_body(monolith)
+    .add_mate_mm_deg("mount", x=0.0, y=0.0, z=0.0, axis=(0.0, 0.0, 1.0))
+  for i in 0..<2 {
+    let side_sign = if i == 0 { 1.0 } else { -1.0 }
+    let tag = if i == 0 { "pos" } else { "neg" }
+    comp = comp
+      .add_mate_mm_deg(
+        "clamp_nut_seat_\{tag}",
+        x=0.0,
+        y=side_sign * SUN_CLAMP_NUT_CENTER_Y_MM,
+        z=screw_z,
+        rx_deg=90.0,
+        axis=(0.0, side_sign, 0.0),
+      )
+      .attach(
+        "sun_clamp_nut_merge_\{tag}",
+        parent_mate="clamp_nut_seat_\{tag}",
+        build_m3_hex_nut("sun_clamp_nut_\{tag}"),
+        child_mate="mount",
+        spec=@cad.JointSpec::merge_rigid(),
+        bom_external=true,
+      )
+      .add_mate_mm_deg(
+        "clamp_screw_seat_\{tag}",
+        x=0.0,
+        y=side_sign * r_out,
+        z=screw_z,
+        rx_deg=side_sign * -90.0,
+        axis=(0.0, side_sign, 0.0),
+      )
+      .attach(
+        "sun_clamp_screw_merge_\{tag}",
+        parent_mate="clamp_screw_seat_\{tag}",
+        shcs_screw("sun_clamp_screw_\{tag}", 8.0, p),
+        child_mate="head_seat",
+        spec=@cad.JointSpec::merge_rigid(),
+        bom_external=true,
+      )
+  }
+  comp
 }
 
 ///|
@@ -5242,7 +5470,7 @@ pub fn build_home_blinds(
         ),
       )
   } else {
-    // 5010 direct-drive: 4x M3x16 screws bolt HB-DRIVE-WHEEL-01 straight to the 5010 rotor face
+    // 5010 direct-drive: 4x M3x16 screws bolt HB-DRIVE-WHEEL straight to the 5010 rotor face
     root = root.add_fastener(
       @cad.Fastener::new(
         "drive_wheel_rotor_screws",
@@ -5280,7 +5508,7 @@ pub fn build_home_blinds(
   )
 
   if params.uses_gearbox() {
-    // Printed sun clamp hub (`HB-SUN-CLAMP-01`, with M2x2.5 radial set screw)
+    // Printed sun clamp hub (`HB-SUN-CLAMP`, with M2x2.5 radial set screw)
     // attached as its own link so it explodes cleanly off the motor shaft.
     root = root.attach(
       "sun_clamp_joint",
@@ -5361,7 +5589,7 @@ pub fn build_home_blinds(
         ),
       ),
     )
-    // Carrier plate (`HB-CARRIER-01`) is the revolute output link
+    // Carrier plate (`HB-CARRIER`) is the revolute output link
     let carrier = build_carrier(params)
     root = root.attach(
       "capstan_joint",
@@ -5386,8 +5614,8 @@ pub fn build_home_blinds(
         ),
       ),
     )
-    // Press-fit output hub (`HB-CARRIER-HUB-01`) explodes cleanly out of
-    // `HB-CARRIER-01`'s central socket along carrier local +Z (world +X).
+    // Press-fit output hub (`HB-CARRIER-HUB`) explodes cleanly out of
+    // `HB-CARRIER`'s central socket along carrier local +Z (world +X).
     root = root.attach_to(
       "carrier",
       "carrier_hub_joint",

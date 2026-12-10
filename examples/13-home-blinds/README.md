@@ -23,7 +23,7 @@ the headrail one way; pulling the other leg rotates it back.
    divider, and floor.
 3. Release the idler arms and snap the front cover back on. The two `688-2RS`
    pinch rollers press the vertical cords firmly into the central drive
-   wheel's O-ring traction tire (`HB-DRIVE-WHEEL-01`).
+   wheel's O-ring traction tire (`HB-DRIVE-WHEEL`).
 4. Turning the drive wheel one way pulls one cord down while feeding the other
    up; turning it the other way reverses the motion. Both intact white plastic
    tassels hang completely free below the pod and never wrap or tangle.
@@ -37,7 +37,7 @@ the headrail one way; pulling the other leg rotates it back.
   opening, `+Z` vertically up (`Z = 0` is the motor/drive-wheel axis).
 - **Pod**: a compact flat-wall enclosure split into an upper drive bay and a
   lower electronics bay, closed on the front by a magnetically latched cover
-  (`HB-COVER-01`) that carries the AS5600 encoder directly over the drive
+  (`HB-COVER`) that carries the AS5600 encoder directly over the drive
   wheel's sense magnet.
 - **Drive bay**:
   - Stator-only motor mount bolted to `chassis_backplate` with four M3 screws
@@ -47,11 +47,11 @@ the headrail one way; pulling the other leg rotates it back.
     them out of a flush-mounted motor.
   - Print-in-place herringbone planetary cartridge (`PGB-CARTRIDGE.step`) with
     four `MR74-2RS` miniature ball bearings pressed into the planet bores, and
-    a two-piece printed carrier: `HB-CARRIER-01` is the plate with integral
+    a two-piece printed carrier: `HB-CARRIER` is the plate with integral
     planet pins and inner-race standoff collars (keeping the plate clear of the
-    sun and planet gear faces), and `HB-CARRIER-HUB-01` is the output journal
-    (riding in a `688-2RS` bearing in `HB-GEAR-WEB-01`) with the hex drive nose
-    that mates directly into `HB-DRIVE-WHEEL-01`. The hub's spigot press-fits
+    sun and planet gear faces), and `HB-CARRIER-HUB` is the output journal
+    (riding in a `688-2RS` bearing in `HB-GEAR-WEB`) with the hex drive nose
+    that mates directly into `HB-DRIVE-WHEEL`. The hub's spigot press-fits
     into the carrier plate's central socket; no adhesive is used.
   - Two mirror-symmetric spring-loaded pinch idler arms
     (`HB-IDLER-ARM-L` / `HB-IDLER-ARM-R`) on M3 pivot screws, loaded by
@@ -62,7 +62,7 @@ the headrail one way; pulling the other leg rotates it back.
     the cover-mounted AS5600.
 - **Electronics bay**:
   - Two `14500` Li-Ion cells in series, retained by the printed
-    `HB-CELL-RETAINER-01` bar (screwed up into M3 inserts in the bay divider).
+    `HB-CELL-RETAINER` bar (screwed up into M3 inserts in the bay divider).
   - An ESP32-C3 SuperMini and a SimpleFOC Mini (DRV8313), both seated in
     integral printed backplate pocket rails and edge-clamped with M2 pan-head
     screws (zero VHB tape, zero glue).
@@ -80,7 +80,7 @@ All motors bolt strictly by their stationary rear stator flange to
   planetary stage + hex drive nose.
 - `a2212`: A2212 outrunner + the same herringbone planetary + hex drive nose.
 - `5010`: 5010 pancake outrunner, direct drive with no gearbox —
-  `HB-DRIVE-WHEEL-01` bolts straight onto the rotor face with four M3 screws.
+  `HB-DRIVE-WHEEL` bolts straight onto the rotor face with four M3 screws.
 
 ## Building and printing
 
@@ -92,10 +92,10 @@ All motors bolt strictly by their stationary rear stator flange to
 ./build-part.sh 13
 ```
 
-The package contains the printable parts (`HB-CHASSIS-01`, `PGB-CARTRIDGE.step`
-for the geared variants, `HB-CARRIER-01`, `HB-CARRIER-HUB-01`,
-`HB-GEAR-WEB-01`, `HB-DRIVE-WHEEL-01`, `HB-IDLER-ARM-L`, `HB-IDLER-ARM-R`,
-`HB-CELL-RETAINER-01`, `HB-COVER-01`), the print profile table,
+The package contains the printable parts (`HB-CHASSIS`, `PGB-CARTRIDGE.step`
+for the geared variants, `HB-CARRIER`, `HB-CARRIER-HUB`,
+`HB-GEAR-WEB`, `HB-DRIVE-WHEEL`, `HB-IDLER-ARM-L`, `HB-IDLER-ARM-R`,
+`HB-CELL-RETAINER`, `HB-COVER`), the print profile table,
 `bom.csv` / `sourcing.csv` with purchasing links, `fasteners.csv`, and a
 generated assembly walkthrough (`START-HERE.md`).
 
@@ -117,7 +117,7 @@ bosses, leaving solder-side and connector access unobstructed.
 
 ## Assembly notes
 
-- Press the `HB-CARRIER-HUB-01` spigot into the `HB-CARRIER-01` central socket
+- Press the `HB-CARRIER-HUB` spigot into the `HB-CARRIER` central socket
   until it stops on the socket's two-layer bridging floor. The fit is a light
   interference fit; ream the socket lightly if the print is tight. No adhesive
   is used anywhere in the assembly.
