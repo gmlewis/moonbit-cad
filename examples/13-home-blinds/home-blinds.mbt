@@ -2803,23 +2803,15 @@ fn build_carrier(p : BlindsParams) -> @cad.Component {
   for c in front_plate.collisions {
     carrier_collisions.push(c)
   }
-  // Print-only cutouts + internal micro-fissure channels (`print_cutters`):
-  // - Flush 90-degree M3 countersink opening on the pin side (`z = 0.0`,
-  //   facing UP during print -> 45-degree wall, zero supports) + Ø3.4 mm
-  //   clearance bore stopping 0.2 mm short of `z = 1.8 mm` so the slicer
-  //   bridges straight lines across the 12.2 mm AF hex socket ceiling.
+  // Print-only internal micro-fissure channels (`print_cutters`):
   // - 4 coaxial pin-to-plate seam fissures spanning from inside each planet pin
   //   (`z = -5.0 mm`) across the `z = 0` Z-layer seam deep into the plate.
   // - 4 mid-web torque fissures at 45/135/225/315 deg on `r = 9.0 mm`.
-  let carrier_fissures : Array[@step_cad.SceneNode] = [
-    @step_cad.RevolvedProfile::frustum(3.25, 1.7, 1.55)
+  let carrier_countersink = @step_cad.RevolvedProfile::frustum(3.25, 1.7, 1.55)
     .as_shape()
     .with_name("carrier_hub_bolt_countersink")
-    .translate(z=-0.2),
-    @step_cad.Cylinder::new(CARRIER_SCREW_CLEAR_DIAM_MM, 0.4)
-    .with_name("carrier_hub_bolt_bore")
-    .translate(z=CARRIER_HEX_FLOOR_MM - CARRIER_BRIDGE_FILM_MM - 0.4),
-  ]
+    .translate(z=-0.2)
+  let carrier_fissures : Array[@step_cad.SceneNode] = []
   let pin_fissure_h = CARRIER_PIN_LEN_MM +
     CARRIER_PLATE_THICK_MM -
     2.0 * FISSURE_END_MARGIN_MM
@@ -2877,11 +2869,20 @@ fn build_carrier(p : BlindsParams) -> @cad.Component {
       ),
     )
   }
+  // Cut the flush 90-degree M3 countersink directly into the carrier monolith
+  // so BOTH the exploded view and the printable STEP show the exact chamfered
+  // seat for `carrier_hub_bolt`.
+  let carrier_base = @step_cad.union_all(
+    carrier_nodes,
+    name="carrier_plate_raw",
+  )
   let carrier_monolith : @cad.BodyPart = {
     ..rear_plate,
-    node: @step_cad.union_all(carrier_nodes, name="carrier_plate").with_color(
-      carrier_green(),
-    ),
+    node: @step_cad.difference(
+      carrier_base,
+      [carrier_countersink],
+      name="carrier_plate",
+    ).with_color(carrier_green()),
     inertial: @urdf.Inertial::combine(carrier_inertials),
     collisions: carrier_collisions,
     print_cutters: carrier_fissures,
@@ -4412,17 +4413,21 @@ fn build_bms() -> @cad.Component {
       z_mm=-78.7,
     ),
   )
+  // Vertical-entry USB-C receptacle mounted cleanly underneath `bms_pcb`
+  // (`Z ∈ [-82.75, -79.55 mm]`, 0.05 mm clear of `bms_pcb`'s bottom face at
+  // `Z = -79.5 mm` so there is zero Z-fighting), projecting downward into the
+  // `bay_floor` USB-C charge slot (`USB_SLOT_W_MM = 9.0` along X).
   .add_body(
     @cad.BodyPart::box_mm(
       "bms_usbc_receptacle",
       8.4,
-      4.5,
+      3.2,
       3.2,
       density=@urdf.Density::steel(),
       color=alu_silver(),
       x_mm=12.5,
       y_mm=15.0,
-      z_mm=-79.5,
+      z_mm=-81.15,
     ),
   )
   .add_mate_mm_deg(

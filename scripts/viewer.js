@@ -454,11 +454,16 @@ async function init() {
     /(screw|bolt|nut|washer|insert|spring|iso4762|iso10642|iso4032|iso7089|heatset)/i.test(
       s || "",
     );
+  // Fasteners rigidly merged onto a moving cover/PCB (e.g. AS5600 clamp screws
+  // on `front_cover`, or M2 PCB screws on `bms`/`simplefoc`/`esp32`) ride with
+  // their parent and should not draw long traces back to the chassis.
+  const isBoardMergedFastener = (s) =>
+    /^(front_cover|bms_|simplefoc_|esp32_)/i.test(s || "");
   const seenTraceKeys = new Set();
   for (const part of animatedParts) {
     if (part.offset.lengthSq() <= 1e-8 || !part.meshes.length) continue;
     const rawName = (part.obj && part.obj.name) || "";
-    if (isBearingName(rawName)) continue;
+    if (isBearingName(rawName) || isBoardMergedFastener(rawName)) continue;
     // Show traces for fasteners (every individual screw/bolt/nut/washer/insert/
     // spring) and at most one deduplicated trace per major offset group.
     if (!isFastenerName(rawName)) continue;
