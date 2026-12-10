@@ -435,6 +435,35 @@ async function init() {
   const initCenter = initBox.getCenter(new THREE.Vector3());
   root.position.sub(initCenter);
 
+  // Dashed assembly trace lines connecting each exploding part from its exact
+  // assembled seat to its current exploded position. Hidden when assembled.
+  root.updateMatrixWorld(true);
+  const traceGroup = new THREE.Group();
+  model.add(traceGroup);
+  const traceMat = new THREE.LineDashedMaterial({
+    color: 0x3b82f6,
+    dashSize: 0.0025,
+    gapSize: 0.002,
+    transparent: true,
+    opacity: 0.65,
+  });
+  for (const part of animatedParts) {
+    if (part.offset.lengthSq() <= 1e-8 || !part.meshes.length) continue;
+    const partBox = new THREE.Box3();
+    for (const m of part.meshes) partBox.expandByObject(m);
+    if (partBox.isEmpty()) continue;
+    const localStart = model.worldToLocal(partBox.getCenter(new THREE.Vector3()));
+    const geom = new THREE.BufferGeometry().setFromPoints([
+      localStart.clone(),
+      localStart.clone(),
+    ]);
+    const line = new THREE.Line(geom, traceMat);
+    line.visible = false;
+    traceGroup.add(line);
+    part.traceLine = line;
+    part.traceStart = localStart;
+  }
+
   let currentT = 0;
   let targetT = 0;
   let isAnimating = false;
@@ -489,6 +518,34 @@ async function init() {
             }
           }
         }
+      }
+    }
+
+    if (hasExplode) {
+      model.updateMatrixWorld(true);
+      const curBox = new THREE.Box3();
+      const curCenter = new THREE.Vector3();
+      for (const part of animatedParts) {
+        if (!part.traceLine) continue;
+        const [w0, w1] = part.window;
+        const local = w1 > w0 ? Math.max(0, Math.min(1, (currentT - w0) / (w1 - w0))) : currentT;
+        const eased = easeInOutCubic(local);
+        if (eased <= 0.02) {
+          part.traceLine.visible = false;
+          continue;
+        }
+        curBox.makeEmpty();
+        for (const m of part.meshes) curBox.expandByObject(m);
+        if (curBox.isEmpty()) {
+          part.traceLine.visible = false;
+          continue;
+        }
+        model.worldToLocal(curBox.getCenter(curCenter));
+        const pos = part.traceLine.geometry.getAttribute("position");
+        pos.setXYZ(1, curCenter.x, curCenter.y, curCenter.z);
+        pos.needsUpdate = true;
+        part.traceLine.computeLineDistances();
+        part.traceLine.visible = true;
       }
     }
 
