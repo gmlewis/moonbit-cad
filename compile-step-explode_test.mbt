@@ -165,3 +165,24 @@ test "merge_rigid respects explode specs and gives merged fasteners unique names
   assert_eq(offset_z_of(offsets, "plate_screw_a_ISO4762-M3-8"), 12.0)
   assert_eq(offset_z_of(offsets, "plate_screw_b_ISO4762-M3-8"), 18.0)
 }
+
+///|
+test "direct body whose name shares a prefix with a kinematic child keeps its own link offset" {
+  let web = @cad.Component::new("gear_web")
+    .add_body(@cad.BodyPart::box_mm("gear_web_plate", 10.0, 10.0, 2.0))
+    .add_mate_mm_deg("mount")
+  let chassis = @cad.Component::new("wall_chassis")
+    .add_body(@cad.BodyPart::box_mm("gear_web_boss_r", 4.0, 4.0, 4.0))
+    .add_mate_mm_deg("web_mount", z=10.0)
+    .attach(
+      "web_joint",
+      parent_mate="web_mount",
+      web,
+      child_mate="mount",
+      spec=@cad.JointSpec::fixed(),
+      explode=Some(@cad.ExplodeSpec::offset_mm(dx=0.0, dy=0.0, dz=50.0)),
+    )
+  let offsets = chassis.explode_offsets()
+  assert_eq(offset_z_of(offsets, "wall_chassis_gear_web_boss_r"), 0.0)
+  assert_eq(offset_z_of(offsets, "gear_web_gear_web_plate"), 50.0)
+}

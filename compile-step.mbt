@@ -593,6 +593,7 @@ pub fn Component::to_blender_python(
 priv struct ExplodeCtx {
   fk : Map[String, @urdf.Transform]
   offsets : Map[String, (Double, Double, Double)]
+  merged_offsets : Map[String, (Double, Double, Double)]
   traces : Array[((Double, Double, Double), (Double, Double, Double))]
   scale : Double
 }
@@ -716,6 +717,9 @@ fn collect_explode_offsets(
       }
       None => parent_offset
     }
+    if att.spec.kind is MergeRigid {
+      ctx.merged_offsets.set(att.child.name, child_offset)
+    }
     collect_explode_offsets(att.child, child_offset, child_world, ctx)
   }
 }
@@ -826,19 +830,21 @@ fn explode_add_trace(
 }
 
 ///|
-/// Resolves the explode offset for `body` inside `link_name`. If `body` was
-/// folded into `link_name` via `MergeRigid` from a child component that
-/// declared its own `ExplodeSpec`, its qualified name starts with that child's
-/// component name and receives the child's offset (preferring the longest
-/// matching prefix for nested `MergeRigid` chains).
+/// Resolves the explode offset for `body` inside `link_name`. Only checks
+/// `merged_offsets` (components folded via `MergeRigid`), so a direct body of
+/// `link_name` whose name happens to share a prefix with a separate kinematic
+/// link (e.g. `wall_chassis`'s `gear_web_boss_r` vs link `gear_web`, or
+/// `carrier_hub`'s `carrier_bearing_journal` vs link `carrier`) never inherits
+/// another link's explode offset.
 fn body_explode_offset(
   link_name : String,
   body : BodyPart,
   offsets : Map[String, (Double, Double, Double)],
+  merged_offsets : Map[String, (Double, Double, Double)],
 ) -> (Double, Double, Double) {
   let mut best_len = -1
   let mut best = offsets.get(link_name).unwrap_or((0.0, 0.0, 0.0))
-  for k, off in offsets {
+  for k, off in merged_offsets {
     if k != link_name &&
       (
         body.name == k ||
@@ -879,8 +885,9 @@ pub fn Component::to_exploded_design(
     None => @step_cad.Transform::identity()
   }
   let offsets : Map[String, (Double, Double, Double)] = Map([])
+  let merged_offsets : Map[String, (Double, Double, Double)] = Map([])
   let traces : Array[((Double, Double, Double), (Double, Double, Double))] = []
-  let ctx : ExplodeCtx = { fk, offsets, traces, scale, }
+  let ctx : ExplodeCtx = { fk, offsets, merged_offsets, traces, scale, }
   collect_explode_offsets(self, (0.0, 0.0, 0.0), root_world, ctx)
   let mut design = @step_cad.Design::new(
     name=self.display_name(),
@@ -893,7 +900,7 @@ pub fn Component::to_exploded_design(
       if !body_passes_detail_cap(body, cap) {
         continue
       }
-      let offset = body_explode_offset(link.name, body, offsets)
+      let offset = body_explode_offset(link.name, body, offsets, merged_offsets)
       let node_name = design_node_name(link.name, body)
       let placed = rename_imported_products(
         transform_scene_node_urdf(body.node, world),
@@ -1076,11 +1083,14 @@ fn walk_explode_tree(
 /// Computes the per-link explode offset map. Shared by `explode_offsets()` and
 /// `explode_diagnostics()` so both see exactly the tree `to_exploded_design()`
 /// uses.
-fn Component::explode_offset_map(
+fn Component::explode_offset_maps(
   self : Component,
   joint_positions~ : Map[String, Double] = Map([]),
   scale~ : Double = 1.0,
-) -> Map[String, (Double, Double, Double)] {
+) -> (
+  Map[String, (Double, Double, Double)],
+  Map[String, (Double, Double, Double)],
+) {
   let robot = self.to_robot()
   let fk = robot.forward_kinematics(joint_positions~)
   let root_world = match fk.get(self.name) {
@@ -1088,12 +1098,13 @@ fn Component::explode_offset_map(
     None => @step_cad.Transform::identity()
   }
   let offsets : Map[String, (Double, Double, Double)] = Map([])
+  let merged_offsets : Map[String, (Double, Double, Double)] = Map([])
   let traces : Array[((Double, Double, Double), (Double, Double, Double))] = []
-  let ctx : ExplodeCtx = { fk, offsets, traces, scale, }
+  let ctx : ExplodeCtx = { fk, offsets, merged_offsets, traces, scale, }
   collect_explode_offsets(self, (0.0, 0.0, 0.0), root_world, ctx)
 
   //
-  offsets
+  (offsets, merged_offsets)
 }
 
 ///|
@@ -1107,12 +1118,15 @@ pub fn Component::explode_offsets(
   joint_positions~ : Map[String, Double] = Map([]),
   scale~ : Double = 1.0,
 ) -> Array[(String, (Double, Double, Double))] {
-  let offsets = self.explode_offset_map(joint_positions~, scale~)
+  let (offsets, merged_offsets) = self.explode_offset_maps(
+    joint_positions~,
+    scale~,
+  )
   let (links, _, _) = self.compile_links()
   let out : Array[(String, (Double, Double, Double))] = []
   for link in links {
     for body in link.bodies {
-      let offset = body_explode_offset(link.name, body, offsets)
+      let offset = body_explode_offset(link.name, body, offsets, merged_offsets)
       out.push((design_node_name(link.name, body), offset))
     }
   }
@@ -1129,7 +1143,7 @@ pub fn Component::explode_diagnostics(
   joint_positions~ : Map[String, Double] = Map([]),
   scale~ : Double = 1.0,
 ) -> ExplodeTreeDiagnostics {
-  let offsets = self.explode_offset_map(joint_positions~, scale~)
+  let (offsets, _) = self.explode_offset_maps(joint_positions~, scale~)
   let ctx : ExplodeTreeCtx = {
     offsets,
     ineffective: [],

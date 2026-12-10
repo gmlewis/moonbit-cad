@@ -435,25 +435,44 @@ async function init() {
   const initCenter = initBox.getCenter(new THREE.Vector3());
   root.position.sub(initCenter);
 
-  // Dashed assembly trace lines connecting each exploding part from its exact
-  // assembled seat to its current exploded position. Hidden when assembled.
+  // Dashed assembly trace lines for fasteners (screws, bolts, nuts, washers,
+  // inserts, springs) and at most one centerline per logical non-bearing
+  // component. Multi-axis displacements use orthogonal 90-degree bends (up to
+  // 3 segments) matching standard engineering drawing practice.
   root.updateMatrixWorld(true);
   const traceGroup = new THREE.Group();
   model.add(traceGroup);
   const traceMat = new THREE.LineDashedMaterial({
-    color: 0x3b82f6,
+    color: 0x60a5fa,
     dashSize: 0.0025,
     gapSize: 0.002,
     transparent: true,
-    opacity: 0.65,
+    opacity: 0.7,
   });
+  const isBearingName = (s) => /bearing/i.test(s || "");
+  const isFastenerName = (s) =>
+    /(screw|bolt|nut|washer|insert|spring|iso4762|iso10642|iso4032|iso7089|heatset)/i.test(
+      s || "",
+    );
+  const seenTraceKeys = new Set();
   for (const part of animatedParts) {
     if (part.offset.lengthSq() <= 1e-8 || !part.meshes.length) continue;
+    const rawName = (part.obj && part.obj.name) || "";
+    if (isBearingName(rawName)) continue;
+    // Show traces for fasteners (every individual screw/bolt/nut/washer/insert/
+    // spring) and at most one deduplicated trace per major offset group.
+    if (!isFastenerName(rawName)) continue;
+    const dedupeKey = `${rawName}|${part.offset.x.toFixed(4)},${part.offset.y.toFixed(4)},${part.offset.z.toFixed(4)}`;
+    if (seenTraceKeys.has(dedupeKey)) continue;
+    seenTraceKeys.add(dedupeKey);
     const partBox = new THREE.Box3();
     for (const m of part.meshes) partBox.expandByObject(m);
     if (partBox.isEmpty()) continue;
     const localStart = model.worldToLocal(partBox.getCenter(new THREE.Vector3()));
+    // 4-vertex polyline supports 1, 2, or 3 orthogonal 90-degree segments.
     const geom = new THREE.BufferGeometry().setFromPoints([
+      localStart.clone(),
+      localStart.clone(),
       localStart.clone(),
       localStart.clone(),
     ]);
@@ -541,8 +560,15 @@ async function init() {
           continue;
         }
         model.worldToLocal(curBox.getCenter(curCenter));
+        const s = part.traceStart;
+        const e = curCenter;
+        // Orthogonal 90-degree dogleg routing: first along primary X axis
+        // (out of the chassis), then along Y, then along Z (fastener axis).
         const pos = part.traceLine.geometry.getAttribute("position");
-        pos.setXYZ(1, curCenter.x, curCenter.y, curCenter.z);
+        pos.setXYZ(0, s.x, s.y, s.z);
+        pos.setXYZ(1, e.x, s.y, s.z);
+        pos.setXYZ(2, e.x, e.y, s.z);
+        pos.setXYZ(3, e.x, e.y, e.z);
         pos.needsUpdate = true;
         part.traceLine.computeLineDistances();
         part.traceLine.visible = true;
