@@ -1,0 +1,75 @@
+{
+  "examples": {
+    "09-fox-bot": {
+      "source_hash": "4aaec6b6dba19af9cd380ef29dc8c8f9d6fe4670d3825f55f888f0d4ae397a77",
+      "geometry_hash": "bfe8132992a64a4d7c7e85c107fcc85380e134150b7dabf95c9b2f2759132865",
+      "template_hash": "2bf7aa806004bd65e6256f2a9a4355043c459ec8bf5d5cc6890535cbd2ce1de4"
+    },
+    "03-hip-joint": {
+      "source_hash": "f7c20cb9e7b20f2e75b3a8bf12917d911a5d1acbbd1465edb0a16a40934b617a",
+      "geometry_hash": "1d49ea06e4ce9ebe4e55eabdd13beea58aa13452f4d861a83bdc2fdf53b87510",
+      "template_hash": "d1902e8c3de408d4ca3fa7b4bdd37ae56cef24ba14fb798d248dd80bb9a69e91"
+    },
+    "08-wbr-biped": {
+      "source_hash": "b3d599bcb760118cd0ed447441a57d4c76b1c73ede826c892b40fa78978da7ef",
+      "geometry_hash": "c0b3a231320836ad3f7b0925782a1a2b460cb7a5ac32ba6662ae53f9f13c7e0e",
+      "template_hash": "2ff76181dfa398c8a5089223c5aba30857cfda2c465d58f6bfb73e97338792c2"
+    },
+    "04-knee-joint": {
+      "source_hash": "6215f6479528b4b526d9e9e00e022c019aac8a4f25e91b6659306403e2290c2b",
+      "geometry_hash": "c69b1fc4ce467778ce288b0a1d5202c36c386e586647ed939f070fab30f87357",
+      "template_hash": "9f629b61da3727ca05205be02c5f96183ad4dd1433e2d038fbdf4b7b8ac0078c"
+    },
+    "11-hiwin-guide": {
+      "source_hash": "7f823a221ccee2e610b2f602c94bd0b2506404c6f404a4c78a074195081a6d35",
+      "geometry_hash": "45df8e14e6744798453f7c1c912aa2aa09298077e27d9d8b418d0bafe250a474",
+      "template_hash": "e431a79573b4da7d8864bf66ef9a81b1f47c4c2a87296a402a44a4b243d80d39"
+    },
+    "13-home-blinds": {
+      "source_hash": "5f01fc3ca149e305634649e82b13ac93f2a00ad8a79662dc5caaa56c83076641",
+      "geometry_hash": "19b32abeeb1877c40722f7d79fa8caa16530a6f56830572d5889b90855f05ffc",
+      "template_hash": "f143e68d78cd241bc7b84c8e6e0e4d9d15305c34607f77a0bda287904579e23a"
+    },
+    "12-raiway-biped": {
+      "source_hash": "acd70a324782b4bc7b62aed86fe39f86c5b44d30641ad97c45cc07c28f55d5b4",
+      "geometry_hash": "828cbf1e909d237cc5bea7b64e6a4224856f058bb561698ceff05f84bb1b1ed6",
+      "template_hash": "c737f87c74d41a72e32b927d61dbd3d616ccbec439fe98f08ad078d26491d18a"
+    },
+    "14-krc-actuator": {
+      "source_hash": "9e71447775426b37c3ce52e4a87c137a1aa0b2ff02fcc45c4828661c6600111b",
+      "geometry_hash": "846845d755e5081537fadb613af9e3204b6699ea5b062bd85de0dc54ce55f550",
+      "template_hash": "81e07788dd29ac3de36624501ece3d05fa042c3fcc5c87eb079bee77ff0c3181"
+    },
+    "01-motorized-wheel": {
+      "source_hash": "1c01181ef81df37b936a6f8c30e9591bb1f88b254f98164506dfe5b22aebfe94",
+      "geometry_hash": "3a71df0e797e934c8faf22e0c89c7a4264ca095170d00d87eda017cbfa6206b6",
+      "template_hash": "faaffecc8e5a7698b0d7e78b25c6f90481c6cea8f98257429a9a983478da65c7"
+    },
+    "07-roadrunner-biped": {
+      "source_hash": "407677af352278f0b2f296502163314f7d30356c2081ce2f9d598092105c72a6",
+      "geometry_hash": "aed4fef3adbe69eddd01800e71dd35eeb13b130b18bf07239349853bccea53ff",
+      "template_hash": "ac300dc025f7b9ff11cb605fe90bb34c76de3d3d283de07b9662cbd6a08788ba"
+    },
+    "10-makerstore-joint": {
+      "source_hash": "58fd6f3a9dc756891d575060c7640819e96a94ef4bd01a786ba9bd185343ffda",
+      "geometry_hash": "3fd6212e07195acc75b086bf3e6c9f717ac63f47c11f85ed87c8fd73effc8e4c",
+      "template_hash": "8f6680ec58a36b9252a2ba7f64e369d220506e91c1e570680d3677d674f36ab4"
+    },
+    "05-galileo-quadruped": {
+      "source_hash": "ce544b049c2e9c80e5ab09b5da6aaad0e963f00d9e21c4e2bd5781510fade13c",
+      "geometry_hash": "afaa9ce9d444e9ea067896a3f24398e318b067754d968ed5f45efca97d799c25",
+      "template_hash": "f1d3e4faf36bae1c3f53b85f8ad68cb00f6db57c927a4023b0050dea6f0ea7ab"
+    },
+    "06-assistive-scooter": {
+      "source_hash": "d4d62de582a6d58af0cdecd5b28b6f00dcea8695ccad732ea7223d1835c7f062",
+      "geometry_hash": "d925994897b35550ffc17becb3a2ae84d45b4568cc5a570e1a7a21ea07b5042a",
+      "template_hash": "b790f588f5503925a4910957ed8475f89d0d880340bbcbebd32b61a1aad92e94"
+    },
+    "02-planetary-actuator": {
+      "source_hash": "886ba8e2f3cce9f9ac82625f9239d1af1d78e0415f92a25c3ab6b2dc7645b522",
+      "geometry_hash": "90cc1b2e5d00851c72e6e9eab6932c14320099724354989ac4cd0025d66bc748",
+      "template_hash": "126e9a5bb80173dabfc2da71a40fee3e49c724c0922f19a9116b745717b8ced6"
+    }
+  },
+  "schema": 1
+}
