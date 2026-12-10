@@ -442,13 +442,13 @@ pub fn fox_hip_bracket_sketch(params : FoxBotParams) -> @step_cad.Sketch2D {
     start_deg=0.0,
   )
 
-  //
+  // CCW vertex order so `fillet_corners(8.0)` rounds every exterior corner.
   @step_cad.Sketch2D::polygon([
-    (inner_x, -56.0 * s),
-    (inner_x, top_z),
-    (outer_x, top_z),
-    (outer_x, bot_z),
     (-52.0 * s, bot_z),
+    (outer_x, bot_z),
+    (outer_x, top_z),
+    (inner_x, top_z),
+    (inner_x, -56.0 * s),
   ])
   .fillet_corners(8.0)
   .punch_mate_holes(0.0, 0.0, flange_pattern)

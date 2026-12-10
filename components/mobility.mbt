@@ -1329,36 +1329,39 @@ pub fn caster_fork_assembly(
     .with_param("wheel_diam_mm", wheel_diam_mm.to_string())
     .with_param("fork_length_mm", fork_length_mm.to_string())
     .add_body(
-      @cad.BodyPart::box_mm(
+      @cad.BodyPart::extruded_sketch_mm(
         name + "_plate_left",
+        @step_cad.Sketch2D::rounded_rect(12.0, fork_length_mm, 3.0),
+        @step_cad.Plane::YZ,
         14.0,
-        12.0,
-        fork_length_mm,
         y_mm=-half_span,
         z_mm=fork_length_mm / 2.0,
+        centered=true,
         density=@urdf.Density::aluminum_6061(),
         color=@step_cad.Rgb::grey(),
       ).with_part(plate_part),
     )
     .add_body(
-      @cad.BodyPart::box_mm(
+      @cad.BodyPart::extruded_sketch_mm(
         name + "_plate_right",
+        @step_cad.Sketch2D::rounded_rect(12.0, fork_length_mm, 3.0),
+        @step_cad.Plane::YZ,
         14.0,
-        12.0,
-        fork_length_mm,
         y_mm=half_span,
         z_mm=fork_length_mm / 2.0,
+        centered=true,
         density=@urdf.Density::aluminum_6061(),
         color=@step_cad.Rgb::grey(),
       ).with_part(plate_part),
     )
     .add_body(
-      @cad.BodyPart::box_mm(
+      @cad.BodyPart::extruded_sketch_mm(
         name + "_crown",
+        @step_cad.Sketch2D::rounded_rect(fork_span_mm + 30.0, 16.0, 3.0),
+        @step_cad.Plane::YZ,
         30.0,
-        fork_span_mm + 30.0,
-        16.0,
         z_mm=fork_length_mm + 24.0,
+        centered=true,
         density=@urdf.Density::aluminum_6061(),
         color=@step_cad.Rgb::grey(),
       ).with_part(plate_part),

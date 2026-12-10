@@ -1241,17 +1241,12 @@ pub fn build_wbr(
         color=shell_white(),
       ).with_part(side_part),
     )
-    // Flat top access lid with vent slots
+    // Flat top access lid with vent slots and rounded first-layer corners
     .add_body(
       @cad.BodyPart::extruded_profile_mm(
         "chassis_top_lid",
         ensure_winding(
-          [
-            (-lid_len / 2.0, -half_bw),
-            (lid_len / 2.0, -half_bw),
-            (lid_len / 2.0, half_bw),
-            (-lid_len / 2.0, half_bw),
-          ],
+          @step_cad.Sketch2D::rounded_rect(lid_len, 2.0 * half_bw, 6.0 * s).outer,
           true,
         ),
         6.0 * s,
@@ -1346,13 +1341,14 @@ pub fn build_wbr(
     )
     // Lower belly electronics pod + internal IMU + ESP32-S3 CAN board
     .add_body(
-      @cad.BodyPart::box_mm(
+      @cad.BodyPart::extruded_sketch_mm(
         "chassis_belly_pod",
-        92.0 * sx,
-        inner_w * 0.72,
+        @step_cad.Sketch2D::rounded_rect(92.0 * sx, inner_w * 0.72, 6.0 * s),
+        @step_cad.Plane::XY,
         36.0 * sz,
         x_mm=56.0 * sx,
         z_mm=-84.0 * sz,
+        centered=true,
         density=@urdf.Density::petg(),
         color=shell_white(),
       ).with_part(belly_part),
@@ -1383,13 +1379,14 @@ pub fn build_wbr(
     )
     // Rear structural bulkhead stiffening plate tucked cleanly inside rear bevel
     .add_body(
-      @cad.BodyPart::box_mm(
+      @cad.BodyPart::extruded_sketch_mm(
         "chassis_rear_bulkhead",
+        @step_cad.Sketch2D::rounded_rect(inner_w, 62.0 * sz, 6.0 * s),
+        @step_cad.Plane::YZ,
         10.0 * s,
-        inner_w,
-        62.0 * sz,
         x_mm=-134.0 * sx,
         z_mm=4.0 * sz,
+        centered=true,
         density=@urdf.Density::petg(),
         color=shell_white(),
       ).with_part(rear_part),

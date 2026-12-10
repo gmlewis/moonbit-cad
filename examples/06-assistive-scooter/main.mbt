@@ -8,6 +8,95 @@
 /// variant on the same drivetrain.
 
 ///|
+fn add_scooter_printable_bodies(
+  chassis : @cad.Component,
+  wheelbase : Double,
+  track_width : Double,
+  frame_z : Double,
+  seat_height : Double,
+) -> @cad.Component {
+  // Printable deck, battery bay, seat pan, backrest, and armrests (all with
+  // filleted first-layer corners to prevent bed warping).
+  let mut out = chassis
+  out = out.add_body(
+    @cad.BodyPart::extruded_sketch_mm(
+      "deck",
+      @step_cad.Sketch2D::rounded_rect(
+        wheelbase * 0.55,
+        track_width * 0.62,
+        8.0,
+      ),
+      @step_cad.Plane::XY,
+      10.0,
+      z_mm=frame_z + 25.0,
+      centered=true,
+      density=@urdf.Density::petg(),
+      color=@step_cad.Rgb::grey(),
+    ).with_part(mobility_fab("WC-DECK", "Foot deck", "PETG", 18.0)),
+  )
+  out = out.add_body(
+    @cad.BodyPart::extruded_sketch_mm(
+      "battery_bay",
+      @step_cad.Sketch2D::rounded_rect(wheelbase * 0.32, track_width * 0.4, 8.0),
+      @step_cad.Plane::XY,
+      120.0,
+      x_mm=-wheelbase * 0.12,
+      z_mm=frame_z - 20.0,
+      centered=true,
+      density=@urdf.Density::petg(),
+      color=@step_cad.Rgb::black(),
+    ).with_part(mobility_fab("WC-BATTERY-BAY", "Battery bay", "PETG", 20.0)),
+  )
+  out = out.add_body(
+    @cad.BodyPart::extruded_sketch_mm(
+      "seat_pan",
+      @step_cad.Sketch2D::rounded_rect(
+        track_width * 0.78,
+        track_width * 0.66,
+        12.0,
+      ),
+      @step_cad.Plane::XY,
+      14.0,
+      x_mm=-wheelbase * 0.10,
+      z_mm=seat_height - 7.0,
+      centered=true,
+      density=@urdf.Density::petg(),
+      color=@step_cad.Rgb::black(),
+    ).with_part(mobility_fab("WC-SEAT-PAN", "Seat pan", "PETG", 26.0)),
+  )
+  out = out.add_body(
+    @cad.BodyPart::extruded_sketch_mm(
+      "backrest",
+      @step_cad.Sketch2D::rounded_rect(track_width * 0.72, 460.0, 14.0),
+      @step_cad.Plane::YZ,
+      16.0,
+      x_mm=-wheelbase * 0.10 - 210.0,
+      z_mm=seat_height + 220.0,
+      centered=true,
+      density=@urdf.Density::petg(),
+      color=@step_cad.Rgb::black(),
+    ).with_part(mobility_fab("WC-BACKREST", "Backrest", "PETG", 24.0)),
+  )
+  for armrest in [("left_armrest", 150.0), ("right_armrest", -150.0)] {
+    out = out.add_body(
+      @cad.BodyPart::extruded_sketch_mm(
+        armrest.0,
+        @step_cad.Sketch2D::rounded_rect(380.0, 50.0, 10.0),
+        @step_cad.Plane::XY,
+        40.0,
+        x_mm=-wheelbase * 0.05,
+        y_mm=armrest.1,
+        z_mm=seat_height + 120.0,
+        centered=true,
+        density=@urdf.Density::petg(),
+        color=@step_cad.Rgb::black(),
+      ).with_part(mobility_fab("WC-ARMREST", "Folding armrest", "PETG", 14.0)),
+    )
+  }
+  out
+}
+
+///|
 fn mobility_fab(
   part_number : String,
   description : String,
@@ -171,69 +260,9 @@ async fn main {
       spec=@cad.JointSpec::merge_rigid(),
     )
   }
-  // Printable deck, battery bay, seat pan, backrest, and armrests.
-  chassis = chassis.add_body(
-    @cad.BodyPart::box_mm(
-      "deck",
-      wheelbase * 0.55,
-      track_width * 0.62,
-      10.0,
-      z_mm=frame_z + 25.0,
-      density=@urdf.Density::petg(),
-      color=@step_cad.Rgb::grey(),
-    ).with_part(mobility_fab("WC-DECK", "Foot deck", "PETG", 18.0)),
+  chassis = add_scooter_printable_bodies(
+    chassis, wheelbase, track_width, frame_z, seat_height,
   )
-  chassis = chassis.add_body(
-    @cad.BodyPart::box_mm(
-      "battery_bay",
-      wheelbase * 0.32,
-      track_width * 0.4,
-      120.0,
-      x_mm=-wheelbase * 0.12,
-      z_mm=frame_z - 20.0,
-      density=@urdf.Density::petg(),
-      color=@step_cad.Rgb::black(),
-    ).with_part(mobility_fab("WC-BATTERY-BAY", "Battery bay", "PETG", 20.0)),
-  )
-  chassis = chassis.add_body(
-    @cad.BodyPart::box_mm(
-      "seat_pan",
-      track_width * 0.78,
-      track_width * 0.66,
-      14.0,
-      x_mm=-wheelbase * 0.10,
-      z_mm=seat_height - 7.0,
-      density=@urdf.Density::petg(),
-      color=@step_cad.Rgb::black(),
-    ).with_part(mobility_fab("WC-SEAT-PAN", "Seat pan", "PETG", 26.0)),
-  )
-  chassis = chassis.add_body(
-    @cad.BodyPart::box_mm(
-      "backrest",
-      16.0,
-      track_width * 0.72,
-      460.0,
-      x_mm=-wheelbase * 0.10 - 210.0,
-      z_mm=seat_height + 220.0,
-      density=@urdf.Density::petg(),
-      color=@step_cad.Rgb::black(),
-    ).with_part(mobility_fab("WC-BACKREST", "Backrest", "PETG", 24.0)),
-  )
-  for armrest in [("left_armrest", 150.0), ("right_armrest", -150.0)] {
-    chassis = chassis.add_body(
-      @cad.BodyPart::box_mm(
-        armrest.0,
-        380.0,
-        50.0,
-        40.0,
-        x_mm=-wheelbase * 0.05,
-        y_mm=armrest.1,
-        z_mm=seat_height + 120.0,
-        density=@urdf.Density::petg(),
-        color=@step_cad.Rgb::black(),
-      ).with_part(mobility_fab("WC-ARMREST", "Folding armrest", "PETG", 14.0)),
-    )
-  }
   // Reusable joystick pod on the left armrest.
   chassis = chassis
     .add_mate_mm_deg(

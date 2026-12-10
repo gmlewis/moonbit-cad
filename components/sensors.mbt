@@ -677,12 +677,13 @@ pub fn joystick_pod(
   .with_param("housing_h_mm", housing_h_mm.to_string())
   .with_param("sticks", "2-axis Hall")
   .add_body(
-    @cad.BodyPart::box_mm(
+    @cad.BodyPart::extruded_sketch_mm(
       name + "_housing",
-      housing_len_mm,
-      housing_w_mm,
+      @step_cad.Sketch2D::rounded_rect(housing_len_mm, housing_w_mm, 6.0),
+      @step_cad.Plane::XY,
       housing_h_mm,
       z_mm=housing_h_mm / 2.0,
+      centered=true,
       density=@urdf.Density::petg(),
       color=@step_cad.Rgb::black(),
     ).with_part(housing_part),

@@ -747,13 +747,14 @@ fn build_roadrunner_leg(
       ).with_part(thigh_part),
     )
     .add_body(
-      @cad.BodyPart::box_mm(
+      @cad.BodyPart::extruded_sketch_mm(
         prefix + "_thigh_driver_pod",
-        52.0,
-        38.0,
+        @step_cad.Sketch2D::rounded_rect(52.0, 38.0, 5.0),
+        @step_cad.Plane::XY,
         24.0,
         x_mm=thigh_len_mm * 0.45,
         z_mm=thigh_outboard_z + 34.0,
+        centered=true,
         density=@urdf.Density::pla(),
         color=white_trim(),
       ).with_part(esc_part),

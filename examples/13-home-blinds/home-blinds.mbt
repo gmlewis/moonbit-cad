@@ -448,14 +448,34 @@ const IDLER_PIVOT_WEB_H_MM : Double = 6.0
 const IDLER_PIVOT_WEB_CENTER_Y_MM : Double = 28.5
 
 ///|
-/// Split planetary carrier: plate, socket, and press-fit output hub.
+/// Split planetary carrier: plate with 12.2 mm AF hex torque socket + rear
+/// flush M3x10 countersunk steel bolt clamping into a brass HEATSET-M3-4
+/// insert inside the 12.0 mm AF hex-keyed output hub (`HB-CARRIER-HUB`).
 const CARRIER_PLATE_DIAM_MM : Double = 32.5
 
 ///|
 const CARRIER_PLATE_THICK_MM : Double = 3.5
 
 ///|
-const CARRIER_SOCKET_DIAM_MM : Double = 7.9
+const CARRIER_HEX_SOCKET_AF_MM : Double = 12.2
+
+///|
+const CARRIER_HUB_HEX_AF_MM : Double = 12.0
+
+///|
+const CARRIER_HEX_FLOOR_MM : Double = 1.8
+
+///|
+const CARRIER_BRIDGE_FILM_MM : Double = 0.2
+
+///|
+const CARRIER_SCREW_CLEAR_DIAM_MM : Double = 3.4
+
+///|
+const CARRIER_HUB_INSERT_BORE_MM : Double = 4.5
+
+///|
+const CARRIER_HUB_INSERT_DEPTH_MM : Double = 5.0
 
 ///|
 const CARRIER_JOURNAL_DIAM_MM : Double = 7.95
@@ -502,15 +522,6 @@ const CARRIER_PIN_RADIUS_MM : Double = 12.0
 
 ///|
 const CARRIER_HEX_NOSE_CLEARANCE_MM : Double = 0.5
-
-///|
-/// Two-layer bridging membrane across the bottom of the carrier's hub socket.
-/// The Ø7.9 mm opening is small enough for the slicer to bridge, and the
-/// membrane gives the press-fit hub a positive stop.
-const CARRIER_SOCKET_MEMBRANE_MM : Double = 0.4
-
-///|
-const CARRIER_SOCKET_MEMBRANE_LAND_MM : Double = 2.0
 
 ///|
 /// Drive-wheel 45-degree print chamfers, magnet hub, and 5010 spacer.
@@ -693,9 +704,16 @@ const FISSURE_END_MARGIN_MM : Double = 1.0
 const PRINT_FUSE_OVERLAP_MM : Double = 0.2
 
 ///|
-/// Carrier plate mid-web fissure circle radius (midway between the Ø7.9 mm
-/// central socket `r = 3.95` and the Ø24 mm planet pin circle `r = 12.0`).
-const CARRIER_WEB_FISSURE_RADIUS_MM : Double = 8.0
+/// Carrier plate mid-web fissure circle radius (midway between the 12.2 mm AF
+/// central hex socket `r_corner = 7.04` and the Ø24 mm planet pin circle
+/// `r = 12.0`).
+const CARRIER_WEB_FISSURE_RADIUS_MM : Double = 9.0
+
+///|
+/// Carrier hub lower hex-base-to-journal seam fissure circle radius (clears
+/// both the Ø4.5 mm M3 heat-set insert bore `r = 2.25` and the Ø7.95 mm
+/// journal OD `r = 3.975`).
+const CARRIER_HUB_LOWER_FISSURE_R_MM : Double = 3.1
 
 ///|
 /// Carrier hub journal-to-hex-nose fissure circle radius (inside alternating
@@ -1105,7 +1123,7 @@ fn blinds_explode_offsets(p : BlindsParams) -> Map[String, Double] {
     drive.push(
       (
         ["carrier_hub"],
-        lay.carrier_x0 + CARRIER_SOCKET_MEMBRANE_MM,
+        lay.carrier_x0 + CARRIER_HEX_FLOOR_MM,
         lay.carrier_x0 + nose_local,
       ),
     )
@@ -2745,75 +2763,84 @@ fn build_gear_web(p : BlindsParams) -> @cad.Component {
 }
 
 ///|
-/// The printed planetary carrier (zero steel drilling!), split into two
-/// support-free prints:
-/// - `HB-CARRIER`: the carrier plate with four integral planet pins. It is
-///   printed plate-down with the pins pointing up, so nothing overhangs.
-/// - `HB-CARRIER-HUB`: the Ø8 mm bearing journal and 6 mm hex drive nose,
-///   printed journal-down. Its Ø7.95 mm spigot press-fits into the carrier
-///   plate's central Ø7.9 mm socket (0.05 mm interference), with no adhesive.
-///
-/// The split is what makes the carrier print without support: a one-piece
-/// carrier has the plate's flat underside on one side of the plate and the
-/// journal/hex on the other, so one side always needs a support. Separating
-/// them lets each face lie on the build plate. Local frame: +Z is the drive
-/// axis; the plate face sits at z = 0..3.5.
+/// The printed planetary carrier (zero steel drilling, zero glue!), split into
+/// two 100% support-free prints bolted together in steel-to-brass compression:
+/// - `HB-CARRIER`: the carrier plate with four integral planet pins, a
+///   12.2 mm AF hexagonal torque socket (`z = 1.8..3.5 mm`), and a flush
+///   rear 90-degree M3 countersink (`z = 0..1.8 mm`, with a 0.2 mm single-layer
+///   sacrificial bridge film so the hex socket ceiling prints support-free).
+/// - `HB-CARRIER-HUB`: the 12.0 mm AF hex drive base (`z = 1.8..3.5 mm`),
+///   Ø7.95 mm bearing journal (`z = 3.5..10.8 mm`), and 6 mm hex drive nose
+///   (`z = 10.8..20.3 mm`), printed base-down with every step going inward
+///   (zero overhangs). A brass `HEATSET-M3-4` insert melts into its base; a
+///   flush rear `ISO 10642 M3x10` steel countersunk bolt clamps both parts
+///   together and reinforces the Z-layer seam like a steel rebar core.
 fn build_carrier(p : BlindsParams) -> @cad.Component {
   let lay = blinds_layout(p)
   let wheel_center_local_z = lay.capstan_axis_x - lay.carrier_x0
   let plate_part = printed_part(
-    "HB-CARRIER", "Planetary carrier plate with four integral planet pins and a central Ø7.9 mm press-fit hub socket (PETG, zero steel drilling). Print pins-up; press in the output hub",
+    "HB-CARRIER", "Planetary carrier plate with four integral planet pins, 12.2 mm AF hex torque socket, and flush rear M3 countersink (PETG). Print pins-up; poke through the 0.2 mm bridge film and bolt to HB-CARRIER-HUB with M3x10 CSK",
     "PETG (Matte White)", 0.28,
   ).with_print_bed_orient(@cad.PrintBedOrient::RotateDeg(180.0, 0.0, 0.0))
 
-  let plate_body = arc_plate(
-    "carrier_plate",
+  // Rear solid plate (`z = 0.0..1.8 mm`): houses the flush 90-degree M3
+  // countersink and stops the hex torque socket.
+  let rear_plate = arc_plate(
+    "carrier_plate_rear",
     circle_segments_at(CARRIER_PLATE_DIAM_MM, 0.0, 0.0),
-    CARRIER_PLATE_THICK_MM,
-    [circle_segments_at(CARRIER_SOCKET_DIAM_MM, 0.0, 0.0)],
-    @urdf.Density::petg(),
-    carrier_green(),
-    Some(plate_part),
-  )
-  // Two-layer bridging membrane across the bottom of the socket. Printed
-  // plate-down it is the top of the print, so the slicer bridges the small
-  // Ø7.9 mm opening; after flipping, it is the floor the press-fit hub
-  // spigot stops against. The 2 mm annular land overlaps the plate for a
-  // fused seam.
-  let membrane_body = arc_plate(
-    "carrier_socket_membrane",
-    circle_segments_at(
-      CARRIER_SOCKET_DIAM_MM + 2.0 * CARRIER_SOCKET_MEMBRANE_LAND_MM,
-      0.0,
-      0.0,
-    ),
-    CARRIER_SOCKET_MEMBRANE_MM,
+    CARRIER_HEX_FLOOR_MM,
     [],
     @urdf.Density::petg(),
     carrier_green(),
     Some(plate_part),
   )
+  // Front hex-socket ring (`z = 1.8..3.5 mm`, overlapping 0.2 mm into the rear
+  // plate for a clean OCCT union): 12.2 mm AF positive hexagonal torque lock.
+  let front_hex_h = CARRIER_PLATE_THICK_MM -
+    CARRIER_HEX_FLOOR_MM +
+    PRINT_FUSE_OVERLAP_MM
+  let front_plate = arc_plate(
+      "carrier_plate_front",
+      circle_segments_at(CARRIER_PLATE_DIAM_MM, 0.0, 0.0),
+      front_hex_h,
+      [hex_segments(CARRIER_HEX_SOCKET_AF_MM)],
+      @urdf.Density::petg(),
+      carrier_green(),
+      Some(plate_part),
+    )
+    |> with_translation(z=CARRIER_HEX_FLOOR_MM - PRINT_FUSE_OVERLAP_MM)
   let carrier_nodes : Array[@step_cad.SceneNode] = [
-    plate_body.node,
-    membrane_body.node,
+    rear_plate.node,
+    front_plate.node,
   ]
   let carrier_inertials : Array[@urdf.Inertial] = [
-    plate_body.inertial,
-    membrane_body.inertial,
+    rear_plate.inertial,
+    front_plate.inertial,
   ]
   let carrier_collisions : Array[@urdf.Collision] = []
-  for c in plate_body.collisions {
+  for c in rear_plate.collisions {
     carrier_collisions.push(c)
   }
-  // Print-only internal micro-fissure channels (`print_cutters`, Ø0.5 mm blind
-  // vertical voids):
+  for c in front_plate.collisions {
+    carrier_collisions.push(c)
+  }
+  // Print-only cutouts + internal micro-fissure channels (`print_cutters`):
+  // - Flush 90-degree M3 countersink opening on the pin side (`z = 0.0`,
+  //   facing UP during print -> 45-degree wall, zero supports) + Ø3.4 mm
+  //   clearance bore stopping 0.2 mm short of `z = 1.8 mm` so the slicer
+  //   bridges straight lines across the 12.2 mm AF hex socket ceiling.
   // - 4 coaxial pin-to-plate seam fissures spanning from inside each planet pin
-  //   (z = -5.0 mm) across the z = 0 Z-layer seam deep into the carrier plate
-  //   (z = +2.5 mm), replacing sparse infill with continuous solid perimeter
-  //   walls so radial gear-mesh shear cannot snap the cantilevered pins off.
-  // - 4 mid-web torque fissures at 45/135/225/315 deg on r = 8.0 mm linking
-  //   the planet pins to the central hub socket.
-  let carrier_fissures : Array[@step_cad.SceneNode] = []
+  //   (`z = -5.0 mm`) across the `z = 0` Z-layer seam deep into the plate.
+  // - 4 mid-web torque fissures at 45/135/225/315 deg on `r = 9.0 mm`.
+  let carrier_fissures : Array[@step_cad.SceneNode] = [
+    @step_cad.RevolvedProfile::frustum(3.25, 1.7, 1.55)
+    .as_shape()
+    .with_name("carrier_hub_bolt_countersink")
+    .translate(z=-0.2),
+    @step_cad.Cylinder::new(CARRIER_SCREW_CLEAR_DIAM_MM, 0.4)
+    .with_name("carrier_hub_bolt_bore")
+    .translate(z=CARRIER_HEX_FLOOR_MM - CARRIER_BRIDGE_FILM_MM - 0.4),
+  ]
   let pin_fissure_h = CARRIER_PIN_LEN_MM +
     CARRIER_PLATE_THICK_MM -
     2.0 * FISSURE_END_MARGIN_MM
@@ -2872,7 +2899,7 @@ fn build_carrier(p : BlindsParams) -> @cad.Component {
     )
   }
   let carrier_monolith : @cad.BodyPart = {
-    ..plate_body,
+    ..rear_plate,
     node: @step_cad.union_all(carrier_nodes, name="carrier_plate").with_color(
       carrier_green(),
     ),
@@ -2882,13 +2909,36 @@ fn build_carrier(p : BlindsParams) -> @cad.Component {
   }.with_part(plate_part)
   let comp = @cad.Component::new(
       "carrier",
-      description="Printed planet carrier plate with integral pins, plus a press-fit Ø8 bearing journal / 6 mm hex drive hub",
+      description="Printed planet carrier plate with integral pins, 12.2 mm AF hex torque socket, and flush rear M3x10 bolt clamping the output hub",
     )
     .with_part(plate_part)
     .add_body(carrier_monolith)
+    // Flush rear ISO 10642 M3x10 steel countersunk bolt: pulls HB-CARRIER and
+    // HB-CARRIER-HUB together in steel-to-brass compression and reinforces the
+    // hub's Z-layer seam.
+    .add_mate_mm_deg(
+      "hub_bolt_seat",
+      x=0.0,
+      y=0.0,
+      z=0.0,
+      axis=(0.0, 0.0, -1.0),
+    )
+    .attach(
+      "carrier_hub_bolt_merge",
+      parent_mate="hub_bolt_seat",
+      @components.iso_cs_screw(
+        name="carrier_hub_bolt",
+        size=@step_standards.M3,
+        length_mm=10.0,
+        detail=p.detail,
+      ),
+      child_mate="head_top",
+      spec=@cad.JointSpec::merge_rigid(),
+      bom_external=false,
+    )
 
   // `HB-CARRIER-HUB` is attached in `build_home_blinds` as its own child
-  // link so the exploded view separates the press-fit hub from the plate.
+  // link so the exploded view separates the hex-keyed hub from the plate.
   comp
   .add_mate_mm_deg("mount", x=0.0, y=0.0, z=0.0, axis=(0.0, 0.0, 1.0))
   .add_mate_mm_deg(
@@ -3027,31 +3077,44 @@ fn build_planet_bearings(p : BlindsParams) -> @cad.Component {
 }
 
 ///|
-/// `HB-CARRIER-HUB`: the carrier's bearing journal, press-fit spigot, and
-/// 6 mm hex drive nose. Printed journal-down (the Ø7.95 mm cylinder on the
-/// build plate, the smaller hex above it), so it needs no support. The spigot
-/// press-fits into the carrier plate and stops on its two-layer bridging
-/// membrane; the journal above rides in the gear web's `688-2RS` bearing.
+/// `HB-CARRIER-HUB`: the carrier's 12.0 mm AF hex drive base, Ø7.95 mm bearing
+/// journal, and 6 mm hex drive nose. Printed base-down (`z = 1.8 mm` on the
+/// build plate), stepping strictly inward going upward (`12.0 mm AF` hex ->
+/// `Ø7.95 mm` journal -> `6.0 mm AF` hex nose) so it needs zero supports.
+/// A `HEATSET-M3-4` brass insert presses into the bottom bore; the rear flush
+/// `ISO 10642 M3x10` bolt through `HB-CARRIER` clamps the two parts solidly
+/// together while the 12 mm hex base carries all drive torque without slip.
 fn build_carrier_hub(p : BlindsParams) -> @cad.Component {
   let lay = blinds_layout(p)
   let wheel_center_local_z = lay.capstan_axis_x - lay.carrier_x0
   let wheel_back_local_z = wheel_center_local_z - p.capstan_width_mm / 2.0
   let hex_nose_len = p.capstan_width_mm - CARRIER_HEX_NOSE_CLEARANCE_MM
-  // The spigot stops on the carrier plate's bridging membrane instead of
-  // passing through the socket.
-  let hub_journal_bottom_z = CARRIER_SOCKET_MEMBRANE_MM
-  let hub_journal_len = wheel_back_local_z - hub_journal_bottom_z
+  let hub_base_bottom_z = CARRIER_HEX_FLOOR_MM
+  let hub_base_h = CARRIER_PLATE_THICK_MM - hub_base_bottom_z
+  let hub_journal_len = wheel_back_local_z - CARRIER_PLATE_THICK_MM
   let hub_part = printed_part(
-    "HB-CARRIER-HUB", "Carrier output hub: Ø7.95 mm bearing journal with Ø7.9 mm press-fit spigot and 6 mm hex drive nose (PETG). Print journal-down",
-    "PETG (Matte White)", 0.14,
+    "HB-CARRIER-HUB", "Carrier output hub: 12.0 mm AF hex drive base with M3x4 brass heat-set insert bore, Ø7.95 mm bearing journal, and 6 mm hex drive nose (PETG). Print base-down",
+    "PETG (Matte White)", 0.16,
   ).with_print_bed_orient(@cad.PrintBedOrient::KeepAsIs)
+  // 12.0 mm AF hex drive base (`z = 1.8..3.5 mm`, overlapping +0.2 mm into the
+  // journal for a clean OCCT union).
+  let hex_base = arc_plate(
+      "carrier_hub_hex_base",
+      hex_segments(CARRIER_HUB_HEX_AF_MM),
+      hub_base_h + PRINT_FUSE_OVERLAP_MM,
+      [],
+      @urdf.Density::petg(),
+      carrier_hub_lime(),
+      Some(hub_part),
+    )
+    |> with_translation(z=hub_base_bottom_z)
   let journal_body = @cad.BodyPart::cylinder_mm(
     "carrier_bearing_journal",
     CARRIER_JOURNAL_DIAM_MM,
     hub_journal_len,
     density=@urdf.Density::petg(),
     color=carrier_hub_lime(),
-    z_mm=hub_journal_bottom_z + hub_journal_len / 2.0,
+    z_mm=CARRIER_PLATE_THICK_MM + hub_journal_len / 2.0,
   ).with_part(hub_part)
   let hex_nose = arc_plate(
       "carrier_hex_nose",
@@ -3063,43 +3126,81 @@ fn build_carrier_hub(p : BlindsParams) -> @cad.Component {
       Some(hub_part),
     )
     |> with_translation(z=wheel_back_local_z - PRINT_FUSE_OVERLAP_MM)
-  // Print-only internal micro-fissure channels (`print_cutters`, Ø0.5 mm blind
-  // vertical voids):
-  // - 3 alternating hex-corner seam fissures at 0/120/240 deg on r = 2.35 mm
-  //   spanning from deep inside the Ø7.95 mm journal across the step-down
-  //   Z-layer seam up into the 6 mm hex drive nose.
-  // - 1 coaxial center fissure inside the solid lower journal below the M3 pilot.
-  let hub_fissures : Array[@step_cad.SceneNode] = []
-  let hub_seam_z0 = hub_journal_bottom_z + FISSURE_END_MARGIN_MM
-  let hub_seam_h = wheel_back_local_z +
-    hex_nose_len -
-    FISSURE_END_MARGIN_MM -
-    hub_seam_z0
-  if hub_seam_h > 2.0 {
+  // Print-only cutouts + internal micro-fissure channels (`print_cutters`):
+  // - Ø4.5 x 5.0 mm rear heat-set insert pocket (`z = 1.8..6.8 mm`) +
+  //   Ø3.4 x 4.0 mm screw tip clearance bore (`z = 6.8..10.8 mm`) for the
+  //   rear ISO 10642 M3x10 bolt + HEATSET-M3-4 insert.
+  // - 3 lower-seam fissures at 0/120/240 deg on r = 3.1 mm spanning from
+  //   inside the 12 mm hex base across the z = 3.5 mm step-down Z-layer seam
+  //   into the Ø7.95 mm journal.
+  // - 3 upper-seam fissures at 60/180/300 deg on r = 2.35 mm spanning from
+  //   above the insert pocket across the z = 10.8 mm journal-to-hex-nose seam.
+  let insert_top_z = hub_base_bottom_z + CARRIER_HUB_INSERT_DEPTH_MM
+  let cone_h = (CARRIER_HUB_INSERT_BORE_MM - CARRIER_SCREW_CLEAR_DIAM_MM) / 2.0 +
+    0.1
+  let hub_fissures : Array[@step_cad.SceneNode] = [
+    @step_cad.Cylinder::new(
+      CARRIER_HUB_INSERT_BORE_MM,
+      CARRIER_HUB_INSERT_DEPTH_MM + 0.2,
+    )
+    .with_name("carrier_hub_insert_pocket")
+    .translate(z=hub_base_bottom_z - 0.2),
+    // 45-degree conical transition from Ø4.5 mm insert pocket to Ø3.4 mm bolt
+    // clearance bore so the ceiling prints 100% support-free with zero overhang.
+    @step_cad.RevolvedProfile::frustum(
+      CARRIER_HUB_INSERT_BORE_MM / 2.0,
+      CARRIER_SCREW_CLEAR_DIAM_MM / 2.0,
+      cone_h,
+    )
+    .as_shape()
+    .with_name("carrier_hub_insert_cone")
+    .translate(z=insert_top_z - 0.05),
+    @step_cad.Cylinder::new(
+      CARRIER_SCREW_CLEAR_DIAM_MM,
+      wheel_back_local_z - (insert_top_z + cone_h) + 0.2,
+    )
+    .with_name("carrier_hub_bolt_clearance")
+    .translate(z=insert_top_z + cone_h - 0.15),
+  ]
+  let lower_seam_z0 = hub_base_bottom_z + FISSURE_END_MARGIN_MM
+  let lower_seam_h = wheel_back_local_z - FISSURE_END_MARGIN_MM - lower_seam_z0
+  if lower_seam_h > 2.0 {
     for i in 0..<3 {
       let a = i.to_double() * (2.0 * @math.PI / 3.0)
       hub_fissures.push(
-        @step_cad.Cylinder::new(FISSURE_DIAM_MM, hub_seam_h)
-        .with_name("carrier_hub_fissure_seam_\{i}")
+        @step_cad.Cylinder::new(FISSURE_DIAM_MM, lower_seam_h)
+        .with_name("carrier_hub_fissure_lower_\{i}")
         .translate(
-          x=CARRIER_HUB_FISSURE_RADIUS_MM * @math.cos(a),
-          y=CARRIER_HUB_FISSURE_RADIUS_MM * @math.sin(a),
-          z=hub_seam_z0,
+          x=CARRIER_HUB_LOWER_FISSURE_R_MM * @math.cos(a),
+          y=CARRIER_HUB_LOWER_FISSURE_R_MM * @math.sin(a),
+          z=lower_seam_z0,
         ),
       )
     }
   }
-  let journal_center_h = wheel_back_local_z -
+  let upper_seam_z0 = insert_top_z + FISSURE_END_MARGIN_MM
+  let upper_seam_h = wheel_back_local_z +
+    hex_nose_len -
     FISSURE_END_MARGIN_MM -
-    hub_seam_z0
-  if journal_center_h > 2.0 {
-    hub_fissures.push(
-      @step_cad.Cylinder::new(FISSURE_DIAM_MM, journal_center_h)
-      .with_name("carrier_hub_fissure_center")
-      .translate(z=hub_seam_z0),
-    )
+    upper_seam_z0
+  if upper_seam_h > 2.0 {
+    for i in 0..<3 {
+      let a = (60.0 + 120.0 * i.to_double()) * @math.PI / 180.0
+      hub_fissures.push(
+        @step_cad.Cylinder::new(FISSURE_DIAM_MM, upper_seam_h)
+        .with_name("carrier_hub_fissure_seam_\{i}")
+        .translate(
+          x=CARRIER_HUB_FISSURE_RADIUS_MM * @math.cos(a),
+          y=CARRIER_HUB_FISSURE_RADIUS_MM * @math.sin(a),
+          z=upper_seam_z0,
+        ),
+      )
+    }
   }
   let hub_collisions : Array[@urdf.Collision] = []
+  for c in hex_base.collisions {
+    hub_collisions.push(c)
+  }
   for c in journal_body.collisions {
     hub_collisions.push(c)
   }
@@ -3109,10 +3210,14 @@ fn build_carrier_hub(p : BlindsParams) -> @cad.Component {
   let hub_monolith : @cad.BodyPart = {
     ..journal_body,
     node: @step_cad.union_all(
-      [journal_body.node, hex_nose.node],
+      [hex_base.node, journal_body.node, hex_nose.node],
       name="carrier_bearing_journal",
     ).with_color(carrier_hub_lime()),
-    inertial: @urdf.Inertial::combine([journal_body.inertial, hex_nose.inertial]),
+    inertial: @urdf.Inertial::combine([
+      hex_base.inertial,
+      journal_body.inertial,
+      hex_nose.inertial,
+    ]),
     collisions: hub_collisions,
     print_cutters: hub_fissures,
   }.with_part(hub_part)
@@ -3120,10 +3225,32 @@ fn build_carrier_hub(p : BlindsParams) -> @cad.Component {
   //
   @cad.Component::new(
     "carrier_hub",
-    description="Carrier output hub: bearing journal, press-fit spigot, and 6 mm hex drive nose",
+    description="Carrier output hub: 12 mm hex torque base with brass M3 heat-set insert, Ø7.95 mm bearing journal, and 6 mm hex drive nose",
   )
   .with_part(hub_part)
   .add_body(hub_monolith)
+  .add_mate_mm_deg(
+    "insert_seat",
+    x=0.0,
+    y=0.0,
+    z=hub_base_bottom_z,
+    axis=(0.0, 0.0, 1.0),
+  )
+  .attach(
+    "carrier_hub_insert_merge",
+    parent_mate="insert_seat",
+    heat_set_insert_comp(
+      "carrier_hub_insert",
+      "HEATSET-M3-4",
+      M3_INSERT_OD_MM,
+      M3_INSERT_BORE_MM,
+      M3_INSERT_LEN_MM,
+      0.08,
+    ),
+    child_mate="seat",
+    spec=@cad.JointSpec::merge_rigid(),
+    bom_external=false,
+  )
   .add_mate_mm_deg("mount", x=0.0, y=0.0, z=0.0, axis=(0.0, 0.0, 1.0))
 }
 
@@ -4609,15 +4736,48 @@ fn build_sun_clamp_hub(p : BlindsParams) -> @cad.Component {
     "HB-SUN-CLAMP", "Heavy-duty sun clamp hub: Ø18 mm collar with dual captive M3 steel nuts, dual M3x8 clamp screws, and 5.6 mm hex sun driver (PETG). Print collar-down",
     "PETG (Matte White)", 0.25,
   ).with_print_bed_orient(@cad.PrintBedOrient::KeepAsIs)
-  let body = @cad.BodyPart::tube_mm(
-    "sun_clamp_body",
-    SUN_CLAMP_BODY_DIAM_MM,
-    shaft_bore,
-    SUN_CLAMP_BODY_LEN_MM,
-    z_mm=-SUN_CLAMP_BODY_LEN_MM / 2.0,
-    density=@urdf.Density::petg(),
-    color=clamp_orange(),
-  )
+  // Solid 0.8 mm collar floor (`z = -6.8 .. -6.0 mm`) sits flat on the build
+  // plate with a pure circular Z=0 footprint (zero sharp first-layer corners).
+  let floor_h = SUN_CLAMP_BODY_LEN_MM - SUN_CLAMP_NUT_SLOT_H_MM
+  let floor_body = arc_plate(
+      "sun_clamp_floor",
+      circle_segments_at(SUN_CLAMP_BODY_DIAM_MM, 0.0, 0.0),
+      floor_h,
+      [circle_segments_at(shaft_bore, 0.0, 0.0)],
+      @urdf.Density::petg(),
+      clamp_orange(),
+      Some(part),
+    )
+    |> with_translation(z=-SUN_CLAMP_BODY_LEN_MM)
+  // Upper 6.0 mm slotted collar (`z = -6.0 .. 0.0 mm`, overlapping 0.2 mm into
+  // the floor for a clean OCCT union): carries the two top-entry captive M3
+  // hex nut pockets natively in BOTH the exploded view and the printable STEP.
+  let nut_half_w = SUN_CLAMP_NUT_SLOT_W_MM / 2.0
+  let nut_half_d = SUN_CLAMP_NUT_SLOT_D_MM / 2.0
+  let collar_body = arc_plate(
+      "sun_clamp_body",
+      circle_segments_at(SUN_CLAMP_BODY_DIAM_MM, 0.0, 0.0),
+      SUN_CLAMP_NUT_SLOT_H_MM + PRINT_FUSE_OVERLAP_MM,
+      [
+        circle_segments_at(shaft_bore, 0.0, 0.0),
+        rect_segments(
+          -nut_half_w,
+          SUN_CLAMP_NUT_CENTER_Y_MM - nut_half_d,
+          nut_half_w,
+          SUN_CLAMP_NUT_CENTER_Y_MM + nut_half_d,
+        ),
+        rect_segments(
+          -nut_half_w,
+          -SUN_CLAMP_NUT_CENTER_Y_MM - nut_half_d,
+          nut_half_w,
+          -SUN_CLAMP_NUT_CENTER_Y_MM + nut_half_d,
+        ),
+      ],
+      @urdf.Density::petg(),
+      clamp_orange(),
+      Some(part),
+    )
+    |> with_translation(z=-SUN_CLAMP_NUT_SLOT_H_MM - PRINT_FUSE_OVERLAP_MM)
   let hex = arc_plate(
       "sun_clamp_hex",
       hex_segments(SUN_CLAMP_HEX_AF_MM),
@@ -4632,10 +4792,7 @@ fn build_sun_clamp_hub(p : BlindsParams) -> @cad.Component {
   // Print-only cutters evaluated by OCCT into one monolithic solid:
   // 1. Two opposed radial Ø3.4 mm teardrop through-holes for the M3x8 steel
   //    clamp screws (45-deg roof peak in +Z -> zero overhang walls).
-  // 2. Two opposed top-entry captive M3 steel hex nut pockets (`z = -6.0..+0.1`,
-  //    open at the collar's flat top shelf around the 5.6 mm hex nose so the
-  //    pockets have zero overhangs and `PGB-CARTRIDGE` traps the nuts once seated).
-  // 3. Two Ø0.5 mm blind vertical micro-fissures spanning the collar-to-hex seam.
+  // 2. Two Ø0.5 mm blind vertical micro-fissures spanning the collar-to-hex seam.
   let r_out = SUN_CLAMP_BODY_DIAM_MM / 2.0
   let screw_z = -SUN_CLAMP_BODY_LEN_MM / 2.0
   // Build the 45-deg teardrop with its peak in +Y (rotate 2D coords 90 deg CCW:
@@ -4665,20 +4822,6 @@ fn build_sun_clamp_hub(p : BlindsParams) -> @cad.Component {
   for i in 0..<2 {
     let side_sign = if i == 0 { 1.0 } else { -1.0 }
     let tag = if i == 0 { "pos" } else { "neg" }
-    // Top-entry captive M3 nut pocket (`z = -6.0 .. +0.1 mm`, zero ceiling overhang)
-    clamp_cutters.push(
-      @step_cad.Cuboid::new(
-        SUN_CLAMP_NUT_SLOT_W_MM,
-        SUN_CLAMP_NUT_SLOT_D_MM,
-        SUN_CLAMP_NUT_SLOT_H_MM + 0.1,
-      )
-      .with_name("sun_clamp_nut_slot_\{tag}")
-      .translate(
-        x=-SUN_CLAMP_NUT_SLOT_W_MM / 2.0,
-        y=side_sign * SUN_CLAMP_NUT_CENTER_Y_MM - SUN_CLAMP_NUT_SLOT_D_MM / 2.0,
-        z=-SUN_CLAMP_NUT_SLOT_H_MM,
-      ),
-    )
     // Internal Ø0.5 mm micro-fissure tying the hex nose deep into the collar
     let fiss_z0 = -SUN_CLAMP_BODY_LEN_MM + FISSURE_END_MARGIN_MM
     let fiss_h = SUN_CLAMP_BODY_LEN_MM +
@@ -4691,18 +4834,26 @@ fn build_sun_clamp_hub(p : BlindsParams) -> @cad.Component {
     )
   }
   let clamp_collisions : Array[@urdf.Collision] = []
-  for c in body.collisions {
+  for c in floor_body.collisions {
+    clamp_collisions.push(c)
+  }
+  for c in collar_body.collisions {
     clamp_collisions.push(c)
   }
   for c in hex.collisions {
     clamp_collisions.push(c)
   }
   let monolith : @cad.BodyPart = {
-    ..body,
-    node: @step_cad.union_all([body.node, hex.node], name="sun_clamp_body").with_color(
-      clamp_orange(),
-    ),
-    inertial: @urdf.Inertial::combine([body.inertial, hex.inertial]),
+    ..collar_body,
+    node: @step_cad.union_all(
+      [floor_body.node, collar_body.node, hex.node],
+      name="sun_clamp_body",
+    ).with_color(clamp_orange()),
+    inertial: @urdf.Inertial::combine([
+      floor_body.inertial,
+      collar_body.inertial,
+      hex.inertial,
+    ]),
     collisions: clamp_collisions,
     print_cutters: clamp_cutters,
   }.with_part(part)
@@ -4717,6 +4868,11 @@ fn build_sun_clamp_hub(p : BlindsParams) -> @cad.Component {
   for i in 0..<2 {
     let side_sign = if i == 0 { 1.0 } else { -1.0 }
     let tag = if i == 0 { "pos" } else { "neg" }
+    // Attach each captive M3 hex nut and each radial M3x8 screw as its own
+    // distinct child link so every part has a unique name in the exploded view:
+    // - Nuts explode axially along +Z (world +X, to the right of HB-SUN-CLAMP)
+    //   straight out of the two top-entry nut pockets.
+    // - Screws explode radially outward along ±Y on both sides of the collar.
     comp = comp
       .add_mate_mm_deg(
         "clamp_nut_seat_\{tag}",
@@ -4727,12 +4883,13 @@ fn build_sun_clamp_hub(p : BlindsParams) -> @cad.Component {
         axis=(0.0, side_sign, 0.0),
       )
       .attach(
-        "sun_clamp_nut_merge_\{tag}",
+        "sun_clamp_nut_joint_\{tag}",
         parent_mate="clamp_nut_seat_\{tag}",
         build_m3_hex_nut("sun_clamp_nut_\{tag}"),
         child_mate="mount",
-        spec=@cad.JointSpec::merge_rigid(),
+        spec=@cad.JointSpec::fixed(),
         bom_external=true,
+        explode=Some(@cad.ExplodeSpec::offset_mm(dx=0.0, dy=0.0, dz=12.0)),
       )
       .add_mate_mm_deg(
         "clamp_screw_seat_\{tag}",
@@ -4743,12 +4900,15 @@ fn build_sun_clamp_hub(p : BlindsParams) -> @cad.Component {
         axis=(0.0, side_sign, 0.0),
       )
       .attach(
-        "sun_clamp_screw_merge_\{tag}",
+        "sun_clamp_screw_joint_\{tag}",
         parent_mate="clamp_screw_seat_\{tag}",
         shcs_screw("sun_clamp_screw_\{tag}", 8.0, p),
         child_mate="head_seat",
-        spec=@cad.JointSpec::merge_rigid(),
+        spec=@cad.JointSpec::fixed(),
         bom_external=true,
+        explode=Some(
+          @cad.ExplodeSpec::offset_mm(dx=0.0, dy=side_sign * 14.0, dz=0.0),
+        ),
       )
   }
   comp
@@ -5792,7 +5952,13 @@ pub fn build_home_blinds(
       spring_l,
       child_mate="mount",
       spec=@cad.JointSpec::fixed(),
-      explode=Some(@cad.ExplodeSpec::offset_mm(dx=0.0, dy=-28.0, dz=0.0)),
+      explode=Some(
+        @cad.ExplodeSpec::offset_mm(
+          dx=ex.get("idler_arm_l").unwrap_or(0.0),
+          dy=0.0,
+          dz=0.0,
+        ),
+      ),
     )
     .attach(
       "idler_spring_r_joint",
@@ -5800,7 +5966,13 @@ pub fn build_home_blinds(
       spring_r,
       child_mate="mount",
       spec=@cad.JointSpec::fixed(),
-      explode=Some(@cad.ExplodeSpec::offset_mm(dx=0.0, dy=28.0, dz=0.0)),
+      explode=Some(
+        @cad.ExplodeSpec::offset_mm(
+          dx=ex.get("idler_arm_r").unwrap_or(0.0),
+          dy=0.0,
+          dz=0.0,
+        ),
+      ),
     )
     .attach(
       "battery_mount_joint",

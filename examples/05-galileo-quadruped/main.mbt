@@ -975,12 +975,13 @@ fn build_galileo_chassis(
     ).with_part(hull_part),
   )
   base = base.add_body(
-    @cad.BodyPart::box_mm(
+    @cad.BodyPart::extruded_sketch_mm(
       "belly_heatsink",
-      body_len * 0.36,
-      body_width * 0.56,
+      @step_cad.Sketch2D::rounded_rect(body_len * 0.36, body_width * 0.56, 8.0),
+      @step_cad.Plane::XY,
       26.0,
       z_mm=-body_height * 0.50 - 8.0,
+      centered=true,
       density=@urdf.Density::aluminum_6061(),
       color=matte_black(),
     ).with_part(trim_part),

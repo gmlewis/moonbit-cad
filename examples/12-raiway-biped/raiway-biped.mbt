@@ -373,11 +373,12 @@ fn build_torso_enclosure(params : RaiwayParams) -> @cad.Component {
       ),
     )
     .add_body(
-      @cad.BodyPart::box_mm(
+      @cad.BodyPart::extruded_sketch_mm(
         "torso_base",
-        d,
-        w,
+        @step_cad.Sketch2D::rounded_rect(d, w, 6.0),
+        @step_cad.Plane::XY,
         plate_t,
+        centered=true,
         density=@urdf.Density::aluminum_6061(),
         color=alu_silver(),
         z_mm=z0 + plate_t / 2.0,
@@ -389,11 +390,12 @@ fn build_torso_enclosure(params : RaiwayParams) -> @cad.Component {
       ),
     )
     .add_body(
-      @cad.BodyPart::box_mm(
+      @cad.BodyPart::extruded_sketch_mm(
         "torso_top",
-        d,
-        w,
+        @step_cad.Sketch2D::rounded_rect(d, w, 6.0),
+        @step_cad.Plane::XY,
         plate_t,
+        centered=true,
         density=@urdf.Density::aluminum_6061(),
         color=alu_silver(),
         z_mm=z0 + h - plate_t / 2.0,
@@ -417,9 +419,8 @@ fn build_torso_enclosure(params : RaiwayParams) -> @cad.Component {
       ),
     )
     .add_body(
-      @cad.BodyPart::box_mm(
+      @cad.BodyPart::cylinder_mm(
         "post_fl",
-        post_w,
         post_w,
         post_h,
         density=@urdf.Density::aluminum_6061(),
@@ -430,9 +431,8 @@ fn build_torso_enclosure(params : RaiwayParams) -> @cad.Component {
       ),
     )
     .add_body(
-      @cad.BodyPart::box_mm(
+      @cad.BodyPart::cylinder_mm(
         "post_fr",
-        post_w,
         post_w,
         post_h,
         density=@urdf.Density::aluminum_6061(),
@@ -604,11 +604,12 @@ fn build_thigh(params : RaiwayParams, side : String) -> @cad.Component {
     ),
   )
   .add_body(
-    @cad.BodyPart::box_mm(
+    @cad.BodyPart::extruded_sketch_mm(
       "four_bar_link_\{side}",
-      18.0,
+      @step_cad.Sketch2D::rounded_rect(18.0, l - 12.0, 4.0),
+      @step_cad.Plane::XZ,
       12.0,
-      l - 12.0,
+      centered=true,
       density=@urdf.Density::aluminum_6061(),
       color=dark_matte(),
       x_mm=34.0,

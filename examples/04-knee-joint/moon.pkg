@@ -4,3 +4,7 @@ import {
   "gmlewis/cad/examples/common",
   "gmlewis/step/components/common" @step_common,
 }
+
+import {
+  "moonbitlang/async",
+} for "wbtest"

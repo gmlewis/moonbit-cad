@@ -11,6 +11,8 @@ pub async fn apply_bottom_chamfer(String, chamfer_mm? : Double) -> Unit
 
 pub async fn build_gearbox_component(GearboxConfig, detail? : @gmlewis/step/components/common.DetailLevel) -> (@gmlewis/cad.Component, Array[@components.MotorizedStageSpec], String, String)
 
+pub fn check_component_first_layers(@gmlewis/cad.Component) -> Array[String]
+
 pub fn[T] cli_or_abort(Result[T, String]) -> T
 
 pub async fn derive_explode_plan(String) -> Bool
@@ -18,6 +20,8 @@ pub async fn derive_explode_plan(String) -> Bool
 pub async fn eval_boolean_component(@gmlewis/cad.Component) -> @gmlewis/cad.Component
 
 pub async fn eval_boolean_component_cached(@gmlewis/cad.Component, Map[String, @gmlewis/step/cad.ImportedStep]) -> @gmlewis/cad.Component
+
+pub fn find_z0_sharp_corners(String, @gmlewis/step/cad.Design) -> Array[String]
 
 pub fn gearbox_explode_offsets(@gmlewis/step/cad.Design) -> @gmlewis/cad.ExplodeOffsets
 
