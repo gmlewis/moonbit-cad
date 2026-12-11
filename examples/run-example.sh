@@ -675,7 +675,7 @@ if (( THREEMF_REQUESTED )); then
     echo "Error: no STEP was written at $OUT_PATH; cannot export 3MF." >&2
     exit 1
   fi
-  if ! "$ROOT_DIR/scripts/step_to_3mf.py" "$OUT_PATH" "$THREEMF_OUT" --command "$ORIG_CMD" --repo-dir "$ROOT_DIR"; then
+  if ! moon run --quiet "$ROOT_DIR/scripts/step-to-3mf" -- "$OUT_PATH" "$THREEMF_OUT" --command "$ORIG_CMD" --repo-dir "$ROOT_DIR"; then
     echo "Error: failed to export 3MF from $OUT_PATH." >&2
     exit 1
   fi
