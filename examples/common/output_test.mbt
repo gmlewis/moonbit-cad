@@ -106,3 +106,18 @@ test "an untagged body survives any cap" {
   let capped = comp.to_design(cap=Some(@step_common.DetailLevel::Simplified))
   assert_true(capped.nodes.iter().any(fn(n) { n.name.contains("plain_body") }))
 }
+
+///|
+async test "an oversize printable STEP is left unchamfered, not an error" {
+  let dir = @fs.tmpdir(prefix="chamfer_cap_")
+  let path = dir + "/oversize.step"
+  let oversize = 10 * 1024 * 1024 + 1
+  @fs.write_file(path, Bytes::make(oversize, b' '))
+  @common.apply_bottom_chamfer(path)
+  assert_eq(@fs.file_size(path), oversize.to_int64())
+
+  //
+  @fs.rmdir(dir, recursive=true, allow_missing=true) catch {
+    _ => ()
+  }
+}

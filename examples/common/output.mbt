@@ -242,16 +242,18 @@ async fn write_provenance_json(dir : String, comp : @cad.Component) -> Unit {
 }
 
 ///|
-/// Maximum STEP file size (bytes) for OCCT bottom-face chamfering; larger
-/// multi-body B-spline cartridges (such as 30 MB swept herringbone gearsets)
-/// are skipped so builds stay fast.
-const MAX_CHAMFER_STEP_BYTES : Int32 = 10 * 1024 * 1024
+/// Maximum STEP file size (bytes) for OCCT bottom-face chamfering. Larger
+/// multi-body B-spline cartridges (the 30–40 MB swept herringbone gearsets)
+/// take minutes to chamfer, so `apply_bottom_chamfer` skips them and leaves
+/// the file unchamfered; builds stay bounded and printable.
+const MAX_CHAMFER_STEP_BYTES : Int64 = 10L * 1024L * 1024L
 
 ///|
 /// Applies a 45-degree bottom-face (`z = 0`) elephant-foot chamfer to a
 /// printable STEP file in place via `scripts/csg_eval.py --chamfer-bottom`.
-/// Requires Python OCP and aborts when the chamfer cannot be applied or the
-/// file exceeds `MAX_CHAMFER_STEP_BYTES`.
+/// Aborts when the chamfer cannot be applied; files larger than
+/// `MAX_CHAMFER_STEP_BYTES` are skipped with a note so the oversized gear
+/// cartridges (which every planetary example prints) still build.
 pub async fn apply_bottom_chamfer(
   path : String,
   chamfer_mm~ : Double = @cad.DEFAULT_ELEPHANT_FOOT_CHAMFER_MM,
@@ -259,16 +261,17 @@ pub async fn apply_bottom_chamfer(
   if chamfer_mm <= 0.0 {
     return
   }
-  let size = @fs.read_file(path).binary().length() catch {
-      err => abort("cannot read \{path} for the bottom chamfer: \{err}")
-    }
-  if size <= 0 {
+  let size = @fs.file_size(path) catch {
+    err => abort("cannot read \{path} for the bottom chamfer: \{err}")
+  }
+  if size <= 0L {
     abort("cannot apply the bottom chamfer: \{path} is empty")
   }
   if size > MAX_CHAMFER_STEP_BYTES {
-    abort(
-      "cannot apply the bottom chamfer: \{path} exceeds \{MAX_CHAMFER_STEP_BYTES} bytes",
+    @cli.eprintln(
+      "note: skipping bottom chamfer for \{path} (\{size} bytes exceeds the \{MAX_CHAMFER_STEP_BYTES}-byte limit)",
     )
+    return
   }
   let res = Some(
     @process.collect_output_merged("python3", [
