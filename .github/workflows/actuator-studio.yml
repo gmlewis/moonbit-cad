@@ -1,0 +1,52 @@
+name: actuator-studio
+
+# Builds tools/actuator-studio from a lone checkout of this repository, using
+# only published dependencies (no sibling repositories), so any new
+# machine-specific path assumption fails here.
+
+on:
+  push:
+    branches:
+      - master
+    paths:
+      - 'tools/actuator-studio/**'
+      - '.github/workflows/actuator-studio.yml'
+  pull_request:
+    paths:
+      - 'tools/actuator-studio/**'
+      - '.github/workflows/actuator-studio.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: some-arbitrary-directory-name
+
+      - name: install MoonBit
+        run: |
+          /bin/bash -c "$(curl -fsSL https://cli.moonbitlang.com/install/unix.sh)"
+          echo "$HOME/.moon/bin" >> $GITHUB_PATH
+
+      - name: install system libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libxkbcommon-dev libfontconfig-dev libfreetype-dev
+
+      - name: cache gpui shim
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/moonbit-gpui
+          key: ${{ runner.os }}-moonbit-gpui-${{ hashFiles('some-arbitrary-directory-name/tools/actuator-studio/moon.mod') }}
+
+      - name: build
+        working-directory: some-arbitrary-directory-name/tools/actuator-studio
+        run: |
+          moon update
+          moon build . --target native
