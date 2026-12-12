@@ -1,0 +1,16 @@
+import {
+  "gmlewis/cad",
+  "gmlewis/cad/components",
+  "gmlewis/gpui",
+  "gmlewis/step/components/wolfrom",
+  "moonbitlang/core/env",
+  "moonbitlang/core/json",
+  "moonbitlang/core/math",
+  "moonbitlang/x/fs",
+}
+
+pkgtype(kind: "executable")
+
+options(
+  link: { "native": { "cc": "./mooncc.sh" } },
+)

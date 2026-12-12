@@ -929,14 +929,32 @@ fn build_wolfrom_output_carrier(
   )
   comp = comp.add_body({ ..out_ring, node: out_ring.node.translate(z=z_shift), })
   for i in 0..<layout.planets.length() {
-    let p_body = stage_step_layer_body(
-      "\{name}_wolfrom_planet_\{i + 1}",
+    let p_fixed = stage_step_layer_body(
+      "\{name}_wolfrom_planet_\{i + 1}_fixed",
       stage_step,
-      "planet-\{i + 1}",
+      "planet-\{i + 1}-fixed",
       planet_part,
       @step_cad.Rgb::blue(),
     )
-    comp = comp.add_body({ ..p_body, node: p_body.node.translate(z=z_shift), })
+    comp = comp.add_body({ ..p_fixed, node: p_fixed.node.translate(z=z_shift), })
+    if layout.params.ring_gap_mm > 0.0 {
+      let p_neck = stage_step_layer_body(
+        "\{name}_wolfrom_planet_\{i + 1}_neck",
+        stage_step,
+        "planet-\{i + 1}-neck",
+        planet_part,
+        @step_cad.Rgb::blue(),
+      )
+      comp = comp.add_body({ ..p_neck, node: p_neck.node.translate(z=z_shift), })
+    }
+    let p_out = stage_step_layer_body(
+      "\{name}_wolfrom_planet_\{i + 1}_output",
+      stage_step,
+      "planet-\{i + 1}-output",
+      planet_part,
+      @step_cad.Rgb::blue(),
+    )
+    comp = comp.add_body({ ..p_out, node: p_out.node.translate(z=z_shift), })
   }
 
   //

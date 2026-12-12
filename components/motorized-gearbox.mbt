@@ -278,7 +278,7 @@ pub fn motorized_gearbox(
   } else {
     resolve_bldc_preset(preset)
   }
-  let eff_frame_bolt_circle = if frame_bolt_circle_mm > 0.0 {
+  let mut eff_frame_bolt_circle = if frame_bolt_circle_mm > 0.0 {
     frame_bolt_circle_mm
   } else if is_a12 {
     114.0
@@ -744,6 +744,12 @@ pub fn motorized_gearbox(
   }
   let flange_outer_radius = casing_outer + flange_extra_mm
   let casing_bolt_radius = casing_outer + flange_extra_mm / 2.0
+  if frame_bolt_circle_mm <= 0.0 {
+    let max_frame_bc = 2.0 * (flange_outer_radius - 4.5)
+    if eff_frame_bolt_circle > max_frame_bc && max_frame_bc > 20.0 {
+      eff_frame_bolt_circle = max_frame_bc
+    }
+  }
   let ring_inset = if stage_flush { 1.5 } else { 0.0 }
   let finalized : Array[MotorizedStage] = []
   for info in infos {
@@ -1605,7 +1611,9 @@ pub fn motorized_gearbox(
       )
     }
     let phase_radius = p.diameter_mm * 0.5 + 3.0
-    let phase_angle = @math.PI / 4.0
+    // Place phase-wire passthrough at 25 deg so it clears motor bolts (0/90 deg),
+    // frame mount bolts (45/135 deg), and casing flange bolts (0/60 deg).
+    let phase_angle = 25.0 * @math.PI / 180.0
     motor_cap_holes.push(
       (
         phase_radius * @math.cos(phase_angle),

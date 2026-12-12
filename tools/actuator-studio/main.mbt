@@ -1,0 +1,1616 @@
+///|
+/// Actuator & Gearbox Studio — native GPU-rendered interactive designer for
+/// `gmlewis/cad/components::motorized_gearbox` supporting all 6 gearbox
+/// topologies (Planetary, Stepped Planetary, Wolfrom 3K, Cycloidal, Cup
+/// Harmonic, Flat Harmonic) and all 5 BLDC motor presets.
+
+///|
+const ANIM_TIMER_ID : Int64 = 101L
+
+///|
+const SAVE_STEP_ID : Int64 = 202L
+
+///|
+const SAVE_EXPLODED_ID : Int64 = 203L
+
+///|
+priv struct ActuatorState {
+  mut motor_preset : String
+  mut kind : @components.GearboxStageKind
+  mut num_stages : Int32
+  // Planetary params
+  mut plan_module_mm : Double
+  mut plan_sun_teeth : Int32
+  mut plan_planet_teeth : Int32
+  mut plan_planet_count : Int32
+  mut plan_gear_len_mm : Double
+  // Stepped planetary params
+  mut step_module_mm : Double
+  mut step_sun_teeth : Int32
+  mut step_p1_teeth : Int32
+  mut step_p2_teeth : Int32
+  mut step_planet_count : Int32
+  // Wolfrom 3K params
+  mut wolf_module_mm : Double
+  mut wolf_sun_teeth : Int32
+  mut wolf_planet_teeth : Int32
+  mut wolf_ring_diff : Int32
+  mut wolf_planet_count : Int32
+  // Cycloidal params
+  mut cyc_lobes : Int32
+  mut cyc_pin_circle_mm : Double
+  mut cyc_ring_pin_mm : Double
+  mut cyc_ecc_mm : Double
+  mut cyc_disks : Int32
+  // Cup Harmonic params
+  mut harm_module_mm : Double
+  mut harm_flex_teeth : Int32
+  mut harm_tooth_diff : Int32
+  mut harm_gear_len_mm : Double
+  mut harm_wall_mm : Double
+  // Flat Harmonic params
+  mut fharm_module_mm : Double
+  mut fharm_flex_teeth : Int32
+  mut fharm_tooth_diff : Int32
+  mut fharm_ring_len_mm : Double
+  mut fharm_wall_mm : Double
+  // Actuator options
+  mut output_hub : Bool
+  mut heat_set_inserts : Bool
+  mut moteus_shroud : Bool
+  // Playback & UI state
+  mut playing : Bool
+  mut speed_mult : Double
+  mut input_angle_rad : Double
+  mut status : String
+}
+
+///|
+fn ActuatorState::new() -> ActuatorState {
+  {
+    motor_preset: "5010_360kv",
+    kind: @components.GearboxStageKind::Planetary,
+    num_stages: 1,
+    plan_module_mm: 2.0,
+    plan_sun_teeth: 12,
+    plan_planet_teeth: 20,
+    plan_planet_count: 4,
+    plan_gear_len_mm: 10.0,
+    step_module_mm: 1.5,
+    step_sun_teeth: 12,
+    step_p1_teeth: 18,
+    step_p2_teeth: 12,
+    step_planet_count: 3,
+    wolf_module_mm: 1.5,
+    wolf_sun_teeth: 12,
+    wolf_planet_teeth: 18,
+    wolf_ring_diff: 3,
+    wolf_planet_count: 3,
+    cyc_lobes: 11,
+    cyc_pin_circle_mm: 42.0,
+    cyc_ring_pin_mm: 3.0,
+    cyc_ecc_mm: 1.5,
+    cyc_disks: 2,
+    harm_module_mm: 1.0,
+    harm_flex_teeth: 60,
+    harm_tooth_diff: 2,
+    harm_gear_len_mm: 12.0,
+    harm_wall_mm: 1.2,
+    fharm_module_mm: 1.0,
+    fharm_flex_teeth: 60,
+    fharm_tooth_diff: 2,
+    fharm_ring_len_mm: 10.0,
+    fharm_wall_mm: 1.2,
+    output_hub: true,
+    heat_set_inserts: true,
+    moteus_shroud: false,
+    playing: true,
+    speed_mult: 1.0,
+    input_angle_rad: 0.0,
+    status: "Ready — choose motor & gearbox topology or export STEP",
+  }
+}
+
+///|
+fn fmt1(v : Double) -> String {
+  let scaled = (v * 10.0).round().to_int()
+  let neg = scaled < 0
+  let abs_s = if neg { -scaled } else { scaled }
+  let whole = abs_s / 10
+  let frac = abs_s % 10
+  let prefix = if neg { "-" } else { "" }
+  "\{prefix}\{whole}.\{frac}"
+}
+
+///|
+fn fmt2(v : Double) -> String {
+  let scaled = (v * 100.0).round().to_int()
+  let neg = scaled < 0
+  let abs_s = if neg { -scaled } else { scaled }
+  let whole = abs_s / 100
+  let frac = abs_s % 100
+  let prefix = if neg { "-" } else { "" }
+  let frac_str = if frac < 10 { "0\{frac}" } else { "\{frac}" }
+  "\{prefix}\{whole}.\{frac_str}"
+}
+
+///|
+fn ActuatorState::stage_spec(
+  self : ActuatorState,
+) -> @components.MotorizedStageSpec {
+  match self.kind {
+    @components.GearboxStageKind::Planetary =>
+      @components.MotorizedStageSpec::new(
+        module_mm=self.plan_module_mm,
+        sun_teeth=self.plan_sun_teeth,
+        planet_teeth=self.plan_planet_teeth,
+        planet_count=self.plan_planet_count,
+        gear_length_mm=self.plan_gear_len_mm,
+      )
+    @components.GearboxStageKind::SteppedPlanetary =>
+      @components.MotorizedStageSpec::stepped_planetary(
+        module_mm=self.step_module_mm,
+        sun_teeth=self.step_sun_teeth,
+        planet_sun_teeth=self.step_p1_teeth,
+        planet_ring_teeth=self.step_p2_teeth,
+        planet_count=self.step_planet_count,
+      )
+    @components.GearboxStageKind::Wolfrom =>
+      @components.MotorizedStageSpec::wolfrom(
+        module_mm=self.wolf_module_mm,
+        sun_teeth=self.wolf_sun_teeth,
+        planet_teeth=self.wolf_planet_teeth,
+        ring_tooth_diff=self.wolf_ring_diff,
+        planet_count=self.wolf_planet_count,
+      )
+    @components.GearboxStageKind::Cycloidal =>
+      @components.MotorizedStageSpec::cycloidal(
+        num_lobes=self.cyc_lobes,
+        pin_circle_radius_mm=self.cyc_pin_circle_mm,
+        ring_pin_radius_mm=self.cyc_ring_pin_mm,
+        eccentricity_mm=self.cyc_ecc_mm,
+        num_disks=self.cyc_disks,
+        output_pin_circle_radius_mm=self.cyc_pin_circle_mm * 0.56,
+        output_pin_radius_mm=(self.cyc_pin_circle_mm * 0.072).max(2.0),
+      )
+    @components.GearboxStageKind::Harmonic =>
+      @components.MotorizedStageSpec::harmonic(
+        module_mm=self.harm_module_mm,
+        flexspline_teeth=self.harm_flex_teeth,
+        tooth_diff=self.harm_tooth_diff,
+        gear_length_mm=self.harm_gear_len_mm,
+        flex_wall_mm=self.harm_wall_mm,
+      )
+    @components.GearboxStageKind::FlatHarmonic =>
+      @components.MotorizedStageSpec::flat_harmonic(
+        module_mm=self.fharm_module_mm,
+        flexspline_teeth=self.fharm_flex_teeth,
+        tooth_diff=self.fharm_tooth_diff,
+        ring_length_mm=self.fharm_ring_len_mm,
+        flex_wall_mm=self.fharm_wall_mm,
+      )
+  }
+}
+
+///|
+fn ActuatorState::stages(
+  self : ActuatorState,
+) -> Array[@components.MotorizedStageSpec] {
+  let s1 = self.stage_spec()
+  if self.num_stages >= 2 {
+    [s1, self.stage_spec()]
+  } else {
+    [s1]
+  }
+}
+
+///|
+fn ActuatorState::build_component(self : ActuatorState) -> @cad.Component {
+  @components.motorized_gearbox(
+    name="actuator_studio",
+    preset=self.motor_preset,
+    stages=self.stages(),
+    output_hub=self.output_hub,
+    heat_set_inserts=self.heat_set_inserts,
+    moteus_shroud=self.moteus_shroud,
+  )
+}
+
+///|
+fn ActuatorState::kind_slug(self : ActuatorState) -> String {
+  match self.kind {
+    @components.GearboxStageKind::Planetary => "planetary"
+    @components.GearboxStageKind::SteppedPlanetary => "stepped"
+    @components.GearboxStageKind::Wolfrom => "wolfrom"
+    @components.GearboxStageKind::Cycloidal => "cycloidal"
+    @components.GearboxStageKind::Harmonic => "harmonic"
+    @components.GearboxStageKind::FlatHarmonic => "flat-harmonic"
+  }
+}
+
+///|
+/// Finds the nearest `(Zs, Zp)` that fits `target_n` planets (`2..=6`).
+fn fit_planets(
+  zs_cur : Int32,
+  zp_cur : Int32,
+  target_n : Int32,
+) -> (Int32, Int32) {
+  let r1 = zs_cur + 2 * zp_cur
+  if @wolfrom.wolfrom_possible_planets(zs_cur, zp_cur, r1).contains(target_n) {
+    return (zs_cur, zp_cur)
+  }
+  let mut best_zs = zs_cur
+  let mut best_zp = zp_cur
+  let mut best_dist : Int32 = 100000
+  for zp in 8..<=zp_cur {
+    for zs in 8..<=48 {
+      let cand = @wolfrom.wolfrom_possible_planets(zs, zp, zs + 2 * zp)
+      if cand.contains(target_n) {
+        let d = (zs - zs_cur).abs() + 3 * (zp - zp_cur).abs()
+        if d < best_dist {
+          best_dist = d
+          best_zs = zs
+          best_zp = zp
+        }
+      }
+    }
+  }
+  (best_zs, best_zp)
+}
+
+///|
+fn section_header(title : String) -> @gpui.Node {
+  @gpui.text_view(title).text_size(10).text_color("#64748b").font_weight(700)
+}
+
+///|
+fn pill_button(
+  label : String,
+  active : Bool,
+  on_click : () -> Unit,
+  grow~ : Bool = false,
+) -> @gpui.Node {
+  let node = @gpui.div()
+    .flex_row()
+    .items_center()
+    .justify_center()
+    .px(9)
+    .py(5)
+    .rounded(7)
+    .bg(if active { "#2563eb" } else { "#1e293b" })
+    .hover_bg(if active { "#1d4ed8" } else { "#334155" })
+    .border(1, if active { "#60a5fa" } else { "#334155" })
+    .cursor_pointer()
+    .on_click(fn(_) { on_click() })
+    .child(
+      @gpui.text(label)
+      .text_size(11)
+      .text_color(if active { "#ffffff" } else { "#cbd5e1" })
+      .font_weight(600),
+    )
+  if grow {
+    node.grow(1.0)
+  } else {
+    node
+  }
+}
+
+///|
+fn stepper_row(
+  label : String,
+  value_text : String,
+  on_dec : () -> Unit,
+  on_inc : () -> Unit,
+) -> @gpui.Node {
+  @gpui.div()
+  .flex_row()
+  .items_center()
+  .justify_between()
+  .w_full()
+  .py(2)
+  .child(@gpui.text_view(label).text_size(12).text_color("#cbd5e1"))
+  .child(
+    @gpui.div()
+    .flex_row()
+    .items_center()
+    .gap(5)
+    .child(
+      @gpui.div()
+      .flex_row()
+      .w(26)
+      .h(24)
+      .rounded(6)
+      .bg("#1e293b")
+      .hover_bg("#334155")
+      .border(1, "#334155")
+      .items_center()
+      .justify_center()
+      .cursor_pointer()
+      .on_click(fn(_) { on_dec() })
+      .child(
+        @gpui.text("−").text_size(13).text_color("#e2e8f0").font_weight(700),
+      ),
+    )
+    .child(
+      @gpui.div()
+      .flex_row()
+      .w(54)
+      .items_center()
+      .justify_center()
+      .child(
+        @gpui.text_view(value_text)
+        .text_size(12)
+        .text_color("#f8fafc")
+        .font_weight(600),
+      ),
+    )
+    .child(
+      @gpui.div()
+      .flex_row()
+      .w(26)
+      .h(24)
+      .rounded(6)
+      .bg("#1e293b")
+      .hover_bg("#334155")
+      .border(1, "#334155")
+      .items_center()
+      .justify_center()
+      .cursor_pointer()
+      .on_click(fn(_) { on_inc() })
+      .child(
+        @gpui.text("+").text_size(13).text_color("#e2e8f0").font_weight(700),
+      ),
+    ),
+  )
+}
+
+///|
+fn metric_row(
+  label : String,
+  val : String,
+  color~ : String = "#f8fafc",
+) -> @gpui.Node {
+  @gpui.div()
+  .flex_row()
+  .justify_between()
+  .w_full()
+  .py(2)
+  .child(@gpui.text_view(label).text_size(12).text_color("#94a3b8"))
+  .child(@gpui.text_view(val).text_size(12).text_color(color).font_weight(600))
+}
+
+///|
+fn planet_count_bar(
+  current : Int32,
+  valid : Array[Int32],
+  on_pick : (Int32) -> Unit,
+) -> @gpui.Node {
+  let row = @gpui.div().flex_row().gap(5).w_full()
+  for n in 2..<=6 {
+    let active = n == current
+    let ok = valid.contains(n)
+    row.child(
+      @gpui.div()
+      .flex_row()
+      .grow(1.0)
+      .py(4)
+      .rounded(6)
+      .bg(if active { "#2563eb" } else if ok { "#1e293b" } else { "#0b1220" })
+      .hover_bg(if active { "#1d4ed8" } else { "#334155" })
+      .border(
+        1,
+        if active {
+          "#60a5fa"
+        } else if ok {
+          "#334155"
+        } else {
+          "#1e293b"
+        },
+      )
+      .items_center()
+      .justify_center()
+      .cursor_pointer()
+      .on_click(fn(_) { on_pick(n) })
+      .child(
+        @gpui.text(n.to_string())
+        .text_size(11)
+        .text_color(
+          if active {
+            "#ffffff"
+          } else if ok {
+            "#e2e8f0"
+          } else {
+            "#475569"
+          },
+        )
+        .font_weight(700),
+      ),
+    )
+    |> ignore
+  }
+  row
+}
+
+///|
+fn render_params_section(state : ActuatorState) -> @gpui.Node {
+  let box = @gpui.div().flex_col().gap(3).w_full()
+  match state.kind {
+    @components.GearboxStageKind::Planetary => {
+      let valid = @wolfrom.wolfrom_possible_planets(
+        state.plan_sun_teeth,
+        state.plan_planet_teeth,
+        state.plan_sun_teeth + 2 * state.plan_planet_teeth,
+      )
+      box
+      .child(
+        stepper_row(
+          "Module (mm)",
+          fmt2(state.plan_module_mm),
+          fn() {
+            if state.plan_module_mm > 0.65 {
+              state.plan_module_mm = (state.plan_module_mm - 0.1).max(0.6)
+            }
+          },
+          fn() { state.plan_module_mm = (state.plan_module_mm + 0.1).min(3.5) },
+        ),
+      )
+      .child(
+        stepper_row(
+          "Sun Teeth (Zs)",
+          state.plan_sun_teeth.to_string(),
+          fn() {
+            if state.plan_sun_teeth > 8 {
+              state.plan_sun_teeth = state.plan_sun_teeth - 1
+            }
+          },
+          fn() {
+            if state.plan_sun_teeth < 48 {
+              state.plan_sun_teeth = state.plan_sun_teeth + 1
+            }
+          },
+        ),
+      )
+      .child(
+        stepper_row(
+          "Planet Teeth (Zp)",
+          state.plan_planet_teeth.to_string(),
+          fn() {
+            if state.plan_planet_teeth > 8 {
+              state.plan_planet_teeth = state.plan_planet_teeth - 1
+            }
+          },
+          fn() {
+            if state.plan_planet_teeth < 40 {
+              state.plan_planet_teeth = state.plan_planet_teeth + 1
+            }
+          },
+        ),
+      )
+      .child(
+        stepper_row(
+          "Face Width (mm)",
+          fmt1(state.plan_gear_len_mm),
+          fn() {
+            if state.plan_gear_len_mm > 6.0 {
+              state.plan_gear_len_mm = state.plan_gear_len_mm - 1.0
+            }
+          },
+          fn() {
+            if state.plan_gear_len_mm < 24.0 {
+              state.plan_gear_len_mm = state.plan_gear_len_mm + 1.0
+            }
+          },
+        ),
+      )
+      .child(
+        @gpui.div()
+        .flex_col()
+        .gap(3)
+        .pt(2)
+        .child(section_header("PLANET COUNT (2–6)"))
+        .child(
+          planet_count_bar(state.plan_planet_count, valid, fn(n) {
+            let (zs, zp) = fit_planets(
+              state.plan_sun_teeth,
+              state.plan_planet_teeth,
+              n,
+            )
+            state.plan_sun_teeth = zs
+            state.plan_planet_teeth = zp
+            state.plan_planet_count = n
+          }),
+        ),
+      )
+      |> ignore
+    }
+    @components.GearboxStageKind::SteppedPlanetary => {
+      let valid = @wolfrom.wolfrom_possible_planets(
+        state.step_sun_teeth,
+        state.step_p1_teeth,
+        state.step_sun_teeth + state.step_p1_teeth + state.step_p2_teeth,
+      )
+      box
+      .child(
+        stepper_row(
+          "Module (mm)",
+          fmt2(state.step_module_mm),
+          fn() {
+            if state.step_module_mm > 0.65 {
+              state.step_module_mm = (state.step_module_mm - 0.1).max(0.6)
+            }
+          },
+          fn() { state.step_module_mm = (state.step_module_mm + 0.1).min(3.0) },
+        ),
+      )
+      .child(
+        stepper_row(
+          "Sun Teeth (Zs)",
+          state.step_sun_teeth.to_string(),
+          fn() {
+            if state.step_sun_teeth > 8 {
+              state.step_sun_teeth = state.step_sun_teeth - 1
+            }
+          },
+          fn() {
+            if state.step_sun_teeth < 36 {
+              state.step_sun_teeth = state.step_sun_teeth + 1
+            }
+          },
+        ),
+      )
+      .child(
+        stepper_row(
+          "Planet Tier-1 (Zp1)",
+          state.step_p1_teeth.to_string(),
+          fn() {
+            if state.step_p1_teeth > 10 {
+              state.step_p1_teeth = state.step_p1_teeth - 1
+            }
+          },
+          fn() {
+            if state.step_p1_teeth < 36 {
+              state.step_p1_teeth = state.step_p1_teeth + 1
+            }
+          },
+        ),
+      )
+      .child(
+        stepper_row(
+          "Planet Tier-2 (Zp2)",
+          state.step_p2_teeth.to_string(),
+          fn() {
+            if state.step_p2_teeth > 8 {
+              state.step_p2_teeth = state.step_p2_teeth - 1
+            }
+          },
+          fn() {
+            if state.step_p2_teeth < 30 {
+              state.step_p2_teeth = state.step_p2_teeth + 1
+            }
+          },
+        ),
+      )
+      .child(
+        @gpui.div()
+        .flex_col()
+        .gap(3)
+        .pt(2)
+        .child(section_header("PLANET COUNT (2–6)"))
+        .child(
+          planet_count_bar(state.step_planet_count, valid, fn(n) {
+            state.step_planet_count = n
+          }),
+        ),
+      )
+      |> ignore
+    }
+    @components.GearboxStageKind::Wolfrom => {
+      let valid = @wolfrom.wolfrom_possible_planets(
+        state.wolf_sun_teeth,
+        state.wolf_planet_teeth,
+        state.wolf_sun_teeth + 2 * state.wolf_planet_teeth,
+      )
+      box
+      .child(
+        stepper_row(
+          "Module (mm)",
+          fmt2(state.wolf_module_mm),
+          fn() {
+            if state.wolf_module_mm > 0.65 {
+              state.wolf_module_mm = (state.wolf_module_mm - 0.1).max(0.6)
+            }
+          },
+          fn() { state.wolf_module_mm = (state.wolf_module_mm + 0.1).min(3.0) },
+        ),
+      )
+      .child(
+        stepper_row(
+          "Sun Teeth (Zs)",
+          state.wolf_sun_teeth.to_string(),
+          fn() {
+            if state.wolf_sun_teeth > 8 {
+              state.wolf_sun_teeth = state.wolf_sun_teeth - 1
+            }
+          },
+          fn() {
+            if state.wolf_sun_teeth < 48 {
+              state.wolf_sun_teeth = state.wolf_sun_teeth + 1
+            }
+          },
+        ),
+      )
+      .child(
+        stepper_row(
+          "Planet Teeth (Zp)",
+          state.wolf_planet_teeth.to_string(),
+          fn() {
+            if state.wolf_planet_teeth > 8 {
+              state.wolf_planet_teeth = state.wolf_planet_teeth - 1
+            }
+          },
+          fn() {
+            if state.wolf_planet_teeth < 36 {
+              state.wolf_planet_teeth = state.wolf_planet_teeth + 1
+            }
+          },
+        ),
+      )
+      .child(
+        stepper_row(
+          "Ring Diff (dZr)",
+          state.wolf_ring_diff.to_string(),
+          fn() {
+            let s = state.wolf_planet_count
+            let next = state.wolf_ring_diff - s
+            let next = if next == 0 { -s } else { next }
+            if next >= -3 * s {
+              state.wolf_ring_diff = next
+            }
+          },
+          fn() {
+            let s = state.wolf_planet_count
+            let next = state.wolf_ring_diff + s
+            let next = if next == 0 { s } else { next }
+            if next <= 3 * s {
+              state.wolf_ring_diff = next
+            }
+          },
+        ),
+      )
+      .child(
+        @gpui.div()
+        .flex_col()
+        .gap(3)
+        .pt(2)
+        .child(section_header("PLANET COUNT (2–6)"))
+        .child(
+          planet_count_bar(state.wolf_planet_count, valid, fn(n) {
+            let (zs, zp) = fit_planets(
+              state.wolf_sun_teeth,
+              state.wolf_planet_teeth,
+              n,
+            )
+            state.wolf_sun_teeth = zs
+            state.wolf_planet_teeth = zp
+            state.wolf_planet_count = n
+            if state.wolf_ring_diff % n != 0 {
+              state.wolf_ring_diff = if state.wolf_ring_diff < 0 {
+                -n
+              } else {
+                n
+              }
+            }
+          }),
+        ),
+      )
+      |> ignore
+    }
+    @components.GearboxStageKind::Cycloidal =>
+      box
+      .child(
+        stepper_row(
+          "Lobes (N)",
+          state.cyc_lobes.to_string(),
+          fn() {
+            if state.cyc_lobes > 5 {
+              state.cyc_lobes = state.cyc_lobes - 1
+            }
+          },
+          fn() {
+            if state.cyc_lobes < 29 {
+              state.cyc_lobes = state.cyc_lobes + 1
+            }
+          },
+        ),
+      )
+      .child(
+        stepper_row(
+          "Pin Circle R (mm)",
+          fmt1(state.cyc_pin_circle_mm),
+          fn() {
+            if state.cyc_pin_circle_mm > 22.0 {
+              state.cyc_pin_circle_mm = state.cyc_pin_circle_mm - 2.0
+            }
+          },
+          fn() {
+            if state.cyc_pin_circle_mm < 64.0 {
+              state.cyc_pin_circle_mm = state.cyc_pin_circle_mm + 2.0
+            }
+          },
+        ),
+      )
+      .child(
+        stepper_row(
+          "Eccentricity (mm)",
+          fmt2(state.cyc_ecc_mm),
+          fn() {
+            if state.cyc_ecc_mm > 0.6 {
+              state.cyc_ecc_mm = (state.cyc_ecc_mm - 0.25).max(0.5)
+            }
+          },
+          fn() {
+            if state.cyc_ecc_mm < 3.5 {
+              state.cyc_ecc_mm = state.cyc_ecc_mm + 0.25
+            }
+          },
+        ),
+      )
+      .child(
+        stepper_row(
+          "Ring Pin R (mm)",
+          fmt1(state.cyc_ring_pin_mm),
+          fn() {
+            if state.cyc_ring_pin_mm > 1.5 {
+              state.cyc_ring_pin_mm = state.cyc_ring_pin_mm - 0.5
+            }
+          },
+          fn() {
+            if state.cyc_ring_pin_mm < 6.0 {
+              state.cyc_ring_pin_mm = state.cyc_ring_pin_mm + 0.5
+            }
+          },
+        ),
+      )
+      .child(
+        stepper_row(
+          "Balanced Disks",
+          state.cyc_disks.to_string(),
+          fn() { state.cyc_disks = 1 },
+          fn() { state.cyc_disks = 2 },
+        ),
+      )
+      |> ignore
+    @components.GearboxStageKind::Harmonic =>
+      box
+      .child(
+        stepper_row(
+          "Module (mm)",
+          fmt2(state.harm_module_mm),
+          fn() {
+            if state.harm_module_mm > 0.45 {
+              state.harm_module_mm = (state.harm_module_mm - 0.1).max(0.4)
+            }
+          },
+          fn() {
+            if state.harm_module_mm < 2.0 {
+              state.harm_module_mm = state.harm_module_mm + 0.1
+            }
+          },
+        ),
+      )
+      .child(
+        stepper_row(
+          "Flexspline Teeth",
+          state.harm_flex_teeth.to_string(),
+          fn() {
+            if state.harm_flex_teeth > 36 {
+              state.harm_flex_teeth = state.harm_flex_teeth - 2
+            }
+          },
+          fn() {
+            if state.harm_flex_teeth < 120 {
+              state.harm_flex_teeth = state.harm_flex_teeth + 2
+            }
+          },
+        ),
+      )
+      .child(
+        stepper_row(
+          "Tooth Diff (dZ)",
+          state.harm_tooth_diff.to_string(),
+          fn() { state.harm_tooth_diff = 2 },
+          fn() { state.harm_tooth_diff = 4 },
+        ),
+      )
+      .child(
+        stepper_row(
+          "Gear Width (mm)",
+          fmt1(state.harm_gear_len_mm),
+          fn() {
+            if state.harm_gear_len_mm > 6.0 {
+              state.harm_gear_len_mm = state.harm_gear_len_mm - 1.0
+            }
+          },
+          fn() {
+            if state.harm_gear_len_mm < 24.0 {
+              state.harm_gear_len_mm = state.harm_gear_len_mm + 1.0
+            }
+          },
+        ),
+      )
+      .child(
+        stepper_row(
+          "Flex Wall (mm)",
+          fmt1(state.harm_wall_mm),
+          fn() {
+            if state.harm_wall_mm > 0.7 {
+              state.harm_wall_mm = state.harm_wall_mm - 0.2
+            }
+          },
+          fn() {
+            if state.harm_wall_mm < 3.0 {
+              state.harm_wall_mm = state.harm_wall_mm + 0.2
+            }
+          },
+        ),
+      )
+      |> ignore
+    @components.GearboxStageKind::FlatHarmonic =>
+      box
+      .child(
+        stepper_row(
+          "Module (mm)",
+          fmt2(state.fharm_module_mm),
+          fn() {
+            if state.fharm_module_mm > 0.45 {
+              state.fharm_module_mm = (state.fharm_module_mm - 0.1).max(0.4)
+            }
+          },
+          fn() {
+            if state.fharm_module_mm < 2.0 {
+              state.fharm_module_mm = state.fharm_module_mm + 0.1
+            }
+          },
+        ),
+      )
+      .child(
+        stepper_row(
+          "Flexspline Teeth",
+          state.fharm_flex_teeth.to_string(),
+          fn() {
+            if state.fharm_flex_teeth > 36 {
+              state.fharm_flex_teeth = state.fharm_flex_teeth - 2
+            }
+          },
+          fn() {
+            if state.fharm_flex_teeth < 120 {
+              state.fharm_flex_teeth = state.fharm_flex_teeth + 2
+            }
+          },
+        ),
+      )
+      .child(
+        stepper_row(
+          "Tooth Diff (dZ)",
+          state.fharm_tooth_diff.to_string(),
+          fn() { state.fharm_tooth_diff = 2 },
+          fn() { state.fharm_tooth_diff = 4 },
+        ),
+      )
+      .child(
+        stepper_row(
+          "Ring Length (mm)",
+          fmt1(state.fharm_ring_len_mm),
+          fn() {
+            if state.fharm_ring_len_mm > 6.0 {
+              state.fharm_ring_len_mm = state.fharm_ring_len_mm - 1.0
+            }
+          },
+          fn() {
+            if state.fharm_ring_len_mm < 22.0 {
+              state.fharm_ring_len_mm = state.fharm_ring_len_mm + 1.0
+            }
+          },
+        ),
+      )
+      .child(
+        stepper_row(
+          "Flex Wall (mm)",
+          fmt1(state.fharm_wall_mm),
+          fn() {
+            if state.fharm_wall_mm > 0.7 {
+              state.fharm_wall_mm = state.fharm_wall_mm - 0.2
+            }
+          },
+          fn() {
+            if state.fharm_wall_mm < 3.0 {
+              state.fharm_wall_mm = state.fharm_wall_mm + 0.2
+            }
+          },
+        ),
+      )
+      |> ignore
+  }
+  box
+}
+
+///|
+fn render_legend(kind : @components.GearboxStageKind) -> @gpui.Node {
+  let row = @gpui.div().flex_row().gap(14).items_center().justify_center()
+  match kind {
+    @components.GearboxStageKind::Planetary =>
+      row
+      .child(
+        @gpui.text_view("● Sun")
+        .text_size(12)
+        .text_color("#fb923c")
+        .font_weight(600),
+      )
+      .child(
+        @gpui.text_view("● Planets")
+        .text_size(12)
+        .text_color("#4ade80")
+        .font_weight(600),
+      )
+      .child(
+        @gpui.text_view("● Fixed Ring")
+        .text_size(12)
+        .text_color("#38bdf8")
+        .font_weight(600),
+      )
+      .child(
+        @gpui.text_view("● Carrier Out")
+        .text_size(12)
+        .text_color("#fbbf24")
+        .font_weight(600),
+      )
+      |> ignore
+    @components.GearboxStageKind::SteppedPlanetary =>
+      row
+      .child(
+        @gpui.text_view("● Sun")
+        .text_size(12)
+        .text_color("#fb923c")
+        .font_weight(600),
+      )
+      .child(
+        @gpui.text_view("● Tier-1")
+        .text_size(12)
+        .text_color("#4ade80")
+        .font_weight(600),
+      )
+      .child(
+        @gpui.text_view("● Tier-2")
+        .text_size(12)
+        .text_color("#2dd4bf")
+        .font_weight(600),
+      )
+      .child(
+        @gpui.text_view("● Fixed Ring")
+        .text_size(12)
+        .text_color("#38bdf8")
+        .font_weight(600),
+      )
+      .child(
+        @gpui.text_view("● Out")
+        .text_size(12)
+        .text_color("#fbbf24")
+        .font_weight(600),
+      )
+      |> ignore
+    @components.GearboxStageKind::Wolfrom =>
+      row
+      .child(
+        @gpui.text_view("● Sun")
+        .text_size(12)
+        .text_color("#fb923c")
+        .font_weight(600),
+      )
+      .child(
+        @gpui.text_view("● Planets")
+        .text_size(12)
+        .text_color("#4ade80")
+        .font_weight(600),
+      )
+      .child(
+        @gpui.text_view("● Fixed Ring")
+        .text_size(12)
+        .text_color("#38bdf8")
+        .font_weight(600),
+      )
+      .child(
+        @gpui.text_view("● Output Ring")
+        .text_size(12)
+        .text_color("#fbbf24")
+        .font_weight(600),
+      )
+      |> ignore
+    @components.GearboxStageKind::Cycloidal =>
+      row
+      .child(
+        @gpui.text_view("● Ecc. Cam")
+        .text_size(12)
+        .text_color("#fb923c")
+        .font_weight(600),
+      )
+      .child(
+        @gpui.text_view("● Cycloid Disk")
+        .text_size(12)
+        .text_color("#4ade80")
+        .font_weight(600),
+      )
+      .child(
+        @gpui.text_view("● Ring Pins")
+        .text_size(12)
+        .text_color("#38bdf8")
+        .font_weight(600),
+      )
+      .child(
+        @gpui.text_view("● Output Pins")
+        .text_size(12)
+        .text_color("#fbbf24")
+        .font_weight(600),
+      )
+      |> ignore
+    @components.GearboxStageKind::Harmonic =>
+      row
+      .child(
+        @gpui.text_view("● Wave Gen")
+        .text_size(12)
+        .text_color("#fb923c")
+        .font_weight(600),
+      )
+      .child(
+        @gpui.text_view("● Flexspline")
+        .text_size(12)
+        .text_color("#4ade80")
+        .font_weight(600),
+      )
+      .child(
+        @gpui.text_view("● Circular Spline")
+        .text_size(12)
+        .text_color("#38bdf8")
+        .font_weight(600),
+      )
+      .child(
+        @gpui.text_view("● Out")
+        .text_size(12)
+        .text_color("#fbbf24")
+        .font_weight(600),
+      )
+      |> ignore
+    @components.GearboxStageKind::FlatHarmonic =>
+      row
+      .child(
+        @gpui.text_view("● Wave Gen")
+        .text_size(12)
+        .text_color("#fb923c")
+        .font_weight(600),
+      )
+      .child(
+        @gpui.text_view("● Flexspline")
+        .text_size(12)
+        .text_color("#4ade80")
+        .font_weight(600),
+      )
+      .child(
+        @gpui.text_view("● Fixed Spline")
+        .text_size(12)
+        .text_color("#38bdf8")
+        .font_weight(600),
+      )
+      .child(
+        @gpui.text_view("● Output Spline")
+        .text_size(12)
+        .text_color("#fbbf24")
+        .font_weight(600),
+      )
+      |> ignore
+  }
+  row
+}
+
+///|
+fn render_view(state : ActuatorState) -> @gpui.Node {
+  let stages = state.stages()
+  let mut total_signed_red = 1.0
+  let mut total_eff = 1.0
+  for s in stages {
+    total_signed_red = total_signed_red * s.signed_reduction()
+    total_eff = total_eff * s.efficiency()
+  }
+  let ratio_mag = total_signed_red.abs()
+  let motor = match @components.bldc_preset(state.motor_preset) {
+    Some(m) => m
+    None => @components.bldc_preset("5010_360kv").unwrap()
+  }
+  let no_load_motor_rpm = motor.kv * motor.voltage_v
+  let out_rpm = if ratio_mag > 1.0e-6 {
+    no_load_motor_rpm / ratio_mag
+  } else {
+    0.0
+  }
+  let kt = @components.bldc_torque_constant(motor)
+  let rated_nm = kt * motor.current_rated_a * ratio_mag * total_eff
+  let peak_nm = kt * motor.current_peak_a * ratio_mag * total_eff
+  let is_pip = stages[0].is_print_in_place_cartridge()
+
+  // Motor preset buttons
+  let motor_row = @gpui.div().flex_row().gap(4).w_full()
+  let motor_items : Array[(String, String)] = [
+    ("5010_360kv", "5010"),
+    ("5008_335kv", "5008"),
+    ("5208_180kv", "5208"),
+    ("5065_270kv", "5065"),
+    ("6354_190kv", "6354"),
+  ]
+  for item in motor_items {
+    let (id, short_label) = item
+    motor_row.child(
+      pill_button(
+        short_label,
+        state.motor_preset == id,
+        fn() {
+          state.motor_preset = id
+          state.status = "Selected BLDC motor: " + id
+        },
+        grow=true,
+      ),
+    )
+    |> ignore
+  }
+
+  // Topology buttons (2 rows of 3)
+  let topo_row1 = @gpui.div()
+    .flex_row()
+    .gap(5)
+    .w_full()
+    .child(
+      pill_button(
+        "Planetary",
+        state.kind == @components.GearboxStageKind::Planetary,
+        fn() {
+          state.kind = @components.GearboxStageKind::Planetary
+          state.status = "Topology: Standard Planetary"
+        },
+        grow=true,
+      ),
+    )
+    .child(
+      pill_button(
+        "Stepped",
+        state.kind == @components.GearboxStageKind::SteppedPlanetary,
+        fn() {
+          state.kind = @components.GearboxStageKind::SteppedPlanetary
+          state.status = "Topology: Stepped Compound Planetary"
+        },
+        grow=true,
+      ),
+    )
+    .child(
+      pill_button(
+        "Wolfrom",
+        state.kind == @components.GearboxStageKind::Wolfrom,
+        fn() {
+          state.kind = @components.GearboxStageKind::Wolfrom
+          state.status = "Topology: Wolfrom (3K) Differential"
+        },
+        grow=true,
+      ),
+    )
+
+  let topo_row2 = @gpui.div()
+    .flex_row()
+    .gap(5)
+    .w_full()
+    .child(
+      pill_button(
+        "Cycloidal",
+        state.kind == @components.GearboxStageKind::Cycloidal,
+        fn() {
+          state.kind = @components.GearboxStageKind::Cycloidal
+          state.status = "Topology: Cycloidal Drive"
+        },
+        grow=true,
+      ),
+    )
+    .child(
+      pill_button(
+        "Harmonic",
+        state.kind == @components.GearboxStageKind::Harmonic,
+        fn() {
+          state.kind = @components.GearboxStageKind::Harmonic
+          state.status = "Topology: Cup Harmonic Strain-Wave"
+        },
+        grow=true,
+      ),
+    )
+    .child(
+      pill_button(
+        "Flat Harm.",
+        state.kind == @components.GearboxStageKind::FlatHarmonic,
+        fn() {
+          state.kind = @components.GearboxStageKind::FlatHarmonic
+          state.status = "Topology: Flat / Pancake Harmonic"
+        },
+        grow=true,
+      ),
+    )
+
+  // Actuator hardware options
+  let opts_row = @gpui.div()
+    .flex_row()
+    .gap(5)
+    .w_full()
+    .child(
+      pill_button(
+        if state.num_stages == 1 {
+          "1 Stage"
+        } else {
+          "2 Stages"
+        },
+        state.num_stages == 2,
+        fn() {
+          state.num_stages = if state.num_stages == 1 { 2 } else { 1 }
+          state.status = "Stacked stages: \{state.num_stages}"
+        },
+        grow=true,
+      ),
+    )
+    .child(
+      pill_button(
+        "Hub",
+        state.output_hub,
+        fn() { state.output_hub = !state.output_hub },
+        grow=true,
+      ),
+    )
+    .child(
+      pill_button(
+        "Inserts",
+        state.heat_set_inserts,
+        fn() { state.heat_set_inserts = !state.heat_set_inserts },
+        grow=true,
+      ),
+    )
+    .child(
+      pill_button(
+        "Moteus",
+        state.moteus_shroud,
+        fn() { state.moteus_shroud = !state.moteus_shroud },
+        grow=true,
+      ),
+    )
+
+  let telemetry = @gpui.div()
+    .flex_col()
+    .w_full()
+    .p(10)
+    .rounded(10)
+    .bg("#0b1220")
+    .border(1, "#1e293b")
+    .gap(1)
+    .child(
+      metric_row(
+        "Total Reduction",
+        "\{fmt2(total_signed_red)} : 1",
+        color="#38bdf8",
+      ),
+    )
+    .child(
+      metric_row(
+        "Efficiency",
+        "\{fmt1(total_eff * 100.0)}%",
+        color=if total_eff >= 0.8 { "#4ade80" } else { "#fbbf24" },
+      ),
+    )
+    .child(metric_row("No-Load Speed", "\{fmt1(out_rpm)} RPM"))
+    .child(
+      metric_row(
+        "Rated / Peak Torque",
+        "\{fmt1(rated_nm)} / \{fmt1(peak_nm)} N·m",
+        color="#fbbf24",
+      ),
+    )
+    .child(
+      metric_row(
+        "Build Style",
+        if is_pip {
+          "Print-in-Place"
+        } else {
+          "Axially Assembled"
+        },
+        color=if is_pip { "#fbbf24" } else { "#4ade80" },
+      ),
+    )
+
+  let sidebar = @gpui.div()
+    .flex_col()
+    .w(356)
+    .h_full()
+    .p(15)
+    .gap(8)
+    .bg("#0f172a")
+    .border_right(1)
+    .border_color("#1e293b")
+    .child(
+      @gpui.div()
+      .flex_col()
+      .gap(1)
+      .child(
+        @gpui.text_view("Actuator & Gearbox Studio")
+        .text_size(18)
+        .text_color("#f8fafc")
+        .font_weight(700),
+      )
+      .child(
+        @gpui.text_view("Native MoonBit GPUI · gmlewis/cad")
+        .text_size(11)
+        .text_color("#64748b"),
+      ),
+    )
+    .child(
+      @gpui.div()
+      .flex_col()
+      .gap(4)
+      .w_full()
+      .child(section_header("BLDC MOTOR PRESET"))
+      .child(motor_row)
+      .child(
+        @gpui.text_view(
+          "Ø\{fmt1(motor.diameter_mm)}×\{fmt1(motor.body_length_mm)} mm · \{fmt1(motor.kv)} KV · \{fmt1(motor.voltage_v)}V · \{fmt1(motor.mass_g)}g · $\{fmt1(motor.cost_usd)}",
+        )
+        .text_size(10)
+        .text_color("#94a3b8"),
+      ),
+    )
+    .child(
+      @gpui.div()
+      .flex_col()
+      .gap(4)
+      .w_full()
+      .child(section_header("GEARBOX TOPOLOGY"))
+      .child(topo_row1)
+      .child(topo_row2),
+    )
+    .child(
+      @gpui.div()
+      .flex_col()
+      .gap(2)
+      .w_full()
+      .child(section_header("STAGE PARAMETERS"))
+      .child(render_params_section(state)),
+    )
+    .child(
+      @gpui.div()
+      .flex_col()
+      .gap(4)
+      .w_full()
+      .child(section_header("ACTUATOR OPTIONS"))
+      .child(opts_row),
+    )
+    .child(telemetry)
+    .child(
+      @gpui.div()
+      .flex_row()
+      .gap(6)
+      .w_full()
+      .pt(2)
+      .child(
+        @gpui.div()
+        .flex_row()
+        .grow(1.0)
+        .py(8)
+        .rounded(8)
+        .bg("#10b981")
+        .hover_bg("#059669")
+        .border(1, "#34d399")
+        .items_center()
+        .justify_center()
+        .cursor_pointer()
+        .on_click(fn(_) {
+          let suggested = "actuator-\{state.motor_preset}-\{state.kind_slug()}.step"
+          @gpui.new_path(request_id=SAVE_STEP_ID, suggested_name=suggested)
+        })
+        .child(
+          @gpui.text("Export STEP…")
+          .text_size(12)
+          .text_color("#022c22")
+          .font_weight(700),
+        ),
+      )
+      .child(
+        @gpui.div()
+        .flex_row()
+        .grow(1.0)
+        .py(8)
+        .rounded(8)
+        .bg("#1e293b")
+        .hover_bg("#334155")
+        .border(1, "#475569")
+        .items_center()
+        .justify_center()
+        .cursor_pointer()
+        .on_click(fn(_) {
+          let suggested = "actuator-\{state.motor_preset}-\{state.kind_slug()}-exploded.step"
+          @gpui.new_path(request_id=SAVE_EXPLODED_ID, suggested_name=suggested)
+        })
+        .child(
+          @gpui.text("Exploded STEP…")
+          .text_size(12)
+          .text_color("#e2e8f0")
+          .font_weight(600),
+        ),
+      ),
+    )
+
+  let transport_bar = @gpui.div()
+    .flex_row()
+    .gap(6)
+    .items_center()
+    .justify_center()
+    .child(
+      pill_button(
+        if state.playing {
+          "⏸ Pause"
+        } else {
+          "▶ Spin"
+        },
+        !state.playing,
+        fn() {
+          state.playing = !state.playing
+          if state.playing {
+            @gpui.after(16UL, ANIM_TIMER_ID)
+          }
+        },
+      ),
+    )
+    .child(
+      pill_button("0.5×", state.speed_mult == 0.5, fn() {
+        state.speed_mult = 0.5
+      }),
+    )
+    .child(
+      pill_button("1×", state.speed_mult == 1.0, fn() {
+        state.speed_mult = 1.0
+      }),
+    )
+    .child(
+      pill_button("2×", state.speed_mult == 2.0, fn() {
+        state.speed_mult = 2.0
+      }),
+    )
+    .child(
+      pill_button("↺ Reset", false, fn() { state.input_angle_rad = 0.0 }),
+    )
+
+  let main_pane = @gpui.div()
+    .flex_col()
+    .grow(1.0)
+    .h_full()
+    .p(16)
+    .gap(10)
+    .items_center()
+    .justify_center()
+    .bg("#020617")
+    .child(render_legend(state.kind))
+    .child(render_stage_canvas(state))
+    .child(transport_bar)
+    .child(
+      @gpui.div()
+      .flex_row()
+      .gap(8)
+      .items_center()
+      .justify_center()
+      .child(@gpui.text_view(state.status).text_size(11).text_color("#94a3b8"))
+      .child(
+        @gpui.div()
+        .flex_row()
+        .items_center()
+        .justify_center()
+        .px(8)
+        .py(3)
+        .rounded(6)
+        .bg("#1e293b")
+        .hover_bg("#334155")
+        .border(1, "#334155")
+        .cursor_pointer()
+        .on_click(fn(_) { @gpui.write_clipboard(state.status) })
+        .child(
+          @gpui.text("Copy")
+          .text_size(11)
+          .text_color("#cbd5e1")
+          .font_weight(600),
+        ),
+      ),
+    )
+
+  @gpui.div()
+  .flex_row()
+  .w_full()
+  .h_full()
+  .bg("#020617")
+  .child(sidebar)
+  .child(main_pane)
+}
+
+///|
+fn main {
+  let state = ActuatorState::new()
+  let args = @env.args()
+  let mut export_path = ""
+  let mut export_exploded = false
+  for i in 1..<args.length() {
+    if args[i] == "--kind" && i + 1 < args.length() {
+      match args[i + 1] {
+        "planetary" => state.kind = @components.GearboxStageKind::Planetary
+        "stepped" => state.kind = @components.GearboxStageKind::SteppedPlanetary
+        "wolfrom" => state.kind = @components.GearboxStageKind::Wolfrom
+        "cycloidal" => state.kind = @components.GearboxStageKind::Cycloidal
+        "harmonic" => state.kind = @components.GearboxStageKind::Harmonic
+        "flat-harmonic" =>
+          state.kind = @components.GearboxStageKind::FlatHarmonic
+        _ => ()
+      }
+    } else if args[i] == "--export-step" && i + 1 < args.length() {
+      export_path = args[i + 1]
+    } else if args[i] == "--export-exploded" && i + 1 < args.length() {
+      export_path = args[i + 1]
+      export_exploded = true
+    }
+  }
+  if export_path != "" {
+    let comp = state.build_component()
+    let step_text = if export_exploded {
+      comp.to_exploded_design().to_step_file()
+    } else {
+      comp.to_step_file()
+    }
+    @fs.write_string_to_file(export_path, step_text) catch {
+      _ => abort("Write failed for " + export_path)
+    }
+    println("Wrote " + export_path)
+    return
+  }
+  @gpui.after(16UL, ANIM_TIMER_ID)
+  @gpui.run(
+    fn() { render_view(state) },
+    fn(event) {
+      if event.type_ == "timer" && event.timer_id == ANIM_TIMER_ID {
+        if state.playing {
+          state.input_angle_rad = state.input_angle_rad +
+            0.035 * state.speed_mult
+          if state.input_angle_rad > 200.0 * @math.PI {
+            state.input_angle_rad = 0.0
+          }
+          @gpui.after(16UL, ANIM_TIMER_ID)
+        }
+      } else if event.type_ == "newPath" &&
+        (
+          event.request_id == SAVE_STEP_ID ||
+          event.request_id == SAVE_EXPLODED_ID
+        ) {
+        if event.cancelled || event.path == "" {
+          state.status = "Export cancelled"
+        } else {
+          let comp = state.build_component()
+          let step_text = if event.request_id == SAVE_EXPLODED_ID {
+            comp.to_exploded_design().to_step_file()
+          } else {
+            comp.to_step_file()
+          }
+          @fs.write_string_to_file(event.path, step_text) catch {
+            _ => {
+              state.status = "Write failed for " + event.path
+              return
+            }
+          }
+          state.status = "Exported STEP -> " + event.path
+        }
+      }
+    },
+    title="Actuator & Gearbox Studio",
+    width=990,
+    height=760,
+  )
+}

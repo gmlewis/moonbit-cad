@@ -173,9 +173,32 @@ the layer boundaries.
 | `moon run scripts/make-drawings -- build/<n>` | A3 drawing sheets. |
 | `moon run scripts/fea-check -- build/<n>` | Optional gmsh/CalculiX structural check. |
 | `./view-md.sh <file.md>` | Render Markdown to a self-contained HTML page. |
+| `./tools/actuator-studio/run.sh` | Launch the native GPUI Actuator & Gearbox Studio. |
 
 Validation and rendering helpers live in `scripts/`; the
 [External tools](#external-tools) section lists what each one needs.
+
+## Interactive Actuator & Gearbox Studio
+
+`tools/actuator-studio` is a native GPU-rendered interactive designer for
+`gmlewis/cad/components::motorized_gearbox` built with `gmlewis/gpui`. Choose
+among all 5 BLDC motor presets (`5010`, `5008`, `5208`, `5065`, `6354`), switch
+between all 6 gearbox topologies, tune stage parameters and actuator options
+(`1 Stage` / `2 Stages`, output hub, heat-set inserts, Moteus shroud), inspect
+live reduction ratio, efficiency, no-load RPM, and rated/peak output torque,
+and export assembled or exploded ISO 10303-21 STEP files directly:
+
+```bash
+./tools/actuator-studio/run.sh
+```
+
+| Planetary | Stepped Planetary |
+| :---: | :---: |
+| ![Planetary Gearbox](assets/actuator-planetary.gif) | ![Stepped Planetary Gearbox](assets/actuator-stepped.gif) |
+| **Wolfrom (3K) Differential** | **Cycloidal Drive** |
+| ![Wolfrom 3K Gearbox](assets/actuator-wolfrom.gif) | ![Cycloidal Drive](assets/actuator-cycloidal.gif) |
+| **Cup Harmonic (Strain-Wave)** | **Flat / Pancake Harmonic** |
+| ![Cup Harmonic Drive](assets/actuator-harmonic.gif) | ![Flat Harmonic Drive](assets/actuator-flat-harmonic.gif) |
 
 ## API documentation
 
