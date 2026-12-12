@@ -12,5 +12,5 @@ import {
 pkgtype(kind: "executable")
 
 options(
-  link: { "native": { "cc": "./mooncc.sh" } },
+  link: { "native": { "cc": ".mooncakes/gmlewis/gpui/tools/mooncc.sh" } },
 )
