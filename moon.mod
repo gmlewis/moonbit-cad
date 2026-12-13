@@ -1,10 +1,10 @@
 name = "gmlewis/cad"
 
-version = "0.2.56"
+version = "0.2.57"
 
 import {
-  "gmlewis/step@0.2.39",
-  "gmlewis/urdf@0.2.39",
+  "gmlewis/step@0.2.40",
+  "gmlewis/urdf@0.2.40",
   "moonbitlang/async@0.22.11",
 }
 

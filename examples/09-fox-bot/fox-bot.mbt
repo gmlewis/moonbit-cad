@@ -1973,15 +1973,7 @@ pub async fn run_cli() -> Unit {
   ) catch {
     _ => None
   }
-  let tire_mount_eval : String? = match @step_motion.measured_tire_mount() {
-    Ok(comp) => Some(comp.to_step_evaluated()) catch { _ => None }
-    Err(_) => None
-  }
-  let robot = fox_bot(
-    params~,
-    moteus_step=moteus_text,
-    tire_mount_step=tire_mount_eval,
-  )
+  let robot = fox_bot(params~, moteus_step=moteus_text, tire_mount_step=None)
   let joint_positions = params.pose_positions()
   if args.flag("explode") {
     let exp_design = robot.to_exploded_design(

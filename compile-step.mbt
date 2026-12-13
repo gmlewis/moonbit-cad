@@ -546,13 +546,44 @@ pub fn Component::to_design(
 }
 
 ///|
-/// Exports the posed design as a flat STEP file.
+fn design_has_csg_boolean(design : @step_cad.Design) -> Bool {
+  for node in design.nodes() {
+    match node.shape {
+      @step_cad.Shape::Difference(_) | @step_cad.Shape::Union(_) => return true
+      _ => ()
+    }
+  }
+  false
+}
+
+///|
+/// Exports the posed design as a STEP file with native ISO 10303-21
+/// `CSG_SOLID` / `BOOLEAN_RESULT` trees whenever booleans are present (zero
+/// external CAD kernel calls; evaluated natively by SolidCraft on load).
+pub fn Component::to_csg_step(
+  self : Component,
+  joint_positions~ : Map[String, Double] = Map([]),
+  cap~ : @step_common.DetailLevel? = None,
+) -> String {
+  self.to_design(joint_positions~, cap~).to_csg_step()
+}
+
+///|
+/// Exports the posed design as a STEP file. Automatically emits native STEP
+/// `CSG_SOLID` / `BOOLEAN_RESULT` trees (`to_csg_step()`) when the design
+/// contains boolean operations so external CAD kernels such as SolidCraft
+/// evaluate them on load without calling any CAD kernel during export.
 pub fn Component::to_step_file(
   self : Component,
   joint_positions~ : Map[String, Double] = Map([]),
   cap~ : @step_common.DetailLevel? = None,
 ) -> String {
-  self.to_design(joint_positions~, cap~).to_step_file()
+  let design = self.to_design(joint_positions~, cap~)
+  if design_has_csg_boolean(design) {
+    design.to_csg_step()
+  } else {
+    design.to_step_file()
+  }
 }
 
 ///|

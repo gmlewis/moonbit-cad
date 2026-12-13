@@ -72,14 +72,13 @@ The `cad` package follows an **intent-based architecture**. Do not revert to eag
      box. This
      is placement, not a kernel: do not expect trimming or repair of imported
      geometry.
-   - **Boolean-cut parts need the evaluated solid in assemblies:** the nominal
-     flat writer does not trim, so a boolean-cut part (for example a printed
-     plate with cutouts) appears solid in assembled/exploded STEP exports.
-     Evaluate it with OCCT (`Component::to_step_evaluated()`) and import the
-     result with `@cad.BodyPart::imported_step` so the exported STEP carries
-     the trimmed solid; see `examples/01_motorized_wheel/main.mbt`. Keep the
-     nominal component for the printable/evaluated exports and the evaluated
-     solid for the assembly/exploded views.
+   - **Never call external CAD kernels during STEP output:** do not invoke OCCT
+     (`to_step_evaluated()`, `eval_boolean_component()`, or `csg_eval.py`) from
+     MoonBit STEP export paths. Use `Design::to_csg_step()` /
+     `Component::to_csg_step()` (or `Component::to_step_file()`, which
+     automatically emits native STEP `CSG_SOLID` / `BOOLEAN_RESULT` trees when
+     booleans are present) so exports stay sub-second and external CAD kernels
+     such as SolidCraft evaluate booleans natively on load.
    - **Mate connectors snap to contact planes:** put each mate's origin on the
      face or end of the feature it represents (a bore's mouth, a shaft's tip, a
      plane's contact face) with zero offset/twist, so `merge_rigid()` or a CAD

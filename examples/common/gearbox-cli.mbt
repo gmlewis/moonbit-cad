@@ -475,40 +475,13 @@ async fn build_gearbox_component_with_cache(
         abort("")
       }
     }
-    let mount_eval = mount_step.to_step_evaluated() catch {
-      @step_cad.CsgEvalError(msg) => {
-        @cli.eprintln("error: could not evaluate the tire mount: " + msg)
-        abort("")
-      }
-      _ => {
-        @cli.eprintln("error: could not evaluate the tire mount")
-        abort("")
-      }
-    }
     let nominal_mount = @cad.Component::from_step_component(
       "tire_mount",
       mount_step,
       density=@urdf.Density::carbon_fiber(),
       part=Some(mount_part),
     )
-    let eval_body = @cad.BodyPart::imported_step(
-      "tire_mount_tire-mount",
-      mount_eval,
-      source="TIRE-MOUNT-86.3 (OCCT-evaluated)",
-      density=@urdf.Density::carbon_fiber(),
-      color=@step_cad.Rgb::new(0.68, 0.42, 0.12),
-      part=Some(mount_part),
-    )
-    // Keep the analytical Difference inertial computed before OCCT export.
-    let kept_inertial = if nominal_mount.bodies.length() > 0 {
-      nominal_mount.bodies[0].inertial
-    } else {
-      eval_body.inertial
-    }
-    let mount = {
-      ..nominal_mount,
-      bodies: [{ ..eval_body, inertial: kept_inertial, }],
-    }.attach(
+    let mount = nominal_mount.attach(
       "tire_joint",
       parent_mate="hub-post",
       wheel,
@@ -542,7 +515,8 @@ async fn build_gearbox_component_with_cache(
   let links_text = @fs.read_file(config.links_path).text() catch { _ => "" }
 
   //
-  let evaluated = eval_boolean_component_cached(assembly, bool_cache)
+  let _ = bool_cache
+  let evaluated = assembly
     .with_supplier_links(@cad.parse_supplier_links(links_text))
     .with_param("exploded_view", "exploded.step")
   (evaluated, stage_specs, motor_source, preset)
@@ -763,9 +737,8 @@ pub async fn run_gearbox_cli(defaults : GearboxConfig) -> Unit {
             motor_source~,
             detail~,
           )
-          let cart_comp = eval_boolean_component_cached(raw_cart, bool_cache)
           @step_cad.write_text_file(
-            @cad.orient_print_design(cart_comp.to_design()).to_step_file(),
+            @cad.orient_print_design(raw_cart.to_design()).to_csg_step(),
             Some(dir + "/printable/MG-STAGE\{k + 1}-CARTRIDGE.step"),
           )
         }

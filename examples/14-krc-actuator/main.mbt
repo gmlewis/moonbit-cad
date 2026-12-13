@@ -3360,10 +3360,8 @@ async fn main {
 
   let positions : Map[String, Double] = Map([])
 
-  // The eccentric shaft is real CSG (ten unioned cylinders minus the stepped
-  // M3 passages). Evaluate it with OCCT so every exported STEP, URDF and glTF
-  // artifact carries the trimmed solid instead of the nominal boolean faces.
-  assembly = @common.eval_boolean_component(assembly)
+  // Native STEP CSG (`to_csg_step()`) preserves boolean trees without calling
+  // external CAD kernels during STEP output; SolidCraft evaluates them on load.
 
   @common.write_output(
     assembly,

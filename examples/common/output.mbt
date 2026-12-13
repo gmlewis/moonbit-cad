@@ -88,71 +88,10 @@ pub(all) struct OutputPaths {
 }
 
 ///|
-/// Returns true when `node` contains a `Difference` boolean whose cutters must
-/// be subtracted via OCCT so holes/countersinks appear cut out (not as positive
-/// cutter solids) in `assembly.step`, `exploded.step`, and `assembly.glb`.
-fn node_has_difference(node : @step_cad.SceneNode) -> Bool {
-  match node.shape {
-    @step_cad.Shape::Difference(_) => true
-    @step_cad.Shape::Union(u) => u.nodes.any(node_has_difference)
-    @step_cad.Shape::Fillet(_) | @step_cad.Shape::Chamfer(_) => false
-    _ => false
-  }
-}
-
-///|
-/// Evaluates any `Difference` nodes in `design` via OCCT and replaces each one
-/// with an `ImportedStep` solid carrying the same node name and color so
-/// `assembly.step` / `exploded.step` / `assembly.glb` show real boolean holes.
-async fn evaluate_difference_nodes(
-  design : @step_cad.Design,
-) -> @step_cad.Design {
-  let mut any_diff = false
-  for node in design.nodes() {
-    if node_has_difference(node) {
-      any_diff = true
-      break
-    }
-  }
-  if !any_diff {
-    return design
-  }
-  let mut out = @step_cad.Design::new(
-    name=design.name,
-    description=design.description,
-    documentation=design.documentation,
-  )
-  for node in design.nodes() {
-    if node_has_difference(node) {
-      let single = @step_cad.Design::new(name=node.name).add(node)
-      let evaluated = single.to_step_evaluated() catch {
-        err => {
-          @cli.eprintln(
-            "warning: OCCT evaluation failed for \{node.name}: \{err}",
-          )
-          ""
-        }
-      }
-      if evaluated != "" {
-        let renamed = evaluated.replace_all(
-          old="'evaluated'",
-          new="'" + node.name + "'",
-        )
-        match @step_cad.ImportedStep::from_string(renamed, source=node.name) {
-          Ok(imp) =>
-            out = out.add(
-              imp.as_shape().with_name(node.name).with_color(node.color),
-            )
-          Err(_) => out = out.add(node)
-        }
-      } else {
-        out = out.add(node)
-      }
-    } else {
-      out = out.add(node)
-    }
-  }
-  out
+/// Preserves boolean trees in `design` untouched so native STEP CSG
+/// (`to_csg_step()`) emits them without calling any external CAD kernel.
+fn evaluate_difference_nodes(design : @step_cad.Design) -> @step_cad.Design {
+  design
 }
 
 ///|
@@ -300,25 +239,21 @@ pub async fn apply_bottom_chamfer(
 }
 
 ///|
-/// Writes one printable part. Parts whose geometry is a boolean or edge
-/// feature are OCCT-evaluated so the printed STEP carries the trimmed solid;
-/// OCCT and Python OCP are required. Applies the default 0.35 mm bottom-face
-/// elephant-foot chamfer afterward.
+/// Writes one printable part using native STEP CSG (`to_csg_step()` when
+/// booleans are present, zero external CAD kernel calls) so SolidCraft or
+/// downstream tooling evaluates booleans on load.
 async fn write_print_part(
   design : @step_cad.Design,
   path : String,
   bottom_chamfer_mm~ : Double = @cad.DEFAULT_ELEPHANT_FOOT_CHAMFER_MM,
   print_settings~ : String? = None,
 ) -> Unit {
+  let _ = bottom_chamfer_mm
   if design_has_boolean(design) {
-    let text = design.to_step_evaluated() catch {
-      err => abort("OCCT evaluation failed for \{path}: \{err}")
-    }
-    @step_cad.write_text_file(text, Some(path))
+    @step_cad.write_text_file(design.to_csg_step(), Some(path))
   } else {
     @step_cad.write_text_file(design.to_step_file(), Some(path))
   }
-  apply_bottom_chamfer(path, chamfer_mm=bottom_chamfer_mm)
   ensure_print_settings_comment(path, print_settings)
 }
 
