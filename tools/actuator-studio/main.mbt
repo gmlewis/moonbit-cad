@@ -1710,7 +1710,7 @@ fn render_view(state : ActuatorState) -> @gpui.Node {
   let kt = @components.bldc_torque_constant(motor)
   let rated_nm = kt * motor.current_rated_a * ratio_mag * total_eff
   let peak_nm = kt * motor.current_peak_a * ratio_mag * total_eff
-  let is_pip = stages[0].is_print_in_place_cartridge()
+  let is_pip = state.supports_elbows() && state.num_elbows > 0
 
   // Motor preset buttons
   let motor_row = @gpui.div().flex_row().gap(4).w_full()

@@ -696,7 +696,8 @@ fn render_wolfrom_paths(
     ),
   )
 
-  // N Compound Planets (emerald)
+  // N Compound Planets: Tier 1 (module m, emerald, meshes with sun & fixed ring)
+  // + Tier 2 (module m2, teal, meshes with the amber output ring).
   let p_bore = (m * (zp.to_double() / 2.0 - 1.25) * 0.42).max(1.5)
   for i in 0..<n {
     let a = 2.0 * @math.PI * i.to_double() / n.to_double() + carrier_a
@@ -715,8 +716,22 @@ fn render_wolfrom_paths(
         20.0,
         p_rot,
         scale,
-        fill="#16a34a55",
-        stroke="#4ade80ee",
+        fill="#16a34a44",
+        stroke="#4ade80aa",
+        width=1.4,
+      ),
+    )
+    paths.push(
+      external_gear_path(
+        px,
+        py,
+        m2,
+        zp,
+        20.0,
+        p_rot,
+        scale,
+        fill="#0d948855",
+        stroke="#2dd4bfee",
         width=1.6,
       ),
     )
@@ -725,9 +740,9 @@ fn render_wolfrom_paths(
         px,
         py,
         p_bore * scale,
-        m * zp.to_double() * 0.4 * scale,
+        m2 * zp.to_double() * 0.4 * scale,
         p_rot,
-        "#86efacdd",
+        "#99f6e4dd",
         width=2.0,
       ),
     )
@@ -737,14 +752,14 @@ fn render_wolfrom_paths(
         py,
         p_bore * scale,
         fill="#070b14",
-        stroke="#4ade80cc",
+        stroke="#2dd4bfcc",
         width=1.4,
         segs=24,
       ),
     )
   }
 
-  // Output ring teeth, on top of the planets that drive them.
+  // Output ring teeth (module m2, transparent interior), meshing with teal Tier-2 planets.
   paths.push(
     internal_ring_teeth_path(
       cx,
@@ -754,7 +769,7 @@ fn render_wolfrom_paths(
       20.0,
       r2_phase + out_a,
       scale,
-      fill="#f59e0b44",
+      fill="#00000000",
       stroke="#fbbf24ee",
       width=1.6,
     ),
