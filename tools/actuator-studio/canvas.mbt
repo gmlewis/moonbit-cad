@@ -418,7 +418,7 @@ fn render_stepped_paths(
     ring_phase_in_pitches = ring_phase_in_pitches + 1.0
   }
   // This is the exported ring's own phase: its tooth 0 sits this far round,
-  // and the drawing's ring outline centres a tooth on its rotation too.
+  // and the drawing's ring outline centers a tooth on its rotation too.
   let ring_rot = ring_pitch * (ring_phase_in_pitches + 0.5)
 
   // Fixed ring (cyan, rear plane engaging teal Tier-2)
@@ -1279,6 +1279,98 @@ fn stage_paths(state : ActuatorState, paths : Array[@gpui.CanvasPath]) -> Unit {
     @components.GearboxStageKind::FlatHarmonic =>
       render_harmonic_paths(state, true, paths)
   }
+}
+
+///|
+fn hex_nibble(c : Int32) -> Int32 {
+  if c >= '0'.to_int() && c <= '9'.to_int() {
+    c - '0'.to_int()
+  } else if c >= 'a'.to_int() && c <= 'f'.to_int() {
+    10 + (c - 'a'.to_int())
+  } else if c >= 'A'.to_int() && c <= 'F'.to_int() {
+    10 + (c - 'A'.to_int())
+  } else {
+    15
+  }
+}
+
+///|
+fn svg_color_and_opacity(hex : String) -> (String, String) {
+  if hex == "" {
+    return ("none", "")
+  }
+  if hex.length() == 9 && hex.has_prefix("#") {
+    let rgb = String::unsafe_substring(hex, start=0, end=7)
+    let alpha = hex_nibble(hex[7].to_int()) * 16 + hex_nibble(hex[8].to_int())
+    let op = (alpha.to_double() / 255.0).to_string()
+    (rgb, op)
+  } else {
+    (hex, "")
+  }
+}
+
+///|
+/// Renders the current stage animation frame as a standalone SVG document.
+fn canvas_to_svg(state : ActuatorState) -> String {
+  let paths : Array[@gpui.CanvasPath] = []
+  add_crosshairs(paths)
+  stage_paths(state, paths)
+  let sz = CANVAS_SIZE.to_double()
+  let buf = StringBuilder()
+  buf.write_string(
+    "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"\{CANVAS_SIZE}\" height=\"\{CANVAS_SIZE}\" viewBox=\"0 0 \{CANVAS_SIZE} \{CANVAS_SIZE}\">\n",
+  )
+  buf.write_string(
+    "  <rect width=\"\{CANVAS_SIZE}\" height=\"\{CANVAS_SIZE}\" fill=\"#070b14\"/>\n",
+  )
+  for p in paths {
+    let d = StringBuilder()
+    for cmd in p.commands {
+      match cmd {
+        @json.Json::Array(arr) =>
+          if arr.length() >= 1 {
+            match arr[0] {
+              @json.Json::String("move") =>
+                if arr.length() >= 3 {
+                  match (arr[1], arr[2]) {
+                    (@json.Json::Number(x, ..), @json.Json::Number(y, ..)) =>
+                      d.write_string("M\{x * sz} \{y * sz} ")
+                    _ => ()
+                  }
+                }
+              @json.Json::String("line") =>
+                if arr.length() >= 3 {
+                  match (arr[1], arr[2]) {
+                    (@json.Json::Number(x, ..), @json.Json::Number(y, ..)) =>
+                      d.write_string("L\{x * sz} \{y * sz} ")
+                    _ => ()
+                  }
+                }
+              @json.Json::String("close") => d.write_string("Z ")
+              _ => ()
+            }
+          }
+        _ => ()
+      }
+    }
+    let (fill_c, fill_op) = svg_color_and_opacity(p.fill)
+    let (stroke_c, stroke_op) = svg_color_and_opacity(p.stroke)
+    buf.write_string("  <path d=\"\{d.to_string()}\" fill=\"\{fill_c}\"")
+    if fill_op != "" {
+      buf.write_string(" fill-opacity=\"\{fill_op}\"")
+    }
+    buf.write_string(" stroke=\"\{stroke_c}\" stroke-width=\"\{p.width}\"")
+    if stroke_op != "" {
+      buf.write_string(" stroke-opacity=\"\{stroke_op}\"")
+    }
+    if p.dash.length() > 0 {
+      let da = p.dash.map(fn(v) { v.to_string() }).join(",")
+      buf.write_string(" stroke-dasharray=\"\{da}\"")
+    }
+    buf.write_string("/>\n")
+  }
+  buf.write_string("</svg>\n")
+  buf.to_string()
 }
 
 ///|

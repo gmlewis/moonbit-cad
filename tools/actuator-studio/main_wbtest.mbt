@@ -127,28 +127,7 @@ test "recommended actuators build" {
 }
 
 ///|
-test "zz dump animation paths" {
-  let state = ActuatorState::new()
-  let kinds = [
-    ("stepped", @components.GearboxStageKind::SteppedPlanetary),
-    ("wolfrom", @components.GearboxStageKind::Wolfrom),
-    ("planetary", @components.GearboxStageKind::Planetary),
-  ]
-  for entry in kinds {
-    let (name, kind) = entry
-    state.kind = kind
-    state.input_angle_rad = 0.7
-    let paths : Array[@gpui.CanvasPath] = []
-    stage_paths(state, paths)
-    let lines = paths.map(fn(p) {
-      "\{p.fill}|\{p.stroke}|\{@json.Json::array(p.commands).stringify()}"
-    })
-    @fs.write_string_to_file("/tmp/hbprobe/win/\{name}.txt", lines.join("\n"))
-  }
-}
-
-///|
-test "exploded and gearbox-only exports differ from the assembled one" {
+test "exploded and gearbox-only exports handle herringbone, bearings, and flush output hub" {
   let state = ActuatorState::new()
   let kinds = [
     @components.GearboxStageKind::Planetary,
@@ -158,21 +137,93 @@ test "exploded and gearbox-only exports differ from the assembled one" {
     @components.GearboxStageKind::Harmonic,
     @components.GearboxStageKind::FlatHarmonic,
   ]
-  // One actuator per type is built, and the checks work on its part list.
   for k in kinds {
     state.kind = k
+    state.num_elbows = 4
     let design = state.build_component().to_design()
     let assembled = design.nodes()
-    // Every part is placed in the exploded stack, and the parts are moved.
-    let exploded = match explode_design(design) {
+    let herringbone_pip = state.supports_elbows() && state.num_elbows > 0
+    // Output transmission plate is flush: no obstructing collar above it, and
+    // the output shaft does not protrude past the output plate's top face.
+    assert_false(
+      assembled.any(fn(n) { n.name.contains("output_hub_collar") }),
+      msg="obstructing collar found on \{state.kind_slug()}",
+    )
+    let mut hub_top = -1.0e9
+    let mut shaft_top = -1.0e9
+    for n in assembled {
+      let (_, _, _, _, _, z1) = n.bounding_box()
+      if n.name.contains("output_hub_body") && z1 > hub_top {
+        hub_top = z1
+      }
+      if n.name.contains("output_shaft") && z1 > shaft_top {
+        shaft_top = z1
+      }
+    }
+    assert_true(
+      hub_top >= shaft_top,
+      msg="output shaft (\{shaft_top}) protrudes above output hub (\{hub_top}) for \{state.kind_slug()}",
+    )
+    let assembled_tz : Map[String, Double] = Map([])
+    for n in assembled {
+      assembled_tz.set(n.name, n.tz)
+    }
+    // Every part is placed in the exploded stack, and external bearings always
+    // explode away from 3D-printed parts with dashed CAD insertion lines.
+    let exploded = match explode_design(design, herringbone_pip~) {
       Ok(d) => d.nodes()
       Err(why) => fail("exploded view of \{state.kind_slug()}: " + why)
     }
-    assert_eq(exploded.length(), assembled.length())
     assert_true(
-      exploded.any(fn(n) { n.tz != 0.0 }),
-      msg="no part moved in the exploded view of \{state.kind_slug()}",
+      exploded.any(fn(n) { n.name.contains("insertion_line_") }),
+      msg="missing dashed bearing insertion lines for \{state.kind_slug()}",
     )
+    for n in exploded {
+      let dz = n.tz - assembled_tz.get(n.name).unwrap_or(0.0)
+      if n.name.contains("_bearing") {
+        assert_true(
+          dz > 0.0,
+          msg="bearing \{n.name} did not explode for \{state.kind_slug()} (dz=\{dz})",
+        )
+      }
+      if herringbone_pip &&
+        (
+          n.name.contains("_sun") ||
+          n.name.contains("_planet") ||
+          n.name.contains("wolfrom_planet")
+        ) &&
+        !n.name.contains("bearing") {
+        assert_true(
+          dz.abs() < 1.0e-9,
+          msg="print-in-place herringbone gear \{n.name} should not explode (dz=\{dz})",
+        )
+      }
+    }
+    // Straight involute gears (num_elbows == 0) DO explode axially out of the ring.
+    if state.supports_elbows() {
+      state.num_elbows = 0
+      let straight_design = state.build_component().to_design()
+      let straight_tz : Map[String, Double] = Map([])
+      for n in straight_design.nodes() {
+        straight_tz.set(n.name, n.tz)
+      }
+      let straight_exploded = match
+        explode_design(straight_design, herringbone_pip=false) {
+        Ok(d) => d.nodes()
+        Err(why) =>
+          fail("straight exploded view of \{state.kind_slug()}: " + why)
+      }
+      assert_true(
+        straight_exploded.any(fn(n) {
+          let dz = n.tz - straight_tz.get(n.name).unwrap_or(0.0)
+          (n.name.contains("_sun") || n.name.contains("_planet")) &&
+          !n.name.contains("bearing") &&
+          dz > 0.0
+        }),
+        msg="straight gears did not explode for \{state.kind_slug()}",
+      )
+      state.num_elbows = 4
+    }
     // The gear train is a strict subset of the actuator: stages only.
     let gearbox = gearbox_of(design).nodes()
     assert_true(

@@ -1,8 +1,29 @@
 # Actuator & Gearbox Studio
 
 A native GPU-rendered (gpui) interactive designer for motorized gearbox
-actuators. "Export STEP…" writes the STEP file; "Export MBT…" writes a
-standalone MoonBit program that regenerates it.
+actuators.
+
+## Exports
+
+- **Export STEP…** writes the assembled actuator STEP file (with a flush,
+  unobstructed output transmission plate clamped radially onto the shaft).
+- **Exploded STEP…** writes an axially exploded view of the actuator.
+  Print-in-place herringbone gear cartridges (`num_elbows > 0` for Planetary,
+  Stepped, and Wolfrom) remain intact inside their casing ring, while external
+  manufactured bearings always explode away from the 3D-printed parts with
+  dashed CAD insertion lines.
+- **Gearbox Only STEP…** writes just the gear train of each stage without the
+  casing, motor, bearings, or fasteners.
+- **Export MBT…** writes a standalone MoonBit program that regenerates the
+  same assembled STEP file.
+
+Headless CLI exports are also supported:
+
+```
+./run.sh --export-step <file.step>
+./run.sh --export-exploded <file-exploded.step>
+./run.sh --export-gearbox <file-gearbox.step>
+```
 
 ## Prerequisites
 

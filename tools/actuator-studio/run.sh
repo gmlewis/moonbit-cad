@@ -42,4 +42,4 @@ cat >"$APP/Contents/Info.plist" <<'PLIST'
 </plist>
 PLIST
 
-exec "$APP/Contents/MacOS/actuator_studio" --repo-root "$REPO_ROOT"
+exec "$APP/Contents/MacOS/actuator_studio" --repo-root "$REPO_ROOT" "$@"

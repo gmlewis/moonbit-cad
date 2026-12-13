@@ -384,31 +384,139 @@ fn ActuatorState::current_ratio(self : ActuatorState) -> Double {
 }
 
 ///|
+/// Extracts the canonical bearing key prefix (up through `_bearing`) so all
+/// sub-bodies of one bearing (races, balls, flange) produce a single dashed
+/// insertion line.
+fn bearing_group_key(name : String) -> String {
+  let parts = name.split("_bearing").collect()
+  if parts.length() >= 2 {
+    parts[0].to_owned() + "_bearing"
+  } else {
+    name
+  }
+}
+
+///|
+/// Vertical dashed CAD insertion line segments along `(cx, cy)` from `z_start`
+/// to `z_end`, showing how an external manufactured bearing presses into its
+/// 3D-printed seat.
+fn bearing_insertion_dashes(
+  key : String,
+  cx : Double,
+  cy : Double,
+  z_start : Double,
+  z_end : Double,
+) -> Array[@step_cad.SceneNode] {
+  let out : Array[@step_cad.SceneNode] = []
+  let lo = if z_start < z_end { z_start } else { z_end }
+  let hi = if z_start < z_end { z_end } else { z_start }
+  let span = hi - lo
+  if span < 5.0 {
+    return out
+  }
+  let margin = 2.0
+  let dash = 4.0
+  let gap = 3.0
+  let mut s = lo + margin
+  let mut i = 0
+  while s + dash <= hi - margin {
+    out.push(
+      @step_cad.Cylinder::new(0.7, dash)
+      .with_name("insertion_line_\{key}_\{i}")
+      .with_color(@step_cad.Rgb::new(0.32, 0.36, 0.44))
+      .translate(x=cx, y=cy, z=s),
+    )
+    s = s + dash + gap
+    i = i + 1
+  }
+  out
+}
+
+///|
 /// The actuator with its parts separated along the actuator axis, as a stack
-/// around the casing and fixed ring: sun and planets, then the carrier, the
-/// output bearing and the output cap above them; the motor cap, rotor and
-/// stator below. `Err` names the parts the stack has no place for.
+/// around the casing and fixed ring:
+/// - When `herringbone_pip` is true, the interlocking herringbone sun and
+///   planet gears stay anchored inside the casing/ring cartridge (they are
+///   3D-printed in place and cannot slide out axially).
+/// - External manufactured bearings (planet bearings and output bearing) are
+///   always exploded away from the 3D-printed parts with dashed CAD insertion
+///   lines showing assembly order.
+/// - Above the anchor: gears (straight / cycloidal / harmonic only), planet
+///   bearings, carrier, output cap, output bearing, and output hub; below:
+///   motor cap, rotor, and stator.
 fn explode_design(
   design : @step_cad.Design,
+  herringbone_pip~ : Bool = false,
 ) -> Result[@step_cad.Design, String] {
+  let nodes = design.nodes()
   let gear = [
     "_sun", "_planet", "wolfrom_planet", "eccentric_cam", "cycloid_disk", "wave_gen",
     "flexspline",
   ]
-  let carrier = ["_carrier_", "out_pin", "output_hub"]
+  let carrier = ["_carrier_", "out_pin"]
   // Every part name starts with "actuator_studio_casing_", so the fixed
   // housing parts are named precisely rather than by the word "casing".
-  let stack = @cad.ExplodeStack::z_axis(anchor="casing_shell", gap_mm=16.0)
+  // Casing heat-set inserts use "_top_insert" / "_bottom_insert" so the
+  // output hub's radial inserts stay with the output hub layer.
+  let mut stack = @cad.ExplodeStack::z_axis(anchor="casing_shell", gap_mm=16.0)
     .with_anchor("casing_sleeve")
-    .with_anchor("_flange")
+    .with_anchor("_top_flange")
+    .with_anchor("_bottom_flange")
     .with_anchor("_ring")
-    .with_anchor("insert_")
-    .group(@cad.ExplodeLayer::new(label="gears", patterns=gear))
-    .group(@cad.ExplodeLayer::new(label="carrier", patterns=carrier))
+    .with_anchor("_top_insert")
+    .with_anchor("_bottom_insert")
+    .with_anchor("motor_housing")
+  if herringbone_pip {
+    for n in nodes {
+      let is_hb_gear = (
+          n.name.contains("_sun") ||
+          n.name.contains("_planet") ||
+          n.name.contains("wolfrom_planet")
+        ) &&
+        !n.name.contains("bearing")
+      if is_hb_gear {
+        stack = stack.with_anchor_exact(n.name)
+      }
+    }
+  } else {
+    stack = stack.group(
+      @cad.ExplodeLayer::new(label="gears", patterns=gear).with_predicate(fn(
+        n,
+      ) {
+        !n.name.contains("bearing")
+      }),
+    )
+  }
+  if nodes.any(fn(n) {
+      n.name.contains("_planet") && n.name.contains("bearing")
+    }) {
+    stack = stack.group(
+      @cad.ExplodeLayer::new(label="planet bearings", patterns=["_planet"]).with_predicate(fn(
+          n,
+        ) {
+          n.name.contains("bearing")
+        },
+      ),
+    )
+  }
+  stack = stack
+    .group(
+      @cad.ExplodeLayer::new(label="carrier", patterns=carrier).with_predicate(fn(
+        n,
+      ) {
+        !n.name.contains("output_hub")
+      }),
+    )
+    .group(@cad.ExplodeLayer::new(label="output cap", patterns=["output_cap"]))
     .group(
       @cad.ExplodeLayer::new(label="output bearing", patterns=["output_bearing"]),
     )
-    .group(@cad.ExplodeLayer::new(label="output cap", patterns=["output_cap"]))
+  if nodes.any(fn(n) { n.name.contains("output_hub") }) {
+    stack = stack.group(
+      @cad.ExplodeLayer::new(label="output hub", patterns=["output_hub"]),
+    )
+  }
+  stack = stack
     .group(
       @cad.ExplodeLayer::new(label="motor cap", patterns=["motor_cap"]).with_side(
         @cad.ExplodeSide::Below,
@@ -426,14 +534,61 @@ fn explode_design(
     )
   let diagnostics = stack.diagnostics(design)
   if !diagnostics.is_ok() {
+    let empty_names = diagnostics.empty_layers.map(fn(e) { e.1 }).join(", ")
     return Err(
       "parts not placed in the stack: " +
       diagnostics.unmatched.join(", ") +
-      "; layers matching no part: \{diagnostics.empty_layers.length()}",
+      "; empty layers: " +
+      empty_names,
     )
   }
-  let exploded = stack.apply(design) catch {
+  let offsets_list = stack.offsets(design) catch {
     _ => return Err("the stack could not be laid out")
+  }
+  let offset_map : Map[String, Double] = Map([])
+  for entry in offsets_list {
+    let (name, (_, _, dz)) = entry
+    offset_map.set(name, dz)
+  }
+  let mut exploded = stack.apply(design) catch {
+    _ => return Err("the stack could not be laid out")
+  }
+  // Compute one dashed CAD insertion line per external manufactured bearing,
+  // running from the bearing's host seat (planet gear or output cap) to the
+  // exploded bearing's bottom face.
+  let mut output_cap_dz = 0.0
+  for n in nodes {
+    if n.name.contains("output_cap") {
+      output_cap_dz = offset_map.get(n.name).unwrap_or(0.0)
+      break
+    }
+  }
+  let seen_bearings : Map[String, Bool] = Map([])
+  for n in nodes {
+    if !n.name.contains("_bearing") || n.name.contains("_flange") {
+      continue
+    }
+    let key = bearing_group_key(n.name)
+    if seen_bearings.get(key).unwrap_or(false) {
+      continue
+    }
+    seen_bearings.set(key, true)
+    let (x0, x1, y0, y1, z0, z1) = n.bounding_box()
+    let cx = (x0 + x1) / 2.0
+    let cy = (y0 + y1) / 2.0
+    let bearing_dz = offset_map.get(n.name).unwrap_or(0.0)
+    let host_dz = if n.name.contains("output_bearing") {
+      output_cap_dz
+    } else {
+      // Planet bearing host is the matching planet gear body (prefix before "_bearing").
+      let host_name = key.split("_bearing").collect()[0].to_owned()
+      offset_map.get(host_name).unwrap_or(0.0)
+    }
+    let z_seat = z1 + host_dz
+    let z_bearing_bottom = z0 + bearing_dz
+    for dash in bearing_insertion_dashes(key, cx, cy, z_seat, z_bearing_bottom) {
+      exploded = exploded.add(dash)
+    }
   }
   Ok(exploded)
 }
@@ -441,7 +596,10 @@ fn explode_design(
 ///|
 /// STEP text of the exploded actuator.
 fn ActuatorState::exploded_step(self : ActuatorState) -> Result[String, String] {
-  explode_design(self.build_component().to_design()).map(fn(design) {
+  let herringbone_pip = self.supports_elbows() && self.num_elbows > 0
+  explode_design(self.build_component().to_design(), herringbone_pip~).map(fn(
+    design,
+  ) {
     design.to_step_file()
   })
 }
@@ -508,6 +666,9 @@ fn ActuatorState::build_component(self : ActuatorState) -> @cad.Component {
     preset=self.motor_preset,
     stages=self.stages(),
     output_hub=self.output_hub,
+    output_hub_thickness_mm=10.0,
+    output_free_length_mm=0.0,
+    tire_mount_flush=true,
     heat_set_inserts=self.heat_set_inserts,
     moteus_shroud=self.moteus_shroud,
   )
@@ -625,6 +786,9 @@ fn ActuatorState::to_mbt_program(self : ActuatorState) -> String {
     "    preset=\"\{self.motor_preset}\",",
     "    stages=\{stages_src},",
     "    output_hub=\{self.output_hub},",
+    "    output_hub_thickness_mm=10.0,",
+    "    output_free_length_mm=0.0,",
+    "    tire_mount_flush=true,",
     "    heat_set_inserts=\{self.heat_set_inserts},",
     "    moteus_shroud=\{self.moteus_shroud},",
     "  )",
@@ -1807,116 +1971,128 @@ fn render_view(state : ActuatorState) -> @gpui.Node {
     .child(telemetry)
     .child(
       @gpui.div()
-      .flex_row()
+      .flex_col()
       .gap(6)
       .w_full()
       .pt(2)
       .child(
         @gpui.div()
         .flex_row()
-        .grow(1.0)
-        .py(8)
-        .rounded(8)
-        .bg("#1e293b")
-        .hover_bg("#334155")
-        .border(1, "#475569")
-        .items_center()
-        .justify_center()
-        .cursor_pointer()
-        .on_click(fn(_) {
-          let suggested = "actuator-\{state.motor_preset}-\{state.kind_slug()}.mbt"
-          @gpui.new_path(
-            request_id=SAVE_MBT_ID,
-            directory=state.repo_dir,
-            suggested_name=suggested,
-          )
-        })
+        .gap(6)
+        .w_full()
         .child(
-          @gpui.text("Export MBT…")
-          .text_size(12)
-          .text_color("#e2e8f0")
-          .font_weight(600),
+          @gpui.div()
+          .flex_row()
+          .grow(1.0)
+          .py(8)
+          .rounded(8)
+          .bg("#1e293b")
+          .hover_bg("#334155")
+          .border(1, "#475569")
+          .items_center()
+          .justify_center()
+          .cursor_pointer()
+          .on_click(fn(_) {
+            let suggested = "actuator-\{state.motor_preset}-\{state.kind_slug()}.mbt"
+            @gpui.new_path(
+              request_id=SAVE_MBT_ID,
+              directory=state.repo_dir,
+              suggested_name=suggested,
+            )
+          })
+          .child(
+            @gpui.text("Export MBT…")
+            .text_size(12)
+            .text_color("#e2e8f0")
+            .font_weight(600),
+          ),
+        )
+        .child(
+          @gpui.div()
+          .flex_row()
+          .grow(1.0)
+          .py(8)
+          .rounded(8)
+          .bg("#10b981")
+          .hover_bg("#059669")
+          .border(1, "#34d399")
+          .items_center()
+          .justify_center()
+          .cursor_pointer()
+          .on_click(fn(_) {
+            let suggested = "actuator-\{state.motor_preset}-\{state.kind_slug()}.step"
+            @gpui.new_path(
+              request_id=SAVE_STEP_ID,
+              directory=state.repo_dir,
+              suggested_name=suggested,
+            )
+          })
+          .child(
+            @gpui.text("Export STEP…")
+            .text_size(12)
+            .text_color("#022c22")
+            .font_weight(700),
+          ),
         ),
       )
       .child(
         @gpui.div()
         .flex_row()
-        .grow(1.0)
-        .py(8)
-        .rounded(8)
-        .bg("#10b981")
-        .hover_bg("#059669")
-        .border(1, "#34d399")
-        .items_center()
-        .justify_center()
-        .cursor_pointer()
-        .on_click(fn(_) {
-          let suggested = "actuator-\{state.motor_preset}-\{state.kind_slug()}.step"
-          @gpui.new_path(
-            request_id=SAVE_STEP_ID,
-            directory=state.repo_dir,
-            suggested_name=suggested,
-          )
-        })
+        .gap(6)
+        .w_full()
         .child(
-          @gpui.text("Export STEP…")
-          .text_size(12)
-          .text_color("#022c22")
-          .font_weight(700),
-        ),
-      )
-      .child(
-        @gpui.div()
-        .flex_row()
-        .grow(1.0)
-        .py(8)
-        .rounded(8)
-        .bg("#1e293b")
-        .hover_bg("#334155")
-        .border(1, "#475569")
-        .items_center()
-        .justify_center()
-        .cursor_pointer()
-        .on_click(fn(_) {
-          let suggested = "actuator-\{state.motor_preset}-\{state.kind_slug()}-exploded.step"
-          @gpui.new_path(
-            request_id=SAVE_EXPLODED_ID,
-            directory=state.repo_dir,
-            suggested_name=suggested,
-          )
-        })
+          @gpui.div()
+          .flex_row()
+          .grow(1.0)
+          .py(8)
+          .rounded(8)
+          .bg("#1e293b")
+          .hover_bg("#334155")
+          .border(1, "#475569")
+          .items_center()
+          .justify_center()
+          .cursor_pointer()
+          .on_click(fn(_) {
+            let suggested = "actuator-\{state.motor_preset}-\{state.kind_slug()}-exploded.step"
+            @gpui.new_path(
+              request_id=SAVE_EXPLODED_ID,
+              directory=state.repo_dir,
+              suggested_name=suggested,
+            )
+          })
+          .child(
+            @gpui.text("Exploded STEP…")
+            .text_size(12)
+            .text_color("#e2e8f0")
+            .font_weight(600),
+          ),
+        )
         .child(
-          @gpui.text("Exploded STEP…")
-          .text_size(12)
-          .text_color("#e2e8f0")
-          .font_weight(600),
-        ),
-      )
-      .child(
-        @gpui.div()
-        .flex_row()
-        .grow(1.0)
-        .py(8)
-        .rounded(8)
-        .bg("#1e293b")
-        .hover_bg("#334155")
-        .border(1, "#475569")
-        .items_center()
-        .justify_center()
-        .cursor_pointer()
-        .on_click(fn(_) {
-          let suggested = "gearbox-\{state.kind_slug()}.step"
-          @gpui.new_path(
-            request_id=SAVE_GEARBOX_ID,
-            directory=state.repo_dir,
-            suggested_name=suggested,
-          )
-        })
-        .child(
-          @gpui.text("Gearbox Only STEP…")
-          .text_size(12)
-          .text_color("#e2e8f0")
-          .font_weight(600),
+          @gpui.div()
+          .flex_row()
+          .grow(1.0)
+          .py(8)
+          .rounded(8)
+          .bg("#1e293b")
+          .hover_bg("#334155")
+          .border(1, "#475569")
+          .items_center()
+          .justify_center()
+          .cursor_pointer()
+          .on_click(fn(_) {
+            let suggested = "gearbox-\{state.kind_slug()}.step"
+            @gpui.new_path(
+              request_id=SAVE_GEARBOX_ID,
+              directory=state.repo_dir,
+              suggested_name=suggested,
+            )
+          })
+          .child(
+            @gpui.text("Gearbox Only STEP…")
+            .text_size(12)
+            .text_color("#e2e8f0")
+            .font_weight(600),
+          ),
         ),
       ),
     )
@@ -2018,6 +2194,7 @@ fn main {
   let mut export_path = ""
   let mut export_exploded = false
   let mut export_gearbox = false
+  let mut export_svg = ""
   for i in 1..<args.length() {
     if args[i] == "--kind" && i + 1 < args.length() {
       match args[i + 1] {
@@ -2030,8 +2207,16 @@ fn main {
           state.kind = @components.GearboxStageKind::FlatHarmonic
         _ => ()
       }
+    } else if args[i] == "--angle" && i + 1 < args.length() {
+      let parsed = @json.parse(args[i + 1]) catch { _ => @json.Json::null() }
+      match parsed {
+        @json.Json::Number(v, ..) => state.input_angle_rad = v
+        _ => ()
+      }
     } else if args[i] == "--repo-root" && i + 1 < args.length() {
       state.repo_dir = args[i + 1]
+    } else if args[i] == "--export-svg" && i + 1 < args.length() {
+      export_svg = args[i + 1]
     } else if args[i] == "--export-step" && i + 1 < args.length() {
       export_path = args[i + 1]
     } else if args[i] == "--export-exploded" && i + 1 < args.length() {
@@ -2041,6 +2226,13 @@ fn main {
       export_path = args[i + 1]
       export_gearbox = true
     }
+  }
+  if export_svg != "" {
+    @fs.write_string_to_file(export_svg, canvas_to_svg(state)) catch {
+      _ => abort("Write failed for " + export_svg)
+    }
+    println("Wrote " + export_svg)
+    return
   }
   if export_path != "" {
     let comp = state.build_component()
@@ -2083,7 +2275,7 @@ fn main {
         }
       } else if event.type_ == "newPath" && event.request_id == SAVE_MBT_ID {
         if event.cancelled || event.path == "" {
-          state.status = "Export cancelled"
+          state.status = "Export canceled"
         } else {
           @fs.write_string_to_file(event.path, state.to_mbt_program()) catch {
             _ => {
@@ -2096,10 +2288,11 @@ fn main {
       } else if event.type_ == "newPath" &&
         (
           event.request_id == SAVE_STEP_ID ||
-          event.request_id == SAVE_EXPLODED_ID
+          event.request_id == SAVE_EXPLODED_ID ||
+          event.request_id == SAVE_GEARBOX_ID
         ) {
         if event.cancelled || event.path == "" {
-          state.status = "Export cancelled"
+          state.status = "Export canceled"
         } else if event.request_id == SAVE_GEARBOX_ID {
           let step_text = state.gearbox_step()
           @fs.write_string_to_file(event.path, step_text) catch {

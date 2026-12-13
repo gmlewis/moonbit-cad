@@ -201,6 +201,7 @@ pub fn ExplodeLayer::with_side(
 /// with ordered layers exploding in `+Z` (above) and `-Z` (below) directions.
 pub struct ExplodeStack {
   anchor_patterns : Array[String]
+  anchor_exact : Array[String]
   above_layers : Array[ExplodeLayer]
   below_layers : Array[ExplodeLayer]
   default_gap_mm : Double
@@ -217,6 +218,7 @@ pub fn ExplodeStack::z_axis(
 ) -> ExplodeStack {
   {
     anchor_patterns: [anchor],
+    anchor_exact: [],
     above_layers: [],
     below_layers: [],
     default_gap_mm: gap_mm,
@@ -235,6 +237,21 @@ pub fn ExplodeStack::with_anchor(
 
   //
   { ..self, anchor_patterns: anchors, }
+}
+
+///|
+/// Adds an additional stationary anchor matched by exact node name so a short
+/// part name (such as a planet gear) does not swallow child parts that share
+/// its prefix (such as a pressed-in planet bearing).
+pub fn ExplodeStack::with_anchor_exact(
+  self : ExplodeStack,
+  name : String,
+) -> ExplodeStack {
+  let exact = self.anchor_exact.copy()
+  exact.push(name)
+
+  //
+  { ..self, anchor_exact: exact, }
 }
 
 ///|
@@ -490,6 +507,14 @@ fn ExplodeStack::compute(
       if node.name.contains(pat) {
         anchor = true
         break
+      }
+    }
+    if !anchor {
+      for exact in self.anchor_exact {
+        if node.name == exact {
+          anchor = true
+          break
+        }
       }
     }
     if anchor {
