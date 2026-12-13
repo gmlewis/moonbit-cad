@@ -14,6 +14,9 @@ const SAVE_STEP_ID : Int64 = 202L
 const SAVE_EXPLODED_ID : Int64 = 203L
 
 ///|
+const SAVE_GEARBOX_ID : Int64 = 205L
+
+///|
 const SAVE_MBT_ID : Int64 = 204L
 
 ///|
@@ -89,8 +92,9 @@ fn ActuatorState::new() -> ActuatorState {
     plan_gear_len_mm: 10.0,
     step_module_mm: 1.5,
     step_sun_teeth: 12,
-    step_p1_teeth: 18,
-    step_p2_teeth: 12,
+    // 12/24/10 with 3 planets assembles and meshes; the library's default.
+    step_p1_teeth: 24,
+    step_p2_teeth: 10,
     step_planet_count: 3,
     wolf_module_mm: 1.5,
     wolf_sun_teeth: 12,
@@ -377,6 +381,112 @@ fn ActuatorState::current_ratio(self : ActuatorState) -> Double {
   } else {
     one
   }
+}
+
+///|
+/// The actuator with its parts separated along the actuator axis, as a stack
+/// around the casing and fixed ring: sun and planets, then the carrier, the
+/// output bearing and the output cap above them; the motor cap, rotor and
+/// stator below. `Err` names the parts the stack has no place for.
+fn explode_design(
+  design : @step_cad.Design,
+) -> Result[@step_cad.Design, String] {
+  let gear = [
+    "_sun", "_planet", "wolfrom_planet", "eccentric_cam", "cycloid_disk", "wave_gen",
+    "flexspline",
+  ]
+  let carrier = ["_carrier_", "out_pin", "output_hub"]
+  // Every part name starts with "actuator_studio_casing_", so the fixed
+  // housing parts are named precisely rather than by the word "casing".
+  let stack = @cad.ExplodeStack::z_axis(anchor="casing_shell", gap_mm=16.0)
+    .with_anchor("casing_sleeve")
+    .with_anchor("_flange")
+    .with_anchor("_ring")
+    .with_anchor("insert_")
+    .group(@cad.ExplodeLayer::new(label="gears", patterns=gear))
+    .group(@cad.ExplodeLayer::new(label="carrier", patterns=carrier))
+    .group(
+      @cad.ExplodeLayer::new(label="output bearing", patterns=["output_bearing"]),
+    )
+    .group(@cad.ExplodeLayer::new(label="output cap", patterns=["output_cap"]))
+    .group(
+      @cad.ExplodeLayer::new(label="motor cap", patterns=["motor_cap"]).with_side(
+        @cad.ExplodeSide::Below,
+      ),
+    )
+    .group(
+      @cad.ExplodeLayer::new(label="rotor", patterns=["motor_rotor"]).with_side(
+        @cad.ExplodeSide::Below,
+      ),
+    )
+    .group(
+      @cad.ExplodeLayer::new(label="stator", patterns=["motor_stator"]).with_side(
+        @cad.ExplodeSide::Below,
+      ),
+    )
+  let diagnostics = stack.diagnostics(design)
+  if !diagnostics.is_ok() {
+    return Err(
+      "parts not placed in the stack: " +
+      diagnostics.unmatched.join(", ") +
+      "; layers matching no part: \{diagnostics.empty_layers.length()}",
+    )
+  }
+  let exploded = stack.apply(design) catch {
+    _ => return Err("the stack could not be laid out")
+  }
+  Ok(exploded)
+}
+
+///|
+/// STEP text of the exploded actuator.
+fn ActuatorState::exploded_step(self : ActuatorState) -> Result[String, String] {
+  explode_design(self.build_component().to_design()).map(fn(design) {
+    design.to_step_file()
+  })
+}
+
+///|
+/// True for a part that belongs to a stage's gear train: sun, planets,
+/// carrier, ring, and the cycloidal or harmonic parts that take their place.
+/// The housing around a stage (casing, flanges, inserts, bearings and
+/// fasteners) is left out.
+fn is_gearbox_part(name : String) -> Bool {
+  if !name.contains("stage") {
+    return false
+  }
+  let housing = [
+    "casing_shell", "casing_sleeve", "_flange", "insert_", "bearing-", "screw_",
+    "HEATSET",
+  ]
+  for part in housing {
+    if name.contains(part) {
+      return false
+    }
+  }
+  true
+}
+
+///|
+/// The gear train of every stage on its own, without the casing, motor,
+/// bearings and fasteners around it.
+fn gearbox_of(design : @step_cad.Design) -> @step_cad.Design {
+  let kept = design.nodes().filter(fn(n) { is_gearbox_part(n.name) })
+  let mut out = @step_cad.Design::new(
+    name=design.name + " gear train",
+    description=design.description,
+    documentation=design.documentation,
+  )
+  for node in kept {
+    out = out.add(node)
+  }
+  out
+}
+
+///|
+/// STEP text of the gear train on its own.
+fn ActuatorState::gearbox_step(self : ActuatorState) -> String {
+  gearbox_of(self.build_component().to_design()).to_step_file()
 }
 
 ///|
@@ -1781,6 +1891,33 @@ fn render_view(state : ActuatorState) -> @gpui.Node {
           .text_color("#e2e8f0")
           .font_weight(600),
         ),
+      )
+      .child(
+        @gpui.div()
+        .flex_row()
+        .grow(1.0)
+        .py(8)
+        .rounded(8)
+        .bg("#1e293b")
+        .hover_bg("#334155")
+        .border(1, "#475569")
+        .items_center()
+        .justify_center()
+        .cursor_pointer()
+        .on_click(fn(_) {
+          let suggested = "gearbox-\{state.kind_slug()}.step"
+          @gpui.new_path(
+            request_id=SAVE_GEARBOX_ID,
+            directory=state.repo_dir,
+            suggested_name=suggested,
+          )
+        })
+        .child(
+          @gpui.text("Gearbox Only STEP…")
+          .text_size(12)
+          .text_color("#e2e8f0")
+          .font_weight(600),
+        ),
       ),
     )
 
@@ -1880,6 +2017,7 @@ fn main {
   let args = @env.args()
   let mut export_path = ""
   let mut export_exploded = false
+  let mut export_gearbox = false
   for i in 1..<args.length() {
     if args[i] == "--kind" && i + 1 < args.length() {
       match args[i + 1] {
@@ -1899,12 +2037,20 @@ fn main {
     } else if args[i] == "--export-exploded" && i + 1 < args.length() {
       export_path = args[i + 1]
       export_exploded = true
+    } else if args[i] == "--export-gearbox" && i + 1 < args.length() {
+      export_path = args[i + 1]
+      export_gearbox = true
     }
   }
   if export_path != "" {
     let comp = state.build_component()
-    let step_text = if export_exploded {
-      comp.to_exploded_design().to_step_file()
+    let step_text = if export_gearbox {
+      state.gearbox_step()
+    } else if export_exploded {
+      match state.exploded_step() {
+        Ok(text) => text
+        Err(why) => abort("Could not lay out the exploded view: " + why)
+      }
     } else {
       comp.to_step_file()
     }
@@ -1954,14 +2100,33 @@ fn main {
         ) {
         if event.cancelled || event.path == "" {
           state.status = "Export cancelled"
+        } else if event.request_id == SAVE_GEARBOX_ID {
+          let step_text = state.gearbox_step()
+          @fs.write_string_to_file(event.path, step_text) catch {
+            _ => {
+              state.status = "Write failed for " + event.path
+              return
+            }
+          }
+          state.status = "Exported gear train STEP -> " + event.path
+        } else if event.request_id == SAVE_EXPLODED_ID {
+          match state.exploded_step() {
+            Ok(step_text) =>
+              @fs.write_string_to_file(event.path, step_text) catch {
+                _ => {
+                  state.status = "Write failed for " + event.path
+                  return
+                }
+              }
+            Err(why) => {
+              state.status = "No exploded view: " + why
+              return
+            }
+          }
+          state.status = "Exported STEP -> " + event.path
         } else {
           let comp = state.build_component()
-          let step_text = if event.request_id == SAVE_EXPLODED_ID {
-            comp.to_exploded_design().to_step_file()
-          } else {
-            comp.to_step_file()
-          }
-          @fs.write_string_to_file(event.path, step_text) catch {
+          @fs.write_string_to_file(event.path, comp.to_step_file()) catch {
             _ => {
               state.status = "Write failed for " + event.path
               return

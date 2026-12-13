@@ -127,6 +127,74 @@ test "recommended actuators build" {
 }
 
 ///|
+test "zz dump animation paths" {
+  let state = ActuatorState::new()
+  let kinds = [
+    ("stepped", @components.GearboxStageKind::SteppedPlanetary),
+    ("wolfrom", @components.GearboxStageKind::Wolfrom),
+    ("planetary", @components.GearboxStageKind::Planetary),
+  ]
+  for entry in kinds {
+    let (name, kind) = entry
+    state.kind = kind
+    state.input_angle_rad = 0.7
+    let paths : Array[@gpui.CanvasPath] = []
+    stage_paths(state, paths)
+    let lines = paths.map(fn(p) {
+      "\{p.fill}|\{p.stroke}|\{@json.Json::array(p.commands).stringify()}"
+    })
+    @fs.write_string_to_file("/tmp/hbprobe/win/\{name}.txt", lines.join("\n"))
+  }
+}
+
+///|
+test "exploded and gearbox-only exports differ from the assembled one" {
+  let state = ActuatorState::new()
+  let kinds = [
+    @components.GearboxStageKind::Planetary,
+    @components.GearboxStageKind::SteppedPlanetary,
+    @components.GearboxStageKind::Wolfrom,
+    @components.GearboxStageKind::Cycloidal,
+    @components.GearboxStageKind::Harmonic,
+    @components.GearboxStageKind::FlatHarmonic,
+  ]
+  // One actuator per type is built, and the checks work on its part list.
+  for k in kinds {
+    state.kind = k
+    let design = state.build_component().to_design()
+    let assembled = design.nodes()
+    // Every part is placed in the exploded stack, and the parts are moved.
+    let exploded = match explode_design(design) {
+      Ok(d) => d.nodes()
+      Err(why) => fail("exploded view of \{state.kind_slug()}: " + why)
+    }
+    assert_eq(exploded.length(), assembled.length())
+    assert_true(
+      exploded.any(fn(n) { n.tz != 0.0 }),
+      msg="no part moved in the exploded view of \{state.kind_slug()}",
+    )
+    // The gear train is a strict subset of the actuator: stages only.
+    let gearbox = gearbox_of(design).nodes()
+    assert_true(
+      gearbox.length() > 0,
+      msg="no gear train for \{state.kind_slug()}",
+    )
+    assert_true(gearbox.length() < assembled.length())
+    for n in gearbox {
+      assert_true(is_gearbox_part(n.name), msg=n.name)
+    }
+  }
+  // The housing is left out of the gear train and the mechanism is kept.
+  assert_false(is_gearbox_part("actuator_studio_casing_stage1_casing_shell"))
+  assert_false(is_gearbox_part("actuator_studio_motor_cap"))
+  assert_false(
+    is_gearbox_part("actuator_studio_stage1_planet_0_bearing-FR8-2RS"),
+  )
+  assert_true(is_gearbox_part("actuator_studio_stage1_sun_gear"))
+  assert_true(is_gearbox_part("actuator_studio_stage2_carrier_flexspline_cup"))
+}
+
+///|
 test "all 5 BLDC motor presets resolve cleanly" {
   let names = @components.bldc_preset_names()
   assert_true(names.length() >= 5)

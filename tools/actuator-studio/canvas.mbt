@@ -405,7 +405,21 @@ fn render_stepped_paths(
   // Reduction = 1 + (Zr * Zp1) / (Zs * Zp2)
   let ratio = 1.0 + (zr * zp1).to_double() / (zs * zp2).to_double()
   let carrier_a = sun_a / ratio
-  let tier2_offset = @math.PI / zp2.to_double() - @math.PI / zp1.to_double()
+  // Phasing of the exported gears: every planet tier shares its body's
+  // rotation `p_rot`, and the fixed ring is turned so its tooth spaces meet
+  // the small tier of every planet at once. Rotating the small tier instead
+  // would line up one planet and miss the others.
+  let ring_pitch = 2.0 * @math.PI / zr.to_double()
+  let ring_turn = @math.PI + @math.PI / zp1.to_double()
+  let mut ring_phase_in_pitches = ring_turn /
+    (2.0 * @math.PI / zp2.to_double()) %
+    1.0
+  if ring_phase_in_pitches < 0.0 {
+    ring_phase_in_pitches = ring_phase_in_pitches + 1.0
+  }
+  // This is the exported ring's own phase: its tooth 0 sits this far round,
+  // and the drawing's ring outline centres a tooth on its rotation too.
+  let ring_rot = ring_pitch * (ring_phase_in_pitches + 0.5)
 
   // Fixed ring (cyan, rear plane engaging teal Tier-2)
   paths.push(
@@ -426,7 +440,7 @@ fn render_stepped_paths(
       m,
       zr,
       20.0,
-      0.0,
+      ring_rot,
       scale,
       fill="#070b14",
       stroke="#38bdf8cc",
@@ -480,7 +494,7 @@ fn render_stepped_paths(
         m,
         zp2,
         20.0,
-        p_rot + tier2_offset,
+        p_rot,
         scale,
         fill="#0d948877",
         stroke="#2dd4bfff",
@@ -607,6 +621,10 @@ fn render_wolfrom_paths(
       segs=72,
     ),
   )
+  // Both rings engage the same planet teeth at the same radius, one at each
+  // end of the planet, so from above they lie on top of each other. The fixed
+  // ring is drawn faint and the output ring solid on top of the planets, so
+  // the interleaving of planet and output-ring teeth stays visible.
   paths.push(
     internal_ring_teeth_path(
       cx,
@@ -616,37 +634,23 @@ fn render_wolfrom_paths(
       20.0,
       r1_phase,
       scale,
-      fill="#070b14",
-      stroke="#38bdf8cc",
-      width=1.5,
+      fill="#00000000",
+      stroke="#38bdf877",
+      width=1.0,
     ),
   )
 
-  // Output Ring 2 (translucent amber + rotating lug)
+  // Output Ring 2 (translucent amber + rotating lug); its teeth are drawn
+  // after the planets.
   paths.push(
     circle_path(
       cx,
       cy,
       r2_outer * scale,
-      fill="#f59e0b14",
-      stroke="#f59e0b66",
-      width=1.5,
-      dash=[6.0, 4.0],
-      segs=72,
-    ),
-  )
-  paths.push(
-    internal_ring_teeth_path(
-      cx,
-      cy,
-      m2,
-      zr2,
-      20.0,
-      r2_phase + out_a,
-      scale,
       fill="#00000000",
-      stroke="#fbbf24bb",
-      width=1.4,
+      stroke="#f59e0b88",
+      width=1.5,
+      segs=72,
     ),
   )
   let lug_r0 = (m2 * zr2.to_double() / 2.0 + 0.5 * m2) * scale
@@ -739,6 +743,22 @@ fn render_wolfrom_paths(
       ),
     )
   }
+
+  // Output ring teeth, on top of the planets that drive them.
+  paths.push(
+    internal_ring_teeth_path(
+      cx,
+      cy,
+      m2,
+      zr2,
+      20.0,
+      r2_phase + out_a,
+      scale,
+      fill="#f59e0b44",
+      stroke="#fbbf24ee",
+      width=1.6,
+    ),
+  )
 }
 
 ///|
@@ -1244,9 +1264,8 @@ fn render_harmonic_paths(
 }
 
 ///|
-fn render_stage_canvas(state : ActuatorState) -> @gpui.Node {
-  let paths : Array[@gpui.CanvasPath] = []
-  add_crosshairs(paths)
+/// Shapes of the animated stage for the current topology, back to front.
+fn stage_paths(state : ActuatorState, paths : Array[@gpui.CanvasPath]) -> Unit {
   match state.kind {
     @components.GearboxStageKind::Planetary =>
       render_planetary_paths(state, paths)
@@ -1260,6 +1279,13 @@ fn render_stage_canvas(state : ActuatorState) -> @gpui.Node {
     @components.GearboxStageKind::FlatHarmonic =>
       render_harmonic_paths(state, true, paths)
   }
+}
+
+///|
+fn render_stage_canvas(state : ActuatorState) -> @gpui.Node {
+  let paths : Array[@gpui.CanvasPath] = []
+  add_crosshairs(paths)
+  stage_paths(state, paths)
   @gpui.div()
   .flex_col()
   .relative()
