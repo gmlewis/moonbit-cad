@@ -265,6 +265,7 @@ pub fn motorized_gearbox(
   tire_mount_flush~ : Bool = false,
   moteus_shroud~ : Bool = false,
   motor_enclosure~ : Bool = false,
+  analytic_only~ : Bool = false,
   detail~ : @step_common.DetailLevel = @step_common.DetailLevel::Simplified,
   motor_source~ : String = "preset",
   joint_name~ : String = "",
@@ -286,9 +287,9 @@ pub fn motorized_gearbox(
   } else {
     90.0
   }
-  let mut stage_flush = is_a12
+  let mut stage_flush = is_a12 && !analytic_only
   for spec in stages {
-    if spec.num_elbows > 0 {
+    if spec.num_elbows > 0 && !analytic_only {
       stage_flush = true
     }
   }
@@ -1372,7 +1373,8 @@ pub fn motorized_gearbox(
             .with_color(@step_cad.Rgb::blue()),
             part: Some(planet_part),
           }
-          let planet_body = if info.bearing.flange_thickness_mm > 0.0 {
+          let planet_body = if !analytic_only &&
+            info.bearing.flange_thickness_mm > 0.0 {
             let pocket_radius = info.bearing.flange_outer_mm / 2.0 +
               PLANET_POCKET_CLEARANCE_MM
             let pocket_cutter = @step_cad.Cylinder::new(
@@ -2120,6 +2122,7 @@ pub fn motorized_gearbox(
         tire_mount_bolt_hole_mm~,
         tire_mount_flush~,
         dual_output_bearing~,
+        analytic_only~,
         detail~,
       ),
       child_mate="back",

@@ -350,7 +350,6 @@ pub fn Component::start_here_text(Self, name? : String, bed? : PrintBedSpec) -> 
 pub fn Component::to_assembly_step(Self, joint_positions? : Map[String, Double], cap? : @common.DetailLevel?) -> String
 pub fn Component::to_blender_python(Self, joint_positions? : Map[String, Double], segments? : Int32, cap? : @common.DetailLevel?) -> String
 pub fn Component::to_bom_csv(Self) -> String
-pub fn Component::to_csg_step(Self, joint_positions? : Map[String, Double], cap? : @common.DetailLevel?) -> String
 pub fn Component::to_design(Self, joint_positions? : Map[String, Double], cap? : @common.DetailLevel?) -> @gmlewis/step/cad.Design
 pub fn Component::to_exploded_design(Self, joint_positions? : Map[String, Double], scale? : Double, trace_lines? : Bool, cap? : @common.DetailLevel?) -> @gmlewis/step/cad.Design
 pub fn Component::to_gltf(Self, joint_positions? : Map[String, Double], cap? : @common.DetailLevel?) -> String

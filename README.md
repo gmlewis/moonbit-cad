@@ -12,10 +12,10 @@ with the URDF kinematics and inertia model from
 ## Project status
 
 This repository is a MoonBit experiment in authoring parametric CAD. Everything
-here is design intent and generated geometry: no part has been fabricated,
-assembled, or physically validated, and none of the examples has a physical
-prototype. The STEP, URDF, glTF, BOM and assembly outputs describe a proposed
-design, not a tested machine.
+here is design intent and generated geometry: in general, examples have not yet
+been fabricated, assembled, or physically validated.
+The STEP, URDF, glTF, BOM and assembly outputs describe a proposed design,
+not a tested machine.
 
 ## External tools
 

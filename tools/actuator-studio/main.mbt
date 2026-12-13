@@ -433,19 +433,26 @@ fn bearing_insertion_dashes(
 }
 
 ///|
-/// The actuator with its parts separated along the actuator axis, as a stack
-/// around the casing and fixed ring:
-/// - When `herringbone_pip` is true, the interlocking herringbone sun and
-///   planet gears stay anchored inside the casing/ring cartridge (they are
-///   3D-printed in place and cannot slide out axially).
-/// - External manufactured bearings (planet bearings and output bearing) are
-///   always exploded away from the 3D-printed parts with dashed CAD insertion
-///   lines showing assembly order.
-/// - Above the anchor: gears (straight / cycloidal / harmonic only), planet
-///   bearings, carrier, output cap, output bearing, and output hub; below:
-///   motor cap, rotor, and stator.
+/// The actuator with its parts separated along the actuator axis:
+/// - **Planetary (herringbone)**: 1-piece print-in-place cartridge (sun +
+///   planets + ring) stays anchored together; planet bearings explode above
+///   with dashed CAD insertion lines.
+/// - **Stepped Planetary (herringbone)**: 2-piece print-in-place split —
+///   bottom printed layer (`ring_sleeve`, `sun`, Tier-1 planets) stays anchored
+///   while the top printed layer (Tier-2 `ring`, Tier-2 planets) explodes
+///   separately above it.
+/// - **Wolfrom 3K (herringbone)**: 2-piece print-in-place split — bottom
+///   printed layer (fixed `ring`, `sun`, fixed planets + necks) stays anchored
+///   while the top printed layer (`wolfrom_ring_output`, output planets)
+///   explodes separately above it.
+/// - All gearbox mechanisms stay **below** `top_flange` and `output_cap`.
+/// - External manufactured bearings always explode away from 3D-printed parts
+///   with dashed CAD insertion lines.
+/// - Below the anchor: `motor_cap`, `motor_rotor`, `motor_stator`, and
+///   `motor_housing` outermost.
 fn explode_design(
   design : @step_cad.Design,
+  kind~ : @components.GearboxStageKind = @components.GearboxStageKind::Planetary,
   herringbone_pip~ : Bool = false,
 ) -> Result[@step_cad.Design, String] {
   let nodes = design.nodes()
@@ -454,30 +461,74 @@ fn explode_design(
     "flexspline",
   ]
   let carrier = ["_carrier_", "out_pin"]
-  // Every part name starts with "actuator_studio_casing_", so the fixed
-  // housing parts are named precisely rather than by the word "casing".
-  // Casing heat-set inserts use "_top_insert" / "_bottom_insert" so the
-  // output hub's radial inserts stay with the output hub layer.
+  let is_two_piece_stepped = herringbone_pip &&
+    kind == @components.GearboxStageKind::SteppedPlanetary
+  let is_two_piece_wolfrom = herringbone_pip &&
+    kind == @components.GearboxStageKind::Wolfrom
+
+  // Anchor the lower housing/bottom flange and lower ring (never top_flange,
+  // which sits above the gearbox mechanisms).
   let mut stack = @cad.ExplodeStack::z_axis(anchor="casing_shell", gap_mm=16.0)
-    .with_anchor("casing_sleeve")
-    .with_anchor("_top_flange")
     .with_anchor("_bottom_flange")
-    .with_anchor("_ring")
-    .with_anchor("_top_insert")
     .with_anchor("_bottom_insert")
-  if herringbone_pip {
+
+  if is_two_piece_stepped {
+    // Stepped 2-piece print-in-place: bottom half anchored (ring_sleeve + sun + Tier-1 planets),
+    // top half (fixed Tier-2 ring + Tier-2 planets) explodes as its own layer.
+    stack = stack.with_anchor("_ring_sleeve")
     for n in nodes {
-      let is_hb_gear = (
+      if (n.name.contains("_sun") || n.name.contains("_t1")) &&
+        !n.name.contains("bearing") {
+        stack = stack.with_anchor_exact(n.name)
+      }
+    }
+    stack = stack.group(
+      @cad.ExplodeLayer::new(label="top print cartridge", patterns=[
+        "_ring", "_t2",
+      ]).with_predicate(fn(n) { !n.name.contains("_ring_sleeve") }),
+    )
+  } else if is_two_piece_wolfrom {
+    // Wolfrom 2-piece print-in-place: bottom half anchored (fixed ring + sun + fixed/neck planets),
+    // top half (rotating output ring + output planets) explodes as its own layer.
+    for n in nodes {
+      let is_fixed_ring = n.name.contains("_ring") &&
+        !n.name.contains("wolfrom_ring_output")
+      let is_bot_gear = (
           n.name.contains("_sun") ||
-          n.name.contains("_planet") ||
-          n.name.contains("wolfrom_planet")
+          n.name.contains("_fixed") ||
+          n.name.contains("_neck")
         ) &&
+        !n.name.contains("bearing")
+      if is_fixed_ring || is_bot_gear {
+        stack = stack.with_anchor_exact(n.name)
+      }
+    }
+    stack = stack.group(
+      @cad.ExplodeLayer::new(label="top print cartridge", patterns=[
+        "wolfrom_ring_output", "wolfrom_planet",
+      ]).with_predicate(fn(n) {
+        n.name.contains("wolfrom_ring_output") || n.name.contains("_output")
+      }),
+    )
+  } else if herringbone_pip {
+    // Planetary 1-piece print-in-place: ring + sun + planets stay anchored together;
+    // planet bearings still explode above with dashed insertion lines.
+    stack = stack.with_anchor("_ring")
+    for n in nodes {
+      let is_hb_gear = (n.name.contains("_sun") || n.name.contains("_planet")) &&
         !n.name.contains("bearing")
       if is_hb_gear {
         stack = stack.with_anchor_exact(n.name)
       }
     }
   } else {
+    // Straight / Cycloidal / Harmonic / FlatHarmonic: fixed ring stays anchored,
+    // internal gears explode above it (still below top_flange).
+    for n in nodes {
+      if n.name.contains("_ring") && !n.name.contains("wolfrom_ring_output") {
+        stack = stack.with_anchor_exact(n.name)
+      }
+    }
     stack = stack.group(
       @cad.ExplodeLayer::new(label="gears", patterns=gear).with_predicate(fn(
         n,
@@ -486,6 +537,7 @@ fn explode_design(
       }),
     )
   }
+
   if nodes.any(fn(n) {
       n.name.contains("_planet") && n.name.contains("bearing")
     }) {
@@ -498,14 +550,27 @@ fn explode_design(
       ),
     )
   }
-  stack = stack
-    .group(
-      @cad.ExplodeLayer::new(label="carrier", patterns=carrier).with_predicate(fn(
-        n,
-      ) {
-        !n.name.contains("output_hub")
-      }),
+  stack = stack.group(
+    @cad.ExplodeLayer::new(label="carrier", patterns=carrier).with_predicate(fn(
+      n,
+    ) {
+      !n.name.contains("output_hub")
+    }),
+  )
+  // Top flange, casing sleeve, and top inserts sit ABOVE the gearbox mechanisms
+  // and immediately below the output cap.
+  if nodes.any(fn(n) {
+      n.name.contains("_top_flange") ||
+      n.name.contains("casing_sleeve") ||
+      n.name.contains("_top_insert")
+    }) {
+    stack = stack.group(
+      @cad.ExplodeLayer::new(label="top flange", patterns=[
+        "_top_flange", "casing_sleeve", "_top_insert",
+      ]),
     )
+  }
+  stack = stack
     .group(@cad.ExplodeLayer::new(label="output cap", patterns=["output_cap"]))
     .group(
       @cad.ExplodeLayer::new(label="output bearing", patterns=["output_bearing"]),
@@ -600,14 +665,15 @@ fn explode_design(
 }
 
 ///|
-/// STEP text of the exploded actuator with native STEP CSG boolean trees.
+/// STEP text of the exploded actuator (`ADVANCED_BREP_SHAPE_REPRESENTATION`,
+/// zero external CAD kernel calls).
 fn ActuatorState::exploded_step(self : ActuatorState) -> Result[String, String] {
   let herringbone_pip = self.supports_elbows() && self.num_elbows > 0
-  explode_design(self.build_component().to_design(), herringbone_pip~).map(fn(
-    exploded,
-  ) {
-    exploded.to_csg_step()
-  })
+  explode_design(
+    self.build_component().to_design(),
+    kind=self.kind,
+    herringbone_pip~,
+  ).map(fn(exploded) { exploded.to_step_file() })
 }
 
 ///|
@@ -648,9 +714,9 @@ fn gearbox_of(design : @step_cad.Design) -> @step_cad.Design {
 }
 
 ///|
-/// STEP text of the gear train on its own with native STEP CSG boolean trees.
+/// STEP text of the gear train on its own (`ADVANCED_BREP_SHAPE_REPRESENTATION`).
 fn ActuatorState::gearbox_step(self : ActuatorState) -> String {
-  gearbox_of(self.build_component().to_design()).to_csg_step()
+  gearbox_of(self.build_component().to_design()).to_step_file()
 }
 
 ///|
@@ -678,6 +744,7 @@ fn ActuatorState::build_component(self : ActuatorState) -> @cad.Component {
     heat_set_inserts=self.heat_set_inserts,
     moteus_shroud=self.moteus_shroud,
     motor_enclosure=true,
+    analytic_only=true,
   )
 }
 
@@ -799,8 +866,9 @@ fn ActuatorState::to_mbt_program(self : ActuatorState) -> String {
     "    heat_set_inserts=\{self.heat_set_inserts},",
     "    moteus_shroud=\{self.moteus_shroud},",
     "    motor_enclosure=true,",
+    "    analytic_only=true,",
     "  )",
-    "  let step_text = comp.to_design().to_csg_step()",
+    "  let step_text = comp.to_step_file()",
     "  let args = @env.args()",
     "  let out = if args.length() > 1 { args[1] } else { \"\{step_name}\" }",
     "  @fs.write_string_to_file(out, step_text) catch {",
@@ -2252,7 +2320,7 @@ fn main {
         Err(why) => abort("Could not lay out the exploded view: " + why)
       }
     } else {
-      comp.to_design().to_csg_step()
+      comp.to_step_file()
     }
     @fs.write_string_to_file(export_path, step_text) catch {
       _ => abort("Write failed for " + export_path)
@@ -2327,7 +2395,7 @@ fn main {
           state.status = "Exported STEP -> " + event.path
         } else {
           let comp = state.build_component()
-          let step_text = comp.to_design().to_csg_step()
+          let step_text = comp.to_step_file()
           @fs.write_string_to_file(event.path, step_text) catch {
             _ => {
               state.status = "Write failed for " + event.path

@@ -24,10 +24,14 @@ pub fn output_flange_hub(
   tire_mount_bolt_hole_mm~ : Double = 6.0,
   tire_mount_flush~ : Bool = false,
   dual_output_bearing~ : Bool = false,
+  analytic_only~ : Bool = false,
   detail~ : @step_common.DetailLevel = @step_common.DetailLevel::Simplified,
 ) -> @cad.Component {
-  let has_radial_lock = tire_mount_flush ||
-    (dual_output_bearing && hub_diam_mm >= 50.0 && hub_thickness_mm >= 9.0)
+  let has_radial_lock = !analytic_only &&
+    (
+      tire_mount_flush ||
+      (dual_output_bearing && hub_diam_mm >= 50.0 && hub_thickness_mm >= 9.0)
+    )
   let hub_part = fabricated_part(
     "MG-OUTPUT-HUB",
     if tire_mount_flush {

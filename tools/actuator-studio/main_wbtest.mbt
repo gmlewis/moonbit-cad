@@ -164,13 +164,22 @@ test "exploded and gearbox-only exports handle herringbone, bearings, and flush 
       hub_top >= shaft_top,
       msg="output shaft (\{shaft_top}) protrudes above output hub (\{hub_top}) for \{state.kind_slug()}",
     )
+    // Every part is pure analytic B-Rep (zero unevaluated CSG Difference/Union)
+    // so SolidCraft renders every part cleanly with zero CAD kernel calls.
+    for n in assembled {
+      match n.shape {
+        @step_cad.Shape::Difference(_) | @step_cad.Shape::Union(_) =>
+          fail("unexpected CSG boolean on \{n.name} for \{state.kind_slug()}")
+        _ => ()
+      }
+    }
     let assembled_tz : Map[String, Double] = Map([])
     for n in assembled {
       assembled_tz.set(n.name, n.tz)
     }
     // Every part is placed in the exploded stack, and external bearings always
     // explode away from 3D-printed parts with dashed CAD insertion lines.
-    let exploded = match explode_design(design, herringbone_pip~) {
+    let exploded = match explode_design(design, kind=k, herringbone_pip~) {
       Ok(d) => d.nodes()
       Err(why) => fail("exploded view of \{state.kind_slug()}: " + why)
     }
@@ -178,6 +187,31 @@ test "exploded and gearbox-only exports handle herringbone, bearings, and flush 
       exploded.any(fn(n) { n.name.contains("insertion_line_") }),
       msg="missing dashed bearing insertion lines for \{state.kind_slug()}",
     )
+    // Top flange sits strictly ABOVE all gearbox mechanisms (gears and carrier).
+    let mut top_flange_min_z = 1.0e9
+    let mut max_mech_z = -1.0e9
+    for n in exploded {
+      let (_, _, _, _, z0, z1) = n.bounding_box()
+      if n.name.contains("_top_flange") && z0 < top_flange_min_z {
+        top_flange_min_z = z0
+      }
+      if (
+          n.name.contains("_sun") ||
+          n.name.contains("_planet") ||
+          n.name.contains("cycloid_disk") ||
+          n.name.contains("flexspline")
+        ) &&
+        !n.name.contains("bearing") &&
+        z1 > max_mech_z {
+        max_mech_z = z1
+      }
+    }
+    if top_flange_min_z < 1.0e8 && max_mech_z > -1.0e8 {
+      assert_true(
+        max_mech_z < top_flange_min_z,
+        msg="gearbox mechanism (\{max_mech_z}) sits above top_flange (\{top_flange_min_z}) for \{state.kind_slug()}",
+      )
+    }
     for n in exploded {
       let dz = n.tz - assembled_tz.get(n.name).unwrap_or(0.0)
       if n.name.contains("_bearing") {
@@ -186,17 +220,48 @@ test "exploded and gearbox-only exports handle herringbone, bearings, and flush 
           msg="bearing \{n.name} did not explode for \{state.kind_slug()} (dz=\{dz})",
         )
       }
-      if herringbone_pip &&
-        (
-          n.name.contains("_sun") ||
-          n.name.contains("_planet") ||
-          n.name.contains("wolfrom_planet")
-        ) &&
-        !n.name.contains("bearing") {
-        assert_true(
-          dz.abs() < 1.0e-9,
-          msg="print-in-place herringbone gear \{n.name} should not explode (dz=\{dz})",
-        )
+      if herringbone_pip && k == @components.GearboxStageKind::Planetary {
+        if (n.name.contains("_sun") || n.name.contains("_planet")) &&
+          !n.name.contains("bearing") {
+          assert_true(
+            dz.abs() < 1.0e-9,
+            msg="print-in-place planetary gear \{n.name} should stay anchored (dz=\{dz})",
+          )
+        }
+      } else if herringbone_pip &&
+        k == @components.GearboxStageKind::SteppedPlanetary {
+        if (n.name.contains("_sun") || n.name.contains("_t1")) &&
+          !n.name.contains("bearing") {
+          assert_true(
+            dz.abs() < 1.0e-9,
+            msg="stepped bottom half \{n.name} should stay anchored (dz=\{dz})",
+          )
+        }
+        if n.name.contains("_t2") {
+          assert_true(
+            dz > 0.0,
+            msg="stepped top half \{n.name} should explode separately (dz=\{dz})",
+          )
+        }
+      } else if herringbone_pip && k == @components.GearboxStageKind::Wolfrom {
+        if (
+            n.name.contains("_sun") ||
+            n.name.contains("_fixed") ||
+            n.name.contains("_neck")
+          ) &&
+          !n.name.contains("bearing") {
+          assert_true(
+            dz.abs() < 1.0e-9,
+            msg="wolfrom bottom half \{n.name} should stay anchored (dz=\{dz})",
+          )
+        }
+        if n.name.contains("wolfrom_ring_output") ||
+          (n.name.contains("wolfrom_planet") && n.name.contains("_output")) {
+          assert_true(
+            dz > 0.0,
+            msg="wolfrom top half \{n.name} should explode separately (dz=\{dz})",
+          )
+        }
       }
     }
     // Straight involute gears (num_elbows == 0) DO explode axially out of the ring.
@@ -208,7 +273,7 @@ test "exploded and gearbox-only exports handle herringbone, bearings, and flush 
         straight_tz.set(n.name, n.tz)
       }
       let straight_exploded = match
-        explode_design(straight_design, herringbone_pip=false) {
+        explode_design(straight_design, kind=k, herringbone_pip=false) {
         Ok(d) => d.nodes()
         Err(why) =>
           fail("straight exploded view of \{state.kind_slug()}: " + why)

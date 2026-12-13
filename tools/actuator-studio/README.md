@@ -5,10 +5,11 @@ actuators.
 
 ## Exports
 
-All STEP exports use `Design::to_csg_step()` to emit native ISO 10303-21
-`CSG_SOLID` / `BOOLEAN_RESULT` trees directly from MoonBit with zero external
-CAD kernel calls, so exports are sub-second and booleans are evaluated natively
-by SolidCraft on load.
+All STEP exports emit pure analytic `ADVANCED_BREP_SHAPE_REPRESENTATION` solids
+directly from MoonBit (`to_step_file()`) with zero external CAD kernel calls, so
+exports are fast and every part (including herringbone sun/planet gears and the
+flush output plate with real bolt holes) loads directly in SolidCraft and all
+standard STEP viewers.
 
 - **Export STEP…** (`actuator-<motor>-<kind>.step`) writes the assembled
   actuator STEP file with a flush, unobstructed output transmission plate
