@@ -378,3 +378,70 @@ async test "tier1 tier2 tier3 caching and api preservation" {
   assert_true(is_file(path_join(site_dir, "api/cad/index.html")))
   @fs.rmdir(td, recursive=true, allow_missing=true)
 }
+
+///|
+test "compare_slug orders examples numerically, not by name length" {
+  assert_true(compare_slug("01-motorized-wheel", "09-fox-bot") < 0)
+  assert_true(compare_slug("09-fox-bot", "10-makerstore-joint") < 0)
+  assert_true(compare_slug("10-makerstore-joint", "14-krc-actuator") < 0)
+  assert_true(compare_slug("02-planetary-actuator", "03-hip-joint") < 0)
+  assert_eq(compare_slug("03-hip-joint", "03-hip-joint"), 0)
+  // Slugs without a numeric prefix fall back to lexical order.
+  assert_true(compare_slug("beta-demo", "alpha-demo") > 0)
+}
+
+///|
+async test "discover_examples returns examples in numeric slug order" {
+  let td = @fs.tmpdir(prefix="bgp_discover_")
+  for name in ["01-alpha", "02-b", "10-ten", "09-nine", "03-cc"] {
+    write_text(
+      path_join(path_join(td, "examples/" + name), "moon.pkg"),
+      "pkgtype(kind: \"executable\")\n",
+    )
+  }
+  write_text(path_join(td, "examples/common/README.md"), "not an example\n")
+  write_text(path_join(td, "examples/notes.txt"), "not a directory\n")
+  let found = discover_examples(td)
+  let slugs = found.map(fn(p) { p.1 })
+  assert_eq(slugs.join(","), "01-alpha,02-b,03-cc,09-nine,10-ten")
+  @fs.rmdir(td, recursive=true, allow_missing=true)
+}
+
+///|
+async test "write_catalog_index emits cards in numeric slug order" {
+  let td = @fs.tmpdir(prefix="bgp_index_")
+  let cards : Array[Card] = [
+    {
+      slug: "10-ten",
+      title: "Ten",
+      desc: "",
+      href: "examples/10-ten/",
+      thumb: "",
+    },
+    { slug: "02-b", title: "B", desc: "", href: "examples/02-b/", thumb: "", },
+    {
+      slug: "01-alpha",
+      title: "Alpha",
+      desc: "",
+      href: "examples/01-alpha/",
+      thumb: "",
+    },
+  ]
+  write_catalog_index(
+    td, "gmlewis/cad", "0.0.0", "https://example.com/repo", cards,
+  )
+  let html = @fs.read_file(path_join(td, "index.html")).text()
+  let index_of = fn(needle : String) -> Int32 {
+    match html.find(needle) {
+      Some(i) => i
+      None => -1
+    }
+  }
+  let i01 = index_of("examples/01-alpha")
+  let i02 = index_of("examples/02-b")
+  let i10 = index_of("examples/10-ten")
+  assert_true(i01 >= 0)
+  assert_true(i01 < i02)
+  assert_true(i02 < i10)
+  @fs.rmdir(td, recursive=true, allow_missing=true)
+}

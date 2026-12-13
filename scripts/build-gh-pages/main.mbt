@@ -464,6 +464,42 @@ fn example_prefix(slug : String) -> String {
 }
 
 ///|
+/// Numeric value of the leading digits of an example slug (`01` -> 1), or
+/// `-1` when the prefix is not all digits.
+fn example_number(slug : String) -> Int32 {
+  let prefix = example_prefix(slug)
+  let mut value = 0
+  let mut digits = 0
+  for ch in prefix {
+    if ch < '0' || ch > '9' {
+      return -1
+    }
+    value = value * 10 + (ch.to_int() - '0'.to_int())
+    digits += 1
+  }
+  if digits == 0 {
+    -1
+  } else {
+    value
+  }
+}
+
+///|
+/// Canonical example ordering: numeric `NN` prefix first (01, 02, ..., 10),
+/// then plain lexical order. `Array::sort` cannot be used here because
+/// `String::compare` is shortlex (length first), which would order examples
+/// by name length instead of by number.
+fn compare_slug(a : String, b : String) -> Int32 {
+  let na = example_number(a)
+  let nb = example_number(b)
+  if na >= 0 && nb >= 0 && na != nb {
+    na.compare(nb)
+  } else {
+    a.lexical_compare(b)
+  }
+}
+
+///|
 fn lstrip_zeros(s : String) -> String {
   let mut i = 0
   let chars = s.to_array()
@@ -624,6 +660,7 @@ async fn discover_examples(
       found.push((dir, name))
     }
   }
+  found.sort_by(fn(a, b) { compare_slug(a.1, b.1) })
   found
 }
 
@@ -1415,7 +1452,7 @@ async fn save_manifest(
   for k, _ in entries {
     keys.push(k)
   }
-  keys.sort()
+  keys.sort_by(fn(a, b) { compare_slug(a, b) })
   let ex_map : Map[String, Json] = Map([])
   for k in keys {
     match entries.get(k) {
@@ -1702,6 +1739,7 @@ async fn write_catalog_index(
   repo_url : String,
   cards : Array[Card],
 ) -> Unit raise BuildError {
+  cards.sort_by(fn(a, b) { compare_slug(a.slug, b.slug) })
   let card_buf = StringBuilder()
   for c in cards {
     let thumb = if c.thumb != "" {
