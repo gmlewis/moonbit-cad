@@ -64,6 +64,9 @@ priv struct ActuatorState {
   mut output_hub : Bool
   mut heat_set_inserts : Bool
   mut moteus_shroud : Bool
+  // Goal ratio search
+  mut goal_text : String
+  mut recommendations : Array[@components.StageRecommendation]
   // Playback & UI state
   mut playing : Bool
   mut speed_mult : Double
@@ -112,6 +115,8 @@ fn ActuatorState::new() -> ActuatorState {
     output_hub: true,
     heat_set_inserts: true,
     moteus_shroud: false,
+    goal_text: "1000",
+    recommendations: [],
     playing: true,
     speed_mult: 1.0,
     input_angle_rad: 0.0,
@@ -147,7 +152,16 @@ fn fmt2(v : Double) -> String {
 fn ActuatorState::stage_spec(
   self : ActuatorState,
 ) -> @components.MotorizedStageSpec {
-  match self.kind {
+  self.spec_for(self.kind)
+}
+
+///|
+/// The stage of topology `kind` with the settings currently shown for it.
+fn ActuatorState::spec_for(
+  self : ActuatorState,
+  kind : @components.GearboxStageKind,
+) -> @components.MotorizedStageSpec {
+  match kind {
     @components.GearboxStageKind::Planetary =>
       @components.MotorizedStageSpec::new(
         module_mm=self.plan_module_mm,
@@ -201,6 +215,143 @@ fn ActuatorState::stage_spec(
         ring_length_mm=self.fharm_ring_len_mm,
         flex_wall_mm=self.fharm_wall_mm,
       )
+  }
+}
+
+///|
+/// Searches for stages close to the goal ratio typed in the "Goal ratio"
+/// field and stores the result for the recommendation buttons.
+fn ActuatorState::refresh_recommendations(self : ActuatorState) -> Unit {
+  match @components.parse_goal_ratio(self.goal_text) {
+    Some(goal) =>
+      self.recommendations = @components.recommend_motorized_stages(
+        goal_ratio=goal,
+        base=[
+          self.spec_for(@components.GearboxStageKind::Planetary),
+          self.spec_for(@components.GearboxStageKind::SteppedPlanetary),
+          self.spec_for(@components.GearboxStageKind::Wolfrom),
+          self.spec_for(@components.GearboxStageKind::Cycloidal),
+          self.spec_for(@components.GearboxStageKind::Harmonic),
+          self.spec_for(@components.GearboxStageKind::FlatHarmonic),
+        ],
+        motor_shaft_radius=match @components.bldc_preset(self.motor_preset) {
+          Some(p) => p.shaft_diameter_mm / 2.0
+          None => 2.0
+        },
+      )
+    None => self.recommendations = []
+  }
+}
+
+///|
+/// Loads a recommendation: its topology, tooth counts, ring tooth
+/// difference and number of stages become the studio's settings.
+fn ActuatorState::apply_recommendation(
+  self : ActuatorState,
+  rec : @components.StageRecommendation,
+) -> Unit {
+  let spec = rec.spec
+  self.kind = spec.kind
+  self.num_stages = rec.stages
+  match spec.kind {
+    @components.GearboxStageKind::Planetary => {
+      self.plan_module_mm = spec.module_mm
+      self.plan_sun_teeth = spec.sun_teeth
+      self.plan_planet_teeth = spec.planet_teeth
+      self.plan_planet_count = spec.planet_count
+      self.plan_gear_len_mm = spec.gear_length_mm
+    }
+    @components.GearboxStageKind::SteppedPlanetary => {
+      let s = spec.stepped.unwrap()
+      self.step_module_mm = s.module_mm
+      self.step_sun_teeth = s.sun_teeth
+      self.step_p1_teeth = s.planet_sun_teeth
+      self.step_p2_teeth = s.planet_ring_teeth
+      self.step_planet_count = s.planet_count
+    }
+    @components.GearboxStageKind::Wolfrom => {
+      let w = spec.wolfrom.unwrap()
+      self.wolf_module_mm = w.module_mm
+      self.wolf_sun_teeth = w.sun_teeth
+      self.wolf_planet_teeth = w.planet_teeth
+      self.wolf_ring_diff = w.ring_tooth_diff
+      self.wolf_planet_count = w.planet_count
+    }
+    @components.GearboxStageKind::Cycloidal => {
+      let c = spec.cycloidal.unwrap()
+      self.cyc_lobes = c.num_lobes
+      self.cyc_ecc_mm = c.eccentricity_mm
+    }
+    @components.GearboxStageKind::Harmonic => {
+      let h = spec.harmonic.unwrap()
+      self.harm_module_mm = h.module_mm
+      self.harm_flex_teeth = h.flexspline_teeth
+      self.harm_tooth_diff = h.tooth_diff
+    }
+    @components.GearboxStageKind::FlatHarmonic => {
+      let f = spec.flat_harmonic.unwrap()
+      self.fharm_module_mm = f.module_mm
+      self.fharm_flex_teeth = f.flexspline_teeth
+      self.fharm_tooth_diff = f.tooth_diff
+    }
+  }
+  self.status = "Loaded \{rec.label()}: \{rec.stages} stage(s)"
+}
+
+///|
+/// The "Goal ratio" field and one button per recommendation.
+fn render_goal_section(state : ActuatorState) -> @gpui.Node {
+  let hint = match @components.parse_goal_ratio(state.goal_text) {
+    Some(_) =>
+      if state.recommendations.is_empty() {
+        "No actuator type comes within 10% of that ratio."
+      } else {
+        "Click a button to load all of its settings. Each shows its reduction; two equal stages are used when that is the closest match."
+      }
+    None => "Enter a reduction such as 1000 or 1000:1."
+  }
+  let buttons = @gpui.div().flex_row().flex_wrap().gap(5).w_full()
+  let current = state.current_ratio()
+  for rec in state.recommendations {
+    let loaded = rec.spec.kind == state.kind &&
+      (current - rec.ratio).abs() < 0.05
+    buttons.child(
+      pill_button(rec.label(), loaded, fn() { state.apply_recommendation(rec) }),
+    )
+    |> ignore
+  }
+  @gpui.div()
+  .flex_col()
+  .gap(4)
+  .w_full()
+  .child(section_header("GOAL RATIO"))
+  .child(
+    @gpui.input(
+      state.goal_text,
+      "1000 or 1000:1",
+      on_change=Some(fn(event) {
+        state.goal_text = event.value
+        state.refresh_recommendations()
+      }),
+    )
+    .px(11)
+    .py(7)
+    .bg("#0b1220")
+    .border(1, "#334155")
+    .rounded(8),
+  )
+  .child(@gpui.text_view(hint).text_size(10).text_color("#94a3b8"))
+  .child(buttons)
+}
+
+///|
+/// Reduction of the stages currently set, as a positive number.
+fn ActuatorState::current_ratio(self : ActuatorState) -> Double {
+  let one = self.stage_spec().signed_reduction().abs()
+  if self.num_stages >= 2 {
+    one * one
+  } else {
+    one
   }
 }
 
@@ -1501,6 +1652,7 @@ fn render_view(state : ActuatorState) -> @gpui.Node {
       .child(topo_row1)
       .child(topo_row2),
     )
+    .child(render_goal_section(state))
     .child(
       @gpui.div()
       .flex_col()

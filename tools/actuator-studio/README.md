@@ -25,6 +25,19 @@ into a per-user cache (`~/Library/Caches/moonbit-gpui` on macOS,
 
 Save dialogs open in the repository root.
 
+## Goal ratio
+
+Type a reduction in the **Goal ratio** field, for example `1000` or `1000:1`.
+The studio then lists up to five configurations for each actuator type whose
+reduction is within 10% of it, closest first. Each button is named with the
+type and its reduction, for example `Wolfrom 85.0` or `Stepped 10.0`; click
+one to load every setting of that configuration.
+
+A button stands for one stage, or for two identical stages in a row when
+that is the closer match; the number of stages is set to match. The search
+varies tooth counts only and keeps the module, lengths and planet count you
+have set for each type. If a type cannot come within 10% it has no button.
+
 ## How it builds against this repository
 
 The studio is its own MoonBit module because it needs the GUI library `gpui`,

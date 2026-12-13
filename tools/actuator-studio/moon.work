@@ -1,6 +1,3 @@
-// Workspace of the actuator studio. The studio is its own module because it
-// needs the GUI library; as a member of this workspace it builds against the
-// gmlewis/cad source in the repository root instead of a published copy.
 members = [
   ".",
   "../..",

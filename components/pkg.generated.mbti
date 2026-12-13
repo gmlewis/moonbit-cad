@@ -57,6 +57,8 @@ pub fn cylindrical_spacer(name? : String, outer_diam_mm? : Double, bore_diam_mm?
 
 pub fn deep_groove_bearing_part(name? : String, designation? : String, detail? : @common.DetailLevel) -> @gmlewis/cad.Component
 
+pub fn default_stage_specs() -> Array[MotorizedStageSpec]
+
 pub fn din976_stud(name? : String, size? : @standards.MetricSize, length_mm? : Double, detail? : @common.DetailLevel, threads? : @common.ThreadRepresentation) -> @gmlewis/cad.Component
 
 pub fn encoder_magnet(name? : String, diameter_mm? : Double, thickness_mm? : Double, color? : @gmlewis/step/cad.Rgb) -> @gmlewis/cad.Component
@@ -157,6 +159,8 @@ pub fn output_flange_hub(name~ : String, output_shaft_diam_mm~ : Double, hub_dia
 
 pub fn parallel_gripper(name? : String, opening_mm? : Double, travel_mm? : Double, finger_len_mm? : Double, finger_width_mm? : Double, finger_thick_mm? : Double, base_thick_mm? : Double, finger_overlap_mm? : Double, effort_n? : Double, velocity_mps? : Double, density? : @urdf.Density, color? : @gmlewis/step/cad.Rgb) -> @gmlewis/cad.Component
 
+pub fn parse_goal_ratio(String) -> Double?
+
 pub fn parse_kicad_pos(String) -> Array[KiCadFootprint]
 
 pub fn pcb_board(name? : String, length_mm? : Double, width_mm? : Double, thickness_mm? : Double, mounting_hole_diam_mm? : Double, hole_inset_mm? : Double, max_component_height_mm? : Double, connectors? : Array[String], detail? : @common.DetailLevel, include_standoffs? : Bool) -> @gmlewis/cad.Component
@@ -180,6 +184,8 @@ pub fn planetary_wheel_drive_unit(name? : String, preset? : String, stages? : In
 pub fn qdd_actuator_pod(name? : String, housing_diam_mm? : Double, housing_length_mm? : Double, output_diam_mm? : Double, output_thickness_mm? : Double, reduction? : Double, lower_rad? : Double, upper_rad? : Double, max_effort_nm? : Double, max_vel_rad_s? : Double, color? : @gmlewis/step/cad.Rgb, detail? : @common.DetailLevel, threads? : @common.ThreadRepresentation) -> @gmlewis/cad.Component
 
 pub fn quadruped_leg_assembly(String, is_left~ : Bool, hip_offset_y_mm? : Double, thigh_length_mm? : Double, calf_length_mm? : Double, wheel_diam_mm? : Double, max_effort_nm? : Double, max_vel_rad_s? : Double, wheeled? : Bool, detail? : @common.DetailLevel) -> @gmlewis/cad.Component
+
+pub fn recommend_motorized_stages(goal_ratio~ : Double, base~ : Array[MotorizedStageSpec], max_per_kind? : Int32, within? : Double, motor_shaft_radius? : Double) -> Array[StageRecommendation]
 
 pub fn resolve_flanged_bearing(String) -> FlangedBearingSpec
 
@@ -319,6 +325,7 @@ pub(all) enum GearboxStageKind {
   Wolfrom
   FlatHarmonic
 }
+pub fn GearboxStageKind::display_name(Self) -> String
 
 pub(all) struct HarmonicStageSpec {
   module_mm : Double
@@ -390,6 +397,13 @@ pub(all) struct PlanetaryGearboxParams {
   include_carrier : Bool
 }
 pub fn PlanetaryGearboxParams::default() -> Self
+
+pub(all) struct StageRecommendation {
+  spec : MotorizedStageSpec
+  stages : Int32
+  ratio : Double
+}
+pub fn StageRecommendation::label(Self) -> String
 
 pub(all) struct SteppedStageSpec {
   module_mm : Double
