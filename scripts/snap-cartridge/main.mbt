@@ -26,61 +26,9 @@ fn parse_double_arg(s : String, fallback : Double) -> Double {
 }
 
 ///|
-fn shape_needs_eval(shape : @step_cad.Shape) -> Bool {
-  match shape {
-    @step_cad.Shape::Difference(_)
-    | @step_cad.Shape::Union(_)
-    | @step_cad.Shape::Fillet(_)
-    | @step_cad.Shape::Chamfer(_) => true
-    _ => false
-  }
-}
-
-///|
-async fn evaluate_design_booleans(
-  design : @step_cad.Design,
-  eval_occt : Bool,
-) -> @step_cad.Design {
-  if !eval_occt {
-    return design
-  }
-  let mut out = @step_cad.Design::new(
-    name=design.name,
-    description=design.description,
-    documentation=design.documentation,
-  )
-  for node in design.nodes() {
-    if !shape_needs_eval(node.shape) {
-      out = out.add(node)
-      continue
-    }
-    let single = @step_cad.Design::new(name=node.name).add(node)
-    let evaluated = Some(single.to_step_evaluated()) catch { _ => None }
-    match evaluated {
-      Some(raw) => {
-        let cleaned = raw.replace_all(old="\r\n", new="\n")
-        match @step_cad.ImportedStep::from_string(cleaned, source=node.name) {
-          Ok(imp) => {
-            out = out.add(
-              imp.as_shape().with_name(node.name).with_color(node.color),
-            )
-            continue
-          }
-          Err(_) => ()
-        }
-      }
-      None => ()
-    }
-    out = out.add(node)
-  }
-  out
-}
-
-///|
 async fn write_pair(
   pair : @components.SnapCartridgePair,
   out_dir : String,
-  eval_occt : Bool,
 ) -> Unit {
   if !@fs.exists(out_dir) {
     @fs.mkdir(out_dir, permission=0o755)
@@ -92,11 +40,10 @@ async fn write_pair(
     ("\{out_dir}/\{pair.name}-exploded.step", pair.exploded),
   ]
   for entry in outputs {
-    let (path, raw_design) = entry
-    let design = evaluate_design_booleans(raw_design, eval_occt)
+    let (path, design) = entry
     @fs.write_file(
       path,
-      design.to_step_file(),
+      design.to_csg_step(),
       create_mode=@fs.CreateMode::CreateOrTruncate,
     )
     println("Wrote \{path}")
@@ -119,12 +66,11 @@ async fn main {
   let mut stepped_p2 : Int32 = 10
   let mut ring_diff : Int32 = 3
   let mut planets : Int32 = 3
-  let mut eval_occt = true
   for i in 1..<args.length() {
     let a = args[i]
     if a == "--help" || a == "-h" {
       println(
-        "Usage: moon run scripts/snap-cartridge -- [--kind stepped|wolfrom|all] [--out-dir DIR] [--elbows N] [--module MM] [--sun N] [--planet N] [--planet2 N] [--ring-diff N] [--planets N] [--no-eval]",
+        "Usage: moon run scripts/snap-cartridge -- [--kind stepped|wolfrom|all] [--out-dir DIR] [--elbows N] [--module MM] [--sun N] [--planet N] [--planet2 N] [--ring-diff N] [--planets N]",
       )
       return
     } else if a == "--kind" && i + 1 < args.length() {
@@ -146,8 +92,6 @@ async fn main {
       ring_diff = parse_int_arg(args[i + 1], ring_diff)
     } else if a == "--planets" && i + 1 < args.length() {
       planets = parse_int_arg(args[i + 1], planets)
-    } else if a == "--no-eval" {
-      eval_occt = false
     }
   }
   if kind == "stepped" || kind == "all" {
@@ -167,7 +111,7 @@ async fn main {
       Ok(p) => p
       Err(e) => abort("stepped_snap_cartridge failed: " + e.message())
     }
-    write_pair(pair, out_dir, eval_occt)
+    write_pair(pair, out_dir)
   }
   if kind == "wolfrom" || kind == "all" {
     let params = match
@@ -186,6 +130,6 @@ async fn main {
       Ok(p) => p
       Err(e) => abort("wolfrom_snap_cartridge failed: " + e.message())
     }
-    write_pair(pair, out_dir, eval_occt)
+    write_pair(pair, out_dir)
   }
 }

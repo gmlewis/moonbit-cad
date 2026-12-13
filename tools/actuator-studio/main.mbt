@@ -384,99 +384,6 @@ fn ActuatorState::current_ratio(self : ActuatorState) -> Double {
 }
 
 ///|
-#borrow(cmd)
-extern "C" fn c_system(cmd : Bytes) -> Int = "system"
-
-///|
-fn c_string_bytes(s : String) -> Bytes {
-  let bytes : Array[Byte] = []
-  for ch in s {
-    bytes.push((ch.to_int() & 0xFF).to_byte())
-  }
-  bytes.push(b'\x00')
-  Bytes::from_array(bytes)
-}
-
-///|
-fn shape_has_boolean(shape : @step_cad.Shape) -> Bool {
-  match shape {
-    @step_cad.Shape::Difference(_)
-    | @step_cad.Shape::Union(_)
-    | @step_cad.Shape::Fillet(_)
-    | @step_cad.Shape::Chamfer(_) => true
-    _ => false
-  }
-}
-
-///|
-/// Evaluates every CSG boolean node (`Difference`, `Union`, `Fillet`, `Chamfer`)
-/// in `design` via `scripts/csg_eval.py` (OCCT) so exported STEP files contain
-/// trimmed B-Rep solids with real holes and pockets rather than overlapping
-/// cutter primitives. Nodes without booleans pass through untouched.
-fn eval_design_booleans(
-  design : @step_cad.Design,
-  repo_dir : String,
-) -> @step_cad.Design {
-  let script = repo_dir + "/scripts/csg_eval.py"
-  if !@fs.path_exists(script) {
-    return design
-  }
-  let nodes = design.nodes()
-  if !nodes.any(fn(n) { shape_has_boolean(n.shape) }) {
-    return design
-  }
-  let mut out = @step_cad.Design::new(
-    name=design.name,
-    description=design.description,
-    documentation=design.documentation,
-  )
-  let in_path = "/tmp/actuator_studio_csg_in.step"
-  let out_path = "/tmp/actuator_studio_csg_out.step"
-  for node in nodes {
-    if !shape_has_boolean(node.shape) {
-      out = out.add(node)
-      continue
-    }
-    let single = @step_cad.Design::new(name=node.name).add(node)
-    let csg_text = single.to_csg_step()
-    let wrote = try {
-      @fs.write_string_to_file(in_path, csg_text)
-      true
-    } catch {
-      _ => false
-    }
-    if !wrote {
-      out = out.add(node)
-      continue
-    }
-    let cmd = "PATH=\"/opt/homebrew/bin:/usr/local/bin:$PATH\" \"\{script}\" \"\{in_path}\" -o \"\{out_path}\" >/dev/null 2>&1"
-    let rc = c_system(c_string_bytes(cmd))
-    if rc == 0 && @fs.path_exists(out_path) {
-      let step_text = @fs.read_file_to_string(out_path) catch { _ => "" }
-      if step_text != "" {
-        match
-          @step_cad.ImportedStep::from_string(
-            step_text.replace_all(old="\r\n", new="\n"),
-            source=node.name,
-          ) {
-          Ok(imported) => {
-            let evaluated_node = imported
-              .as_shape()
-              .with_name(node.name)
-              .with_color(node.color)
-            out = out.add(evaluated_node)
-            continue
-          }
-          Err(_) => ()
-        }
-      }
-    }
-    out = out.add(node)
-  }
-  out
-}
-
-///|
 /// Extracts the canonical bearing key prefix (up through `_bearing`) so all
 /// sub-bodies of one bearing (races, balls, flange) produce a single dashed
 /// insertion line.
@@ -693,15 +600,13 @@ fn explode_design(
 }
 
 ///|
-/// STEP text of the exploded actuator (with OCCT-evaluated booleans).
+/// STEP text of the exploded actuator with native STEP CSG boolean trees.
 fn ActuatorState::exploded_step(self : ActuatorState) -> Result[String, String] {
   let herringbone_pip = self.supports_elbows() && self.num_elbows > 0
-  let design = eval_design_booleans(
-    self.build_component().to_design(),
-    self.repo_dir,
-  )
-  explode_design(design, herringbone_pip~).map(fn(exploded) {
-    exploded.to_step_file()
+  explode_design(self.build_component().to_design(), herringbone_pip~).map(fn(
+    exploded,
+  ) {
+    exploded.to_csg_step()
   })
 }
 
@@ -743,10 +648,9 @@ fn gearbox_of(design : @step_cad.Design) -> @step_cad.Design {
 }
 
 ///|
-/// STEP text of the gear train on its own (with OCCT-evaluated booleans).
+/// STEP text of the gear train on its own with native STEP CSG boolean trees.
 fn ActuatorState::gearbox_step(self : ActuatorState) -> String {
-  let raw = gearbox_of(self.build_component().to_design())
-  eval_design_booleans(raw, self.repo_dir).to_step_file()
+  gearbox_of(self.build_component().to_design()).to_csg_step()
 }
 
 ///|
@@ -896,7 +800,7 @@ fn ActuatorState::to_mbt_program(self : ActuatorState) -> String {
     "    moteus_shroud=\{self.moteus_shroud},",
     "    motor_enclosure=true,",
     "  )",
-    "  let step_text = comp.to_step_file()",
+    "  let step_text = comp.to_design().to_csg_step()",
     "  let args = @env.args()",
     "  let out = if args.length() > 1 { args[1] } else { \"\{step_name}\" }",
     "  @fs.write_string_to_file(out, step_text) catch {",
@@ -2348,7 +2252,7 @@ fn main {
         Err(why) => abort("Could not lay out the exploded view: " + why)
       }
     } else {
-      eval_design_booleans(comp.to_design(), state.repo_dir).to_step_file()
+      comp.to_design().to_csg_step()
     }
     @fs.write_string_to_file(export_path, step_text) catch {
       _ => abort("Write failed for " + export_path)
@@ -2423,7 +2327,7 @@ fn main {
           state.status = "Exported STEP -> " + event.path
         } else {
           let comp = state.build_component()
-          let step_text = eval_design_booleans(comp.to_design(), state.repo_dir).to_step_file()
+          let step_text = comp.to_design().to_csg_step()
           @fs.write_string_to_file(event.path, step_text) catch {
             _ => {
               state.status = "Write failed for " + event.path

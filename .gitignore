@@ -11,6 +11,7 @@ __pycache__
 # points outside this repository, so it stays local. Workspace files inside the
 # repository (tools/actuator-studio/moon.work) are committed.
 /moon.work
+/.moon.work.test-all
 *.blend*
 *.step
 !components/vendor/*.step

@@ -32,4 +32,5 @@ moon run scripts/snap-cartridge -- --kind stepped --elbows 4 --out-dir out
 moon run scripts/snap-cartridge -- --kind wolfrom --elbows 4 --out-dir out
 ```
 
-Pass `--no-eval` to skip OCCT boolean evaluation for fast nominal previews.
+All exported STEP files use `Design::to_csg_step()` to emit native STEP
+`CSG_SOLID` / `BOOLEAN_RESULT` trees with zero external CAD kernel calls.

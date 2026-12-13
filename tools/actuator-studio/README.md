@@ -5,9 +5,10 @@ actuators.
 
 ## Exports
 
-All STEP exports evaluate CSG booleans via OCCT (`scripts/csg_eval.py`) when
-available so holes, bearing counterbores, and radial set-screw pockets export
-as trimmed, watertight B-Rep solids.
+All STEP exports use `Design::to_csg_step()` to emit native ISO 10303-21
+`CSG_SOLID` / `BOOLEAN_RESULT` trees directly from MoonBit with zero external
+CAD kernel calls, so exports are sub-second and booleans are evaluated natively
+by SolidCraft on load.
 
 - **Export STEP…** (`actuator-<motor>-<kind>.step`) writes the assembled
   actuator STEP file with a flush, unobstructed output transmission plate
