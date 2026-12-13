@@ -27,11 +27,16 @@ Save dialogs open in the repository root.
 
 ## Goal ratio
 
-Type a reduction in the **Goal ratio** field, for example `1000` or `1000:1`.
-The studio then lists up to five configurations for each actuator type whose
+The studio has two ways of working. In the main window you set every parameter
+by hand. The **Enter Goal Ratio…** button opens a second window where you
+choose by reduction instead.
+
+In the goal window, type a reduction in the field, for example `1000` or
+`1000:1`. It then lists up to five configurations for each actuator type whose
 reduction is within 10% of it, closest first. Each button is named with the
-type and its reduction, for example `Wolfrom 85.0` or `Stepped 10.0`; click
-one to load every setting of that configuration.
+type and its reduction, for example `Wolfrom 85.0` or `Stepped 10.0`. Clicking
+a button sets every setting in the main window to that configuration and
+closes the goal window; **Cancel** closes it without changing anything.
 
 A button stands for one stage, or for two identical stages in a row when
 that is the closer match; the number of stages is set to match. The search

@@ -240,11 +240,49 @@ fn sr_flat_harmonic_ok(
 }
 
 ///|
-/// Every stage of one actuator type whose reduction lies in `[lo, hi]`.
-/// Tooth counts vary; everything else comes from `base`.
+/// The whole tooth counts either side of `value` (one entry when it is whole).
+fn sr_bracket(value : Double) -> Array[Int32] {
+  let low = value.floor().to_int()
+  let high = value.ceil().to_int()
+  let low = if low < 1 { 1 } else { low }
+  let high = if high < 1 { 1 } else { high }
+  if low == high {
+    [low]
+  } else {
+    [low, high]
+  }
+}
+
+///|
+/// The even tooth counts either side of `value`.
+fn sr_bracket_even(value : Double) -> Array[Int32] {
+  let mut low = value.floor().to_int()
+  let mut high = value.ceil().to_int()
+  if low % 2 != 0 {
+    low = low - 1
+  }
+  if high % 2 != 0 {
+    high = high + 1
+  }
+  let low = if low < 2 { 2 } else { low }
+  if low == high {
+    [low]
+  } else {
+    [low, high]
+  }
+}
+
+///|
+/// Stages of one actuator type whose reduction lies in `[lo, hi]`.
+///
+/// Tooth counts come from the closed-form solution for `target` rather than
+/// from trying every combination: for a chosen sun the other tooth counts are
+/// computed directly and rounded to the whole numbers either side. Everything
+/// but the tooth counts comes from `base`.
 fn sr_candidates(
   base : MotorizedStageSpec,
   sun_bore : Double,
+  target : Double,
   lo : Double,
   hi : Double,
 ) -> Array[(MotorizedStageSpec, Double)] {
@@ -256,10 +294,16 @@ fn sr_candidates(
   }
   match base.kind {
     Planetary =>
-      for zs in 8..<=40 {
-        for zp in 8..<=40 {
+      // ratio = 1 + ring / sun with ring = sun + 2 * planet, so
+      // planet = sun * (target - 2) / 2.
+      for zs in 8..<=80 {
+        for zp in sr_bracket(zs.to_double() * (target - 2.0) / 2.0) {
           let ratio = 1.0 + (zs + 2 * zp).to_double() / zs.to_double()
           if ratio < lo || ratio > hi {
+            continue
+          }
+          // Equally spaced planets need sun + ring divisible by their count.
+          if (zs + zs + 2 * zp) % base.planet_count != 0 {
             continue
           }
           if !@step_wolfrom.wolfrom_possible_planets(zs, zp, zs + 2 * zp).contains(
@@ -276,11 +320,31 @@ fn sr_candidates(
         }
       }
     SteppedPlanetary =>
-      for zs in 8..<=32 {
-        for zp1 in 12..<=40 {
-          for zp2 in 8..<=16 {
+      // With ring = sun + large + small,
+      //   ratio - 1 = ring * large / (sun * small),
+      // a quadratic in the large planet's tooth count for a chosen sun and
+      // small planet:
+      //   large^2 + (sun + small) * large - sun * small * (target - 1) = 0.
+      for zs in 8..<=60 {
+        for zp2 in [8, 10, 12, 14, 16, 20, 24, 30] {
+          let small_sum = (zs + zp2).to_double()
+          let large = (
+              -small_sum +
+              Double::sqrt(
+                small_sum * small_sum +
+                4.0 * zs.to_double() * zp2.to_double() * (target - 1.0),
+              )
+            ) /
+            2.0
+          for zp1 in sr_bracket(large) {
             let ratio = sr_stepped_ratio(zs, zp1, zp2)
             if ratio < lo || ratio > hi {
+              continue
+            }
+            // The motorized gearbox spaces the planets of a stepped stage
+            // on a circle sized by the sun and large planet: their tooth
+            // counts must add to a multiple of the planet count.
+            if (zs + zp1) % base.planet_count != 0 {
               continue
             }
             if sr_stepped_ok(base, sun_bore, zs, zp1, zp2) {
@@ -304,10 +368,23 @@ fn sr_candidates(
       }
     Wolfrom => {
       let n = base.planet_count
-      for zs in 8..<=40 {
-        for zp in 8..<=120 {
-          for k in [-3, -2, -1, 1, 2, 3] {
-            let diff = k * n
+      // With fixed = sun + 2 * planet and output = fixed + diff,
+      //   ratio = (sun + fixed) * output / (sun * diff),
+      // a quadratic in the fixed ring's tooth count for a chosen sun and
+      // difference:
+      //   fixed^2 + (sun + diff) * fixed - sun * diff * (target - 1) = 0.
+      for zs in 8..<=120 {
+        for k in [-3, -2, -1, 1, 2, 3] {
+          let diff = k * n
+          let zs_d = zs.to_double()
+          let d = diff.to_double()
+          let discriminant = (zs_d + d) * (zs_d + d) +
+            4.0 * zs_d * d * (target - 1.0)
+          if discriminant < 0.0 {
+            continue
+          }
+          let fixed = (-(zs_d + d) + Double::sqrt(discriminant)) / 2.0
+          for zp in sr_bracket((fixed - zs_d) / 2.0) {
             let ratio = sr_wolfrom_ratio(zs, zp, diff)
             if ratio < lo || ratio > hi {
               continue
@@ -334,9 +411,10 @@ fn sr_candidates(
     }
     Cycloidal => {
       let c = base.cycloidal.unwrap()
-      for lobes in 3..<=200 {
+      // The reduction is the lobe count.
+      for lobes in sr_bracket(target) {
         let ratio = lobes.to_double()
-        if ratio < lo || ratio > hi {
+        if ratio < lo || ratio > hi || lobes < 3 {
           continue
         }
         // The tooth size of a cycloidal disk is set by eccentricity times the
@@ -360,11 +438,9 @@ fn sr_candidates(
       }
     }
     Harmonic =>
-      for flex in 30..<=400 {
-        if flex % 2 != 0 {
-          continue
-        }
-        for diff in [2, 4, 6, 8, 10, 12] {
+      // ratio = flexspline / difference, and the flexspline has even teeth.
+      for diff in [2, 4, 6, 8, 10, 12] {
+        for flex in sr_bracket_even(diff.to_double() * target) {
           let ratio = flex.to_double() / diff.to_double()
           if ratio < lo || ratio > hi {
             continue
@@ -385,11 +461,8 @@ fn sr_candidates(
         }
       }
     FlatHarmonic =>
-      for flex in 30..<=400 {
-        if flex % 2 != 0 {
-          continue
-        }
-        for diff in [2, 4, 6, 8, 10, 12] {
+      for diff in [2, 4, 6, 8, 10, 12] {
+        for flex in sr_bracket_even(diff.to_double() * target) {
           let ratio = flex.to_double() / diff.to_double()
           if ratio < lo || ratio > hi {
             continue
@@ -445,9 +518,12 @@ fn sr_closeness(ratio : Double, goal : Double) -> Double {
 ///     assert_true((r.ratio - 1000.0).abs() <= 100.0 + 1.0e-9, msg=r.label())
 ///     assert_true(r.stages == 1 || r.stages == 2)
 ///   }
-///   // Nothing comes close to a reduction of 2 million.
+///   // The default Wolfrom stage reduces exactly 85:1 and is found exactly.
+///   let at_85 = @components.recommend_motorized_stages(goal_ratio=85.0, base~)
+///   assert_true(at_85.any(fn(r) { r.label() == "Wolfrom 85.0" }))
+///   // A reduction of one or less is no reduction.
 ///   assert_eq(
-///     @components.recommend_motorized_stages(goal_ratio=2.0e6, base~).length(),
+///     @components.recommend_motorized_stages(goal_ratio=1.0, base~).length(),
 ///     0,
 ///   )
 /// }
@@ -468,8 +544,20 @@ pub fn recommend_motorized_stages(
   let hits : Array[(StageRecommendation, Double)] = []
   for template in base {
     // A stage counts on its own when its reduction is in the band, or as one
-    // of a pair when its square root would be.
-    let seen = sr_candidates(template, sun_bore, Double::sqrt(lo), hi)
+    // of a pair when its reduction's square root would be.
+    let seen = sr_candidates(template, sun_bore, goal_ratio, lo, hi)
+    let square_lo = Double::sqrt(lo)
+    let square_hi = Double::sqrt(hi)
+    for
+      pair in sr_candidates(
+        template,
+        sun_bore,
+        Double::sqrt(goal_ratio),
+        square_lo,
+        square_hi,
+      ) {
+      seen.push(pair)
+    }
     for (spec, ratio) in seen {
       let close = sr_closeness(ratio, goal_ratio)
       if ratio >= lo && ratio <= hi {

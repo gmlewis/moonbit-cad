@@ -299,8 +299,28 @@ fn ActuatorState::apply_recommendation(
 }
 
 ///|
-/// The "Goal ratio" field and one button per recommendation.
-fn render_goal_section(state : ActuatorState) -> @gpui.Node {
+/// The "Enter Goal Ratio…" button of the main window. It opens the goal
+/// window, a separate mode: pick a reduction there and the main window's
+/// settings are set to match.
+fn goal_button(state : ActuatorState) -> @gpui.Node {
+  pill_button("Enter Goal Ratio…", false, fn() {
+    state.refresh_recommendations()
+    @gpui.open_window(
+      @gpui.RunOptions::new()
+      .title("Goal Ratio")
+      .size(760, 620)
+      .min_size(520, 360)
+      .kind(@gpui.WindowKind::Dialog)
+      .tag("goal"),
+    )
+  })
+}
+
+///|
+/// Contents of the goal window: the goal field, one button per
+/// recommendation, and a close button. Choosing a recommendation sets the
+/// main window's settings and closes this window.
+fn render_goal_window(state : ActuatorState) -> @gpui.Node {
   let hint = match @components.parse_goal_ratio(state.goal_text) {
     Some(_) =>
       if state.recommendations.is_empty() {
@@ -316,14 +336,17 @@ fn render_goal_section(state : ActuatorState) -> @gpui.Node {
     let loaded = rec.spec.kind == state.kind &&
       (current - rec.ratio).abs() < 0.05
     buttons.child(
-      pill_button(rec.label(), loaded, fn() { state.apply_recommendation(rec) }),
+      pill_button(rec.label(), loaded, fn() {
+        state.apply_recommendation(rec)
+        @gpui.close_window()
+      }),
     )
     |> ignore
   }
   @gpui.div()
   .flex_col()
-  .gap(4)
-  .w_full()
+  .gap(8)
+  .p(12)
   .child(section_header("GOAL RATIO"))
   .child(
     @gpui.input(
@@ -342,6 +365,7 @@ fn render_goal_section(state : ActuatorState) -> @gpui.Node {
   )
   .child(@gpui.text_view(hint).text_size(10).text_color("#94a3b8"))
   .child(buttons)
+  .child(pill_button("Cancel", false, fn() { @gpui.close_window() }))
 }
 
 ///|
@@ -1650,9 +1674,9 @@ fn render_view(state : ActuatorState) -> @gpui.Node {
       .w_full()
       .child(section_header("GEARBOX TOPOLOGY"))
       .child(topo_row1)
-      .child(topo_row2),
+      .child(topo_row2)
+      .child(goal_button(state)),
     )
-    .child(render_goal_section(state))
     .child(
       @gpui.div()
       .flex_col()
@@ -1892,7 +1916,15 @@ fn main {
   }
   @gpui.after(16UL, ANIM_TIMER_ID)
   @gpui.run(
-    fn() { render_view(state) },
+    fn() {
+      // The same state drives both windows: the main window for setting
+      // everything by hand, the goal window for choosing by reduction.
+      if @gpui.window_tag() == "goal" {
+        render_goal_window(state)
+      } else {
+        render_view(state)
+      }
+    },
     fn(event) {
       if event.type_ == "timer" && event.timer_id == ANIM_TIMER_ID {
         if state.playing {
@@ -1940,7 +1972,7 @@ fn main {
       }
     },
     title="Actuator & Gearbox Studio",
-    width=990,
-    height=760,
+    width=1040,
+    height=900,
   )
 }
