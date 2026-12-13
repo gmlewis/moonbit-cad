@@ -121,6 +121,39 @@ pub fn output_flange_hub(
       density=@urdf.Density::carbon_fiber(),
       part=Some(hub_part),
     )
+  } else if analytic_only {
+    // Pure analytic B-Rep output flange with a hexagonal central drive bore
+    // (matching the output shaft's hexagonal drive tip) and exact circular
+    // mounting bolt holes — zero CSG booleans, flat unobstructed top face.
+    let outer = @step_gears.arc_circle_segments(hub_diam_mm)
+    let hex_r = output_shaft_diam_mm / 2.0 / 0.8660254037844386 + 0.08
+    let hex_hole : Array[@step_cad.ProfileSegment] = []
+    for i in 0..<6 {
+      let a0 = 2.0 * @math.PI * i.to_double() / 6.0
+      let a1 = 2.0 * @math.PI * ((i + 1) % 6).to_double() / 6.0
+      hex_hole.push(
+        @step_cad.SegmentLine(
+          (hex_r * @math.cos(a0), hex_r * @math.sin(a0)),
+          (hex_r * @math.cos(a1), hex_r * @math.sin(a1)),
+        ),
+      )
+    }
+    let hole_profiles : Array[Array[@step_cad.ProfileSegment]] = [hex_hole]
+    for i in 1..<hub_holes.length() {
+      let h = hub_holes[i]
+      hole_profiles.push(
+        arc_segments_at(@step_gears.arc_circle_segments(h.2), h.0, h.1),
+      )
+    }
+    arc_profile_body(
+      name + "_output_hub_body",
+      outer,
+      hub_thickness_mm,
+      hole_profiles,
+      @urdf.Density::carbon_fiber(),
+      @step_cad.Rgb::orange(),
+      0.0,
+    ).with_part(hub_part)
   } else {
     actuator_plate_body(
       name + "_output_hub_body",

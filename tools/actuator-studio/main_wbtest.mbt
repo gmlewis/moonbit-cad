@@ -149,6 +149,21 @@ test "exploded and gearbox-only exports handle herringbone, bearings, and flush 
       assembled.any(fn(n) { n.name.contains("output_hub_collar") }),
       msg="obstructing collar found on \{state.kind_slug()}",
     )
+    assert_true(
+      assembled.any(fn(n) { n.name.contains("carrier_hex_drive") }),
+      msg="missing hexagonal shaft-to-hub drive on \{state.kind_slug()}",
+    )
+    if k == @components.GearboxStageKind::SteppedPlanetary ||
+      k == @components.GearboxStageKind::Wolfrom {
+      assert_true(
+        assembled.any(fn(n) { n.name.contains("_snap_male_") }),
+        msg="missing male snap connectors on \{state.kind_slug()}",
+      )
+      assert_true(
+        assembled.any(fn(n) { n.name.contains("_snap_female_") }),
+        msg="missing female snap connectors on \{state.kind_slug()}",
+      )
+    }
     let mut hub_top = -1.0e9
     let mut shaft_top = -1.0e9
     for n in assembled {

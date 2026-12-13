@@ -10,7 +10,7 @@ import {
 
 readme = "README.md"
 
-repository = "https://github.com/gmlewis/moonbit-19-cad"
+repository = "https://github.com/gmlewis/moonbit-cad"
 
 license = "Apache-2.0"
 

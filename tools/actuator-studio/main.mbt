@@ -473,9 +473,9 @@ fn explode_design(
     .with_anchor("_bottom_insert")
 
   if is_two_piece_stepped {
-    // Stepped 2-piece print-in-place: bottom half anchored (ring_sleeve + sun + Tier-1 planets),
-    // top half (fixed Tier-2 ring + Tier-2 planets) explodes as its own layer.
-    stack = stack.with_anchor("_ring_sleeve")
+    // Stepped 2-piece print-in-place: bottom half anchored (ring_sleeve + sun + Tier-1 planets + female sockets),
+    // top half (fixed Tier-2 ring + Tier-2 planets + male snap pins) explodes as its own layer.
+    stack = stack.with_anchor("_ring_sleeve").with_anchor("_snap_female_")
     for n in nodes {
       if (n.name.contains("_sun") || n.name.contains("_t1")) &&
         !n.name.contains("bearing") {
@@ -484,12 +484,13 @@ fn explode_design(
     }
     stack = stack.group(
       @cad.ExplodeLayer::new(label="top print cartridge", patterns=[
-        "_ring", "_t2",
+        "_ring", "_t2", "_snap_male_",
       ]).with_predicate(fn(n) { !n.name.contains("_ring_sleeve") }),
     )
   } else if is_two_piece_wolfrom {
-    // Wolfrom 2-piece print-in-place: bottom half anchored (fixed ring + sun + fixed/neck planets),
-    // top half (rotating output ring + output planets) explodes as its own layer.
+    // Wolfrom 2-piece print-in-place: bottom half anchored (fixed ring + sun + fixed/neck planets + female sockets),
+    // top half (rotating output ring + output planets + male snap pins) explodes as its own layer.
+    stack = stack.with_anchor("_snap_female_")
     for n in nodes {
       let is_fixed_ring = n.name.contains("_ring") &&
         !n.name.contains("wolfrom_ring_output")
@@ -505,9 +506,11 @@ fn explode_design(
     }
     stack = stack.group(
       @cad.ExplodeLayer::new(label="top print cartridge", patterns=[
-        "wolfrom_ring_output", "wolfrom_planet",
+        "wolfrom_ring_output", "wolfrom_planet", "_snap_male_",
       ]).with_predicate(fn(n) {
-        n.name.contains("wolfrom_ring_output") || n.name.contains("_output")
+        n.name.contains("wolfrom_ring_output") ||
+        n.name.contains("_output") ||
+        n.name.contains("_snap_male_")
       }),
     )
   } else if herringbone_pip {
@@ -658,6 +661,23 @@ fn explode_design(
     let z_seat = z1 + host_dz
     let z_bearing_bottom = z0 + bearing_dz
     for dash in bearing_insertion_dashes(key, cx, cy, z_seat, z_bearing_bottom) {
+      exploded = exploded.add(dash)
+    }
+  }
+  // Add dashed snap-alignment CAD lines between every exploded male snap pin
+  // on the top printed cartridge and its matching female socket on the bottom.
+  for n in nodes {
+    if !n.name.contains("_snap_male_") {
+      continue
+    }
+    let pin_dz = offset_map.get(n.name).unwrap_or(0.0)
+    if pin_dz <= 0.0 {
+      continue
+    }
+    let (x0, x1, y0, y1, z0, z1) = n.bounding_box()
+    let cx = (x0 + x1) / 2.0
+    let cy = (y0 + y1) / 2.0
+    for dash in bearing_insertion_dashes(n.name, cx, cy, z1, z0 + pin_dz) {
       exploded = exploded.add(dash)
     }
   }
