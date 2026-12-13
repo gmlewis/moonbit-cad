@@ -439,11 +439,11 @@ fn Component::mjcf_options(
           Revolute | Prismatic => {
             let lo = match lower {
               Some(value) => value
-              None => -3.141592653589793
+              None => -@math.PI
             }
             let hi = match upper {
               Some(value) => value
-              None => 3.141592653589793
+              None => @math.PI
             }
             actuators.push(
               @urdf.MjcfActuator::position(

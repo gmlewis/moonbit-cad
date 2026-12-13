@@ -213,7 +213,7 @@ fn lqr_fixture() -> @cad.Component {
     spec=@cad.JointSpec::revolute(make_joint_limit()),
   )
   .with_analysis_poses([
-    ("high", Map([("arm_joint", -1.5707963267948966)])),
+    ("high", Map([("arm_joint", -@math.PI / 2.0)])),
     ("low", Map([("arm_joint", 0.0)])),
   ])
 }

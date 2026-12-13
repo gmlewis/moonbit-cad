@@ -48,5 +48,18 @@ jobs:
       - name: build
         working-directory: some-arbitrary-directory-name/tools/actuator-studio
         run: |
-          moon update
-          moon build . --target native
+          # A release commit can be pushed a few minutes before the module it
+          # pins reaches the registry; retry only that specific failure.
+          set -o pipefail
+          for attempt in 1 2 3 4 5 6 7 8 9 10; do
+            moon update
+            if moon build . --target native 2>&1 | tee build.log; then
+              exit 0
+            fi
+            if ! grep -q 'was not found in the registry' build.log; then
+              exit 1
+            fi
+            echo "dependency not yet in the registry (attempt $attempt); retrying in 60s"
+            sleep 60
+          done
+          exit 1

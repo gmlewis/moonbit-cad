@@ -137,7 +137,7 @@ test "build package files cover sourcing, print list, torque, and procedure" {
 ///|
 test "build package control constants follow the requested pose" {
   let positions : Map[String, Double] = Map([])
-  positions.set("arm_joint", -1.5707963267948966)
+  positions.set("arm_joint", -@math.PI / 2.0)
   let files = analysis_arm(10.0).build_package_files(
     name="demo",
     joint_positions=positions,

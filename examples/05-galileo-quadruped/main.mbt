@@ -171,8 +171,8 @@ fn galileo_qdd_actuator(
   reduction~ : Double = 9.0,
   is_swivel~ : Bool = false,
   continuous~ : Bool = false,
-  lower_rad~ : Double = -3.14159,
-  upper_rad~ : Double = 3.14159,
+  lower_rad~ : Double = -@math.PI,
+  upper_rad~ : Double = @math.PI,
   max_effort_nm~ : Double = 90.0,
   max_vel_rad_s~ : Double = 18.0,
 ) -> @cad.Component {

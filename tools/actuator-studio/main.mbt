@@ -21,6 +21,9 @@ priv struct ActuatorState {
   mut motor_preset : String
   mut kind : @components.GearboxStageKind
   mut num_stages : Int32
+  /// Herringbone elbows for the planetary, stepped planetary, and Wolfrom
+  /// stages; `0` builds straight gears.
+  mut num_elbows : Int32
   // Planetary params
   mut plan_module_mm : Double
   mut plan_sun_teeth : Int32
@@ -75,6 +78,7 @@ fn ActuatorState::new() -> ActuatorState {
     motor_preset: "5010_360kv",
     kind: @components.GearboxStageKind::Planetary,
     num_stages: 1,
+    num_elbows: 4,
     plan_module_mm: 2.0,
     plan_sun_teeth: 12,
     plan_planet_teeth: 20,
@@ -151,6 +155,7 @@ fn ActuatorState::stage_spec(
         planet_teeth=self.plan_planet_teeth,
         planet_count=self.plan_planet_count,
         gear_length_mm=self.plan_gear_len_mm,
+        num_elbows=self.num_elbows,
       )
     @components.GearboxStageKind::SteppedPlanetary =>
       @components.MotorizedStageSpec::stepped_planetary(
@@ -159,6 +164,7 @@ fn ActuatorState::stage_spec(
         planet_sun_teeth=self.step_p1_teeth,
         planet_ring_teeth=self.step_p2_teeth,
         planet_count=self.step_planet_count,
+        num_elbows=self.num_elbows,
       )
     @components.GearboxStageKind::Wolfrom =>
       @components.MotorizedStageSpec::wolfrom(
@@ -167,6 +173,7 @@ fn ActuatorState::stage_spec(
         planet_teeth=self.wolf_planet_teeth,
         ring_tooth_diff=self.wolf_ring_diff,
         planet_count=self.wolf_planet_count,
+        num_elbows=self.num_elbows,
       )
     @components.GearboxStageKind::Cycloidal =>
       @components.MotorizedStageSpec::cycloidal(
@@ -245,15 +252,46 @@ fn dbl_lit(v : Double) -> String {
 }
 
 ///|
+
+///|
+/// True for the involute spur stages that support herringbone teeth. The
+/// cycloidal and harmonic stages use a different tooth form and stay straight.
+fn ActuatorState::supports_elbows(self : ActuatorState) -> Bool {
+  self.kind == @components.GearboxStageKind::Planetary ||
+  self.kind == @components.GearboxStageKind::SteppedPlanetary ||
+  self.kind == @components.GearboxStageKind::Wolfrom
+}
+
+///|
+/// "Number of elbows" stepper for the herringbone stages, hidden otherwise.
+fn render_elbows_row(state : ActuatorState) -> @gpui.Node {
+  if !state.supports_elbows() {
+    return @gpui.div()
+  }
+  // Keep at least 2 mm of face per herringbone section.
+  let max_elbows = (state.stage_spec().gear_length_mm / 2.0).to_int().max(1)
+  stepper_row(
+    "Number of elbows",
+    state.num_elbows.to_string(),
+    fn() { if state.num_elbows > 0 { state.num_elbows = state.num_elbows - 1 } },
+    fn() {
+      if state.num_elbows < max_elbows {
+        state.num_elbows = state.num_elbows + 1
+      }
+    },
+  )
+}
+
+///|
 /// MoonBit source for the current stage spec constructor call.
 fn ActuatorState::stage_spec_src(self : ActuatorState) -> String {
   match self.kind {
     @components.GearboxStageKind::Planetary =>
-      "@components.MotorizedStageSpec::new(module_mm=\{dbl_lit(self.plan_module_mm)}, sun_teeth=\{self.plan_sun_teeth}, planet_teeth=\{self.plan_planet_teeth}, planet_count=\{self.plan_planet_count}, gear_length_mm=\{dbl_lit(self.plan_gear_len_mm)})"
+      "@components.MotorizedStageSpec::new(module_mm=\{dbl_lit(self.plan_module_mm)}, sun_teeth=\{self.plan_sun_teeth}, planet_teeth=\{self.plan_planet_teeth}, planet_count=\{self.plan_planet_count}, gear_length_mm=\{dbl_lit(self.plan_gear_len_mm)}, num_elbows=\{self.num_elbows})"
     @components.GearboxStageKind::SteppedPlanetary =>
-      "@components.MotorizedStageSpec::stepped_planetary(module_mm=\{dbl_lit(self.step_module_mm)}, sun_teeth=\{self.step_sun_teeth}, planet_sun_teeth=\{self.step_p1_teeth}, planet_ring_teeth=\{self.step_p2_teeth}, planet_count=\{self.step_planet_count})"
+      "@components.MotorizedStageSpec::stepped_planetary(module_mm=\{dbl_lit(self.step_module_mm)}, sun_teeth=\{self.step_sun_teeth}, planet_sun_teeth=\{self.step_p1_teeth}, planet_ring_teeth=\{self.step_p2_teeth}, planet_count=\{self.step_planet_count}, num_elbows=\{self.num_elbows})"
     @components.GearboxStageKind::Wolfrom =>
-      "@components.MotorizedStageSpec::wolfrom(module_mm=\{dbl_lit(self.wolf_module_mm)}, sun_teeth=\{self.wolf_sun_teeth}, planet_teeth=\{self.wolf_planet_teeth}, ring_tooth_diff=\{self.wolf_ring_diff}, planet_count=\{self.wolf_planet_count})"
+      "@components.MotorizedStageSpec::wolfrom(module_mm=\{dbl_lit(self.wolf_module_mm)}, sun_teeth=\{self.wolf_sun_teeth}, planet_teeth=\{self.wolf_planet_teeth}, ring_tooth_diff=\{self.wolf_ring_diff}, planet_count=\{self.wolf_planet_count}, num_elbows=\{self.num_elbows})"
     @components.GearboxStageKind::Cycloidal => {
       let opc = self.cyc_pin_circle_mm * 0.56
       let opr = (self.cyc_pin_circle_mm * 0.072).max(2.0)
@@ -1469,7 +1507,8 @@ fn render_view(state : ActuatorState) -> @gpui.Node {
       .gap(2)
       .w_full()
       .child(section_header("STAGE PARAMETERS"))
-      .child(render_params_section(state)),
+      .child(render_params_section(state))
+      .child(render_elbows_row(state)),
     )
     .child(
       @gpui.div()

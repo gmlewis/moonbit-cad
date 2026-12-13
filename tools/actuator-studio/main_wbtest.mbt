@@ -14,6 +14,27 @@ test "all 6 gearbox topologies produce valid stages and telemetry" {
     let spec = state.stage_spec()
     assert_true(spec.signed_reduction().abs() > 2.0)
     assert_true(spec.efficiency() > 0.5 && spec.efficiency() <= 1.0)
+    let involute = state.supports_elbows()
+    assert_eq(spec.num_elbows, if involute { 4 } else { 0 })
+  }
+}
+
+///|
+test "number of elbows reaches the stage spec and its generated source" {
+  let state = ActuatorState::new()
+  for
+    k in [
+      @components.GearboxStageKind::Planetary,
+      @components.GearboxStageKind::SteppedPlanetary,
+      @components.GearboxStageKind::Wolfrom,
+    ] {
+    state.kind = k
+    state.num_elbows = 0
+    assert_eq(state.stage_spec().num_elbows, 0)
+    assert_true(state.stage_spec_src().contains("num_elbows=0"))
+    state.num_elbows = 6
+    assert_eq(state.stage_spec().num_elbows, 6)
+    assert_true(state.stage_spec_src().contains("num_elbows=6"))
   }
 }
 

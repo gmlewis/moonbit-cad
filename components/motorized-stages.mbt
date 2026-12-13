@@ -211,6 +211,7 @@ pub fn MotorizedStageSpec::harmonic(
 
 ///|
 /// Builds a stepped (compound) planetary stage specification (default 10.2:1).
+/// `num_elbows > 0` builds herringbone gears that must be printed in place.
 pub fn MotorizedStageSpec::stepped_planetary(
   module_mm~ : Double = 1.5,
   sun_teeth~ : Int32 = 12,
@@ -220,6 +221,7 @@ pub fn MotorizedStageSpec::stepped_planetary(
   tier1_length_mm~ : Double = 8.0,
   tier2_length_mm~ : Double = 8.0,
   tier_gap_mm~ : Double = 1.0,
+  num_elbows~ : Int32 = 0,
 ) -> MotorizedStageSpec {
   {
     ..MotorizedStageSpec::default(),
@@ -229,7 +231,7 @@ pub fn MotorizedStageSpec::stepped_planetary(
     planet_teeth: planet_sun_teeth,
     planet_count,
     gear_length_mm: tier1_length_mm + tier_gap_mm + tier2_length_mm,
-    num_elbows: 0,
+    num_elbows,
     cycloidal: None,
     harmonic: None,
     stepped: Some({
@@ -249,6 +251,7 @@ pub fn MotorizedStageSpec::stepped_planetary(
 
 ///|
 /// Builds a Wolfrom (3K) rigid high-ratio planetary stage specification (default 85:1).
+/// `num_elbows > 0` builds herringbone gears that must be printed in place.
 pub fn MotorizedStageSpec::wolfrom(
   module_mm~ : Double = 1.5,
   sun_teeth~ : Int32 = 12,
@@ -258,6 +261,7 @@ pub fn MotorizedStageSpec::wolfrom(
   fixed_ring_length_mm~ : Double = 8.0,
   output_ring_length_mm~ : Double = 8.0,
   ring_gap_mm~ : Double = 1.0,
+  num_elbows~ : Int32 = 0,
 ) -> MotorizedStageSpec {
   {
     ..MotorizedStageSpec::default(),
@@ -267,7 +271,7 @@ pub fn MotorizedStageSpec::wolfrom(
     planet_teeth,
     planet_count,
     gear_length_mm: fixed_ring_length_mm + ring_gap_mm + output_ring_length_mm,
-    num_elbows: 0,
+    num_elbows,
     cycloidal: None,
     harmonic: None,
     stepped: None,

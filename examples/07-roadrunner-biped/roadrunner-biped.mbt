@@ -178,8 +178,8 @@ fn roadrunner_qdd_actuator(
   housing_color~ : @step_cad.Rgb,
   reduction~ : Double = 9.0,
   continuous~ : Bool = false,
-  lower_rad~ : Double = -3.14159,
-  upper_rad~ : Double = 3.14159,
+  lower_rad~ : Double = -@math.PI,
+  upper_rad~ : Double = @math.PI,
   max_effort_nm~ : Double = 90.0,
   max_vel_rad_s~ : Double = 20.0,
 ) -> @cad.Component {

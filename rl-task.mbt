@@ -240,11 +240,11 @@ fn rl_actuator_json(
         Revolute | Prismatic => {
           let lo = match lower {
             Some(value) => value
-            None => -3.141592653589793
+            None => -@math.PI
           }
           let hi = match upper {
             Some(value) => value
-            None => 3.141592653589793
+            None => @math.PI
           }
           ("position", 70.0, 3.0, lo, hi)
         }

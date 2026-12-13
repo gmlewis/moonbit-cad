@@ -3,8 +3,8 @@ fn elbow_limit() -> @urdf.JointLimit {
   @urdf.JointLimit::new(
     effort=10.0,
     velocity=5.0,
-    lower=Some(-3.14),
-    upper=Some(3.14),
+    lower=Some(-@math.PI),
+    upper=Some(@math.PI),
   )
 }
 

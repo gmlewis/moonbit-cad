@@ -365,8 +365,8 @@ pub fn MotorizedStageSpec::is_print_in_place_cartridge(Self) -> Bool
 pub fn MotorizedStageSpec::new(module_mm~ : Double, sun_teeth~ : Int32, planet_teeth~ : Int32, planet_count~ : Int32, gear_length_mm~ : Double, num_elbows? : Int32, planet_bearing? : String) -> Self
 pub fn MotorizedStageSpec::signed_reduction(Self) -> Double
 pub fn MotorizedStageSpec::stage_kind(Self) -> GearboxStageKind
-pub fn MotorizedStageSpec::stepped_planetary(module_mm? : Double, sun_teeth? : Int32, planet_sun_teeth? : Int32, planet_ring_teeth? : Int32, planet_count? : Int32, tier1_length_mm? : Double, tier2_length_mm? : Double, tier_gap_mm? : Double) -> Self
-pub fn MotorizedStageSpec::wolfrom(module_mm? : Double, sun_teeth? : Int32, planet_teeth? : Int32, ring_tooth_diff? : Int32, planet_count? : Int32, fixed_ring_length_mm? : Double, output_ring_length_mm? : Double, ring_gap_mm? : Double) -> Self
+pub fn MotorizedStageSpec::stepped_planetary(module_mm? : Double, sun_teeth? : Int32, planet_sun_teeth? : Int32, planet_ring_teeth? : Int32, planet_count? : Int32, tier1_length_mm? : Double, tier2_length_mm? : Double, tier_gap_mm? : Double, num_elbows? : Int32) -> Self
+pub fn MotorizedStageSpec::wolfrom(module_mm? : Double, sun_teeth? : Int32, planet_teeth? : Int32, ring_tooth_diff? : Int32, planet_count? : Int32, fixed_ring_length_mm? : Double, output_ring_length_mm? : Double, ring_gap_mm? : Double, num_elbows? : Int32) -> Self
 
 pub(all) struct PlanetaryGearboxParams {
   gear_module : Double

@@ -3,8 +3,8 @@ fn revolute_limit() -> @urdf.JointLimit {
   @urdf.JointLimit::new(
     effort=10.0,
     velocity=5.0,
-    lower=Some(-1.57),
-    upper=Some(1.57),
+    lower=Some(-@math.PI / 2.0),
+    upper=Some(@math.PI / 2.0),
   )
 }
 
