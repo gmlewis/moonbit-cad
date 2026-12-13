@@ -6,7 +6,9 @@ import {
   "gmlewis/step/components/planetary",
   "gmlewis/step/components/profiles",
   "gmlewis/step/components/standards",
+  "gmlewis/step/components/stepped",
   "gmlewis/step/components/stock",
+  "gmlewis/step/components/wolfrom",
   "gmlewis/urdf",
 }
 
@@ -145,7 +147,7 @@ pub fn moteus_rear_mount(@gmlewis/cad.Component, name~ : String, pcb_standoff_z~
 
 pub fn moteus_rear_mount_cutters(Bool) -> Array[@gmlewis/step/cad.SceneNode]
 
-pub fn motorized_gearbox(name? : String, preset? : String, stages~ : Array[MotorizedStageSpec], casing_wall_mm? : Double, flange_thickness_mm? : Double, flange_extra_mm? : Double, carrier_thickness_mm? : Double, carrier_margin_mm? : Double, casing_radial_clearance_mm? : Double, min_smooth_wall_mm? : Double, top_gap_mm? : Double, coupling_shaft_mm? : Double, tolerance_mm? : Double, output_bearing? : String, output_free_length_mm? : Double, output_collar_width_mm? : Double, output_collar_outer_diam_mm? : Double, output_hub? : Bool, output_hub_diam_mm? : Double, output_hub_thickness_mm? : Double, output_bolt_circle_mm? : Double, tire_mount_bolt_circle_mm? : Double, tire_mount_bolt_count? : Int32, tire_mount_bolt_phase_deg? : Double, tire_mount_bolt_hole_mm? : Double, frame_bolt_circle_mm? : Double, heat_set_inserts? : Bool, dual_output_bearing? : Bool, tire_mount_flush? : Bool, moteus_shroud? : Bool, detail? : @common.DetailLevel, motor_source? : String, joint_name? : String, add_binding? : Bool) -> @gmlewis/cad.Component
+pub fn motorized_gearbox(name? : String, preset? : String, stages~ : Array[MotorizedStageSpec], casing_wall_mm? : Double, flange_thickness_mm? : Double, flange_extra_mm? : Double, carrier_thickness_mm? : Double, carrier_margin_mm? : Double, casing_radial_clearance_mm? : Double, min_smooth_wall_mm? : Double, top_gap_mm? : Double, coupling_shaft_mm? : Double, tolerance_mm? : Double, output_bearing? : String, output_free_length_mm? : Double, output_collar_width_mm? : Double, output_collar_outer_diam_mm? : Double, output_hub? : Bool, output_hub_diam_mm? : Double, output_hub_thickness_mm? : Double, output_bolt_circle_mm? : Double, tire_mount_bolt_circle_mm? : Double, tire_mount_bolt_count? : Int32, tire_mount_bolt_phase_deg? : Double, tire_mount_bolt_hole_mm? : Double, frame_bolt_circle_mm? : Double, heat_set_inserts? : Bool, dual_output_bearing? : Bool, tire_mount_flush? : Bool, moteus_shroud? : Bool, motor_enclosure? : Bool, detail? : @common.DetailLevel, motor_source? : String, joint_name? : String, add_binding? : Bool) -> @gmlewis/cad.Component
 
 pub fn motorized_stage_cartridge(name? : String, preset? : String, stages~ : Array[MotorizedStageSpec], stage_index? : Int32, casing_wall_mm? : Double, flange_thickness_mm? : Double, flange_extra_mm? : Double, carrier_thickness_mm? : Double, carrier_margin_mm? : Double, casing_radial_clearance_mm? : Double, min_smooth_wall_mm? : Double, top_gap_mm? : Double, coupling_shaft_mm? : Double, tolerance_mm? : Double, motor_source? : String, detail? : @common.DetailLevel) -> @gmlewis/cad.Component
 
@@ -215,6 +217,8 @@ pub fn step_brushless_motor(name? : String, preset? : String, detail? : @common.
 
 pub fn stepped_shaft_part(name? : String, segments? : Array[(Double, Double)], fillet_radius_mm? : Double) -> @gmlewis/cad.Component
 
+pub fn stepped_snap_cartridge(@stepped.SteppedPlanetaryParams, explode_gap_mm? : Double) -> Result[SnapCartridgePair, @common.SpecError]
+
 pub fn stock_plate_part(name? : String, width_mm? : Double, height_mm? : Double, thickness_mm? : Double, holes? : Array[@stock.PlateHole], detail? : @common.DetailLevel) -> @gmlewis/cad.Component
 
 pub fn sun_clamp_hub(String, Double, Double, Double, @common.DetailLevel) -> @gmlewis/cad.Component
@@ -236,6 +240,8 @@ pub fn vslot_corner_bracket_part(name? : String, leg_mm? : Double, width_mm? : D
 pub fn vslot_extrusion_strut(name~ : String, profile? : @profiles.VSlotProfile, length_mm? : Double, detail? : @common.DetailLevel) -> @gmlewis/cad.Component
 
 pub fn vslot_joining_plate_part(name? : String, length_mm? : Double, width_mm? : Double, thickness_mm? : Double, slot_pitch_mm? : Double, slot_length_mm? : Double, slot_width_mm? : Double) -> @gmlewis/cad.Component
+
+pub fn wolfrom_snap_cartridge(@wolfrom.WolfromParams, explode_gap_mm? : Double) -> Result[SnapCartridgePair, @common.SpecError]
 
 pub fn worm_drive_component(name? : String, module_mm? : Double, worm_starts? : Int32, wheel_teeth? : Int32, worm_pitch_radius_mm? : Double, friction_coeff? : Double) -> @gmlewis/cad.Component
 
@@ -397,6 +403,18 @@ pub(all) struct PlanetaryGearboxParams {
   include_carrier : Bool
 }
 pub fn PlanetaryGearboxParams::default() -> Self
+
+pub struct SnapCartridgePair {
+  name : String
+  kind : String
+  bottom_print : @gmlewis/step/cad.Design
+  top_print : @gmlewis/step/cad.Design
+  assembled : @gmlewis/step/cad.Design
+  exploded : @gmlewis/step/cad.Design
+  z_split_mm : Double
+  total_length_mm : Double
+  snap_count : Int32
+}
 
 pub(all) struct StageRecommendation {
   spec : MotorizedStageSpec

@@ -5,17 +5,29 @@ actuators.
 
 ## Exports
 
-- **Export STEP…** writes the assembled actuator STEP file (with a flush,
-  unobstructed output transmission plate clamped radially onto the shaft).
-- **Exploded STEP…** writes an axially exploded view of the actuator.
-  Print-in-place herringbone gear cartridges (`num_elbows > 0` for Planetary,
-  Stepped, and Wolfrom) remain intact inside their casing ring, while external
-  manufactured bearings always explode away from the 3D-printed parts with
-  dashed CAD insertion lines.
-- **Gearbox Only STEP…** writes just the gear train of each stage without the
-  casing, motor, bearings, or fasteners.
-- **Export MBT…** writes a standalone MoonBit program that regenerates the
-  same assembled STEP file.
+All STEP exports evaluate CSG booleans via OCCT (`scripts/csg_eval.py`) when
+available so holes, bearing counterbores, and radial set-screw pockets export
+as trimmed, watertight B-Rep solids.
+
+- **Export STEP…** (`actuator-<motor>-<kind>.step`) writes the assembled
+  actuator STEP file with a flush, unobstructed output transmission plate
+  clamped radially onto the shaft and an enclosing motor housing barrel.
+- **Exploded STEP…** (`actuator-<motor>-<kind>-exploded.step`) writes an
+  axially exploded view of the actuator. Print-in-place herringbone gear
+  cartridges (`num_elbows > 0` for Planetary, Stepped, and Wolfrom) remain
+  intact inside their casing ring, external manufactured bearings always
+  explode away from 3D-printed parts with dashed CAD insertion lines, and the
+  motor housing sits outermost below the motor.
+- **Gearbox Only STEP…** (`actuator-<motor>-<kind>-gearbox-only.step`) writes
+  just the gear train of each stage without the casing, motor, bearings, or
+  fasteners.
+- **Export MBT…** (`actuator-<motor>-<kind>.mbt`) writes a standalone MoonBit
+  program that regenerates the same assembled STEP file.
+
+For support-free 3D printing of two-tier gearboxes (Stepped Planetary and
+Wolfrom 3K) without unremovable internal supports, see the native MoonBit
+two-piece snap-together cartridge generator in
+[`scripts/snap-cartridge/`](../../scripts/snap-cartridge/README.md).
 
 Headless CLI exports are also supported:
 
@@ -23,6 +35,7 @@ Headless CLI exports are also supported:
 ./run.sh --export-step <file.step>
 ./run.sh --export-exploded <file-exploded.step>
 ./run.sh --export-gearbox <file-gearbox.step>
+./run.sh --export-svg <frame.svg> [--kind <topology>] [--angle <rad>]
 ```
 
 ## Prerequisites

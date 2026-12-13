@@ -264,6 +264,7 @@ pub fn motorized_gearbox(
   dual_output_bearing~ : Bool = false,
   tire_mount_flush~ : Bool = false,
   moteus_shroud~ : Bool = false,
+  motor_enclosure~ : Bool = false,
   detail~ : @step_common.DetailLevel = @step_common.DetailLevel::Simplified,
   motor_source~ : String = "preset",
   joint_name~ : String = "",
@@ -1668,6 +1669,65 @@ pub fn motorized_gearbox(
       child_mate="mount",
       spec=@cad.JointSpec::fixed(),
     )
+    if motor_enclosure {
+      let enc_part = fabricated_part(
+        "MG-MOTOR-HOUSING", "Printed cylindrical motor enclosure barrel and ventilated rear cap surrounding the BLDC motor",
+        "carbon fiber nylon", "3D print", 14.0,
+      )
+      let enc_inner_r = p.diameter_mm / 2.0 + 1.5
+      let enc_outer_r = if casing_outer > enc_inner_r + 3.5 {
+        casing_outer
+      } else {
+        enc_inner_r + 3.5
+      }
+      let enc_barrel_len = p.body_length_mm + 4.0
+      let enc_end_thick = 4.0
+      let enc_holes : Array[(Double, Double, Double)] = [
+        (0.0, 0.0, (p.diameter_mm * 0.32).max(14.0)),
+      ]
+      let vent_r = (enc_inner_r * 0.65).max(12.0)
+      for i in 0..<6 {
+        let theta = 2.0 * @math.PI * i.to_double() / 6.0
+        enc_holes.push(
+          (vent_r * @math.cos(theta), vent_r * @math.sin(theta), 6.0),
+        )
+      }
+      let enc_comp = @cad.Component::new(
+          name + "_motor_housing",
+          description="Printed cylindrical motor enclosure barrel and rear cap",
+        )
+        .with_part(enc_part)
+        .add_body(
+          @cad.BodyPart::tube_mm(
+            name + "_motor_housing_barrel",
+            enc_outer_r * 2.0,
+            enc_inner_r * 2.0,
+            enc_barrel_len,
+            z_mm=-enc_barrel_len / 2.0,
+            density=@urdf.Density::carbon_fiber(),
+            color=@step_cad.Rgb::black(),
+          ).with_part(enc_part),
+        )
+        .add_body(
+          actuator_plate_body(
+            name + "_motor_housing_cap",
+            enc_outer_r * 2.0,
+            enc_end_thick,
+            -(enc_barrel_len + enc_end_thick),
+            enc_holes,
+            @urdf.Density::carbon_fiber(),
+            @step_cad.Rgb::black(),
+            detail,
+          ).with_part(enc_part),
+        )
+      casing = casing.attach(
+        name + "_motor_housing_merge",
+        parent_mate="origin",
+        enc_comp,
+        child_mate="origin",
+        spec=@cad.JointSpec::merge_rigid(offset_mm=motor_cap_bottom),
+      )
+    }
     // The motor is a purchased solid, so its mounting screws are a schedule.
     let motor_m4 = p.mount_hole_mm > 3.5
     let motor_screw_thread = if motor_m4 { "M4" } else { "M3" }

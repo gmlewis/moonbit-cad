@@ -1051,7 +1051,9 @@ fn deformed_flexspline_path(
 
 ///|
 /// Elliptical wave generator cam + ball-bearing rollers seated between the
-/// cam and the inner flexspline wall.
+/// cam and the inner flexspline wall. In a strain-wave bearing the balls roll
+/// between the inner cam (`wave_angle`) and outer flexspline (`flex_angle`),
+/// so the ball cage orbits at the average speed `(wave_angle + flex_angle) / 2`.
 fn add_wave_generator(
   paths : Array[@gpui.CanvasPath],
   cx : Double,
@@ -1059,6 +1061,7 @@ fn add_wave_generator(
   r_flex_inner : Double,
   delta : Double,
   wave_angle : Double,
+  flex_angle : Double,
   scale : Double,
 ) -> Unit {
   let ball_r = (r_flex_inner * 0.065).max(1.0).min(2.2)
@@ -1095,8 +1098,11 @@ fn add_wave_generator(
   )
   let n_balls = 18
   let r_ball_center = r_flex_inner - ball_r
+  let cage_angle = 0.5 * (wave_angle + flex_angle)
   for b in 0..<n_balls {
-    let t = 2.0 * @math.PI * b.to_double() / n_balls.to_double()
+    let world_theta = 2.0 * @math.PI * b.to_double() / n_balls.to_double() +
+      cage_angle
+    let t = world_theta - wave_angle
     let lx = (r_ball_center + delta) * @math.cos(t)
     let ly = (r_ball_center - delta) * @math.sin(t)
     let wx = cx + (lx * cw - ly * sw) * scale
@@ -1274,8 +1280,8 @@ fn render_harmonic_paths(
     )
   }
 
-  // Elliptical wave generator (coral-orange) + bearing rollers
-  add_wave_generator(paths, cx, cy, r_flex_inner, delta, wave_a, scale)
+  // Elliptical wave generator (coral-orange) + rolling bearing cage (half-speed orbit)
+  add_wave_generator(paths, cx, cy, r_flex_inner, delta, wave_a, flex_a, scale)
 }
 
 ///|
