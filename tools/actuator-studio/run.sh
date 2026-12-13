@@ -7,7 +7,11 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 moon build . --target native
 
 BIN="$SCRIPT_DIR/_build/native/debug/build/gmlewis/actuator_studio/actuator_studio.exe"
-APP="$SCRIPT_DIR/_build/Actuator Studio.app"
+# Place the .app bundle outside _build/ so `moon clean`/`moon build` never
+# deletes the bundle out from under a running process (which breaks macOS
+# NSSavePanel XPC / com.apple.view-bridge).
+APP_DIR="${XDG_CACHE_HOME:-$HOME/Library/Caches}/actuator-studio"
+APP="$APP_DIR/Actuator Studio.app"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/actuator_studio"
 chmod +x "$APP/Contents/MacOS/actuator_studio"
@@ -42,4 +46,15 @@ cat >"$APP/Contents/Info.plist" <<'PLIST'
 </plist>
 PLIST
 
-exec "$APP/Contents/MacOS/actuator_studio" --repo-root "$REPO_ROOT" "$@"
+# Run synchronously for headless CLI exports; launch in the background for GUI mode.
+for arg in "$@"; do
+  case "$arg" in
+    --export-*)
+      exec "$APP/Contents/MacOS/actuator_studio" --repo-root "$REPO_ROOT" "$@"
+      ;;
+  esac
+done
+
+LOG="/tmp/actuator-studio.log"
+nohup "$APP/Contents/MacOS/actuator_studio" --repo-root "$REPO_ROOT" "$@" >"$LOG" 2>&1 &
+echo "Started Actuator Studio (PID $!) — logs: $LOG"
