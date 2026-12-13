@@ -7,6 +7,10 @@ target
 /.vscode
 /bpy-out
 __pycache__
+# The root moon.work links the sibling repositories for local development and
+# points outside this repository, so it stays local. Workspace files inside the
+# repository (tools/actuator-studio/moon.work) are committed.
+/moon.work
 *.blend*
 *.step
 !components/vendor/*.step
