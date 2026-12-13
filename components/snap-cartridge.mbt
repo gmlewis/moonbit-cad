@@ -82,7 +82,7 @@ fn analytic_snap_pin_body(
   } else {
     pts.push((0.0, z0))
   }
-  let node = @step_cad.RevolvedProfile::polyline(pts, closed=true)
+  let node = @step_cad.RevolvedProfile::polyline(pts)
     .as_shape()
     .with_name(name)
     .with_color(@step_cad.Rgb::new(0.18, 0.78, 0.72))

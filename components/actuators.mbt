@@ -2274,41 +2274,34 @@ pub fn planetary_bldc_actuator(
       // Print-only internal micro-fissure channels (`print_cutters`, Ø0.5 mm
       // blind vertical voids) reinforcing the 4 VESA foot roots and the
       // barrel-to-flange Z-layer seam with 100% solid bonded perimeter walls.
-      let housing_cutters : Array[@step_cad.SceneNode] = []
-      let foot_fissure_h = rear_pocket_h + 2.0 - 2.0 // 6.0 mm inside the 8 mm VESA foot
-      let seam_fissure_h = 15.0
+      let seam_centers : Array[(Double, Double)] = []
+      let foot_centers : Array[(Double, Double)] = []
       let wall_mid_r = (barrel_inner_r + barrel_outer) / 2.0
       for ei in 0..<4 {
         let ang_rad = (45.0 + 90.0 * ei.to_double()) * deg
         let ca = @math.cos(ang_rad)
         let sa = @math.sin(ang_rad)
-        // Barrel-to-foot vertical seam pin spanning z = motor_mount_z+1 .. vesa_top_z+8
-        housing_cutters.push(
-          @step_cad.Cylinder::new(0.5, seam_fissure_h)
-          .with_name(name + "_housing_fissure_seam_" + ei.to_string())
-          .translate(
-            x=wall_mid_r * ca,
-            y=wall_mid_r * sa,
-            z=motor_mount_z + 1.0,
-          ),
-        )
-        // Two foot-root pins per ear between barrel_outer (53.5) and M5 hole (68.0)
-        if foot_fissure_h > 2.0 {
-          for ri, rr in [barrel_outer + 4.5, barrel_outer + 9.5] {
-            housing_cutters.push(
-              @step_cad.Cylinder::new(0.5, foot_fissure_h)
-              .with_name(
-                name +
-                "_housing_fissure_foot_" +
-                ei.to_string() +
-                "_" +
-                ri.to_string(),
-              )
-              .translate(x=rr * ca, y=rr * sa, z=motor_mount_z + 1.0),
-            )
-          }
+        seam_centers.push((wall_mid_r * ca, wall_mid_r * sa))
+        for rr in [barrel_outer + 4.5, barrel_outer + 9.5] {
+          foot_centers.push((rr * ca, rr * sa))
         }
       }
+      let housing_cutters : Array[@step_cad.SceneNode] = [
+        ..@step_cad.micro_fissure_blind_cutters(
+          seam_centers,
+          motor_mount_z,
+          motor_mount_z + 17.0,
+          cap_mm=1.0,
+          name_prefix=name + "_housing_fissure_seam",
+        ),
+        ..@step_cad.micro_fissure_blind_cutters(
+          foot_centers,
+          motor_mount_z,
+          motor_mount_z + rear_pocket_h + 2.0,
+          cap_mm=1.0,
+          name_prefix=name + "_housing_fissure_foot",
+        ),
+      ]
       // Replace split housing bodies with one monolithic unioned solid.
       extra_housing_bodies.clear()
       extra_housing_bodies.push(
@@ -2858,26 +2851,27 @@ pub fn planetary_bldc_actuator(
     // kept out of the shared nominal design (`print_cutters`) and applied only
     // to the standalone printable part, where OCCT evaluates them into a valid
     // `BREP_WITH_VOIDS` solid.
-    let fissure_nodes : Array[@step_cad.SceneNode] = []
-    let center_fissure_h = adapter_len + hex_post_len - 2.5
-    if center_fissure_h > 4.0 {
-      fissure_nodes.push(
-        @step_cad.Cylinder::new(0.5, center_fissure_h)
-        .with_name(name + "_rotor_adapter_fissure_center")
-        .translate(z=1.0),
-      )
+    let ring_centers : Array[(Double, Double)] = []
+    for fi in 0..<4 {
+      let fa = (45.0 + 90.0 * fi.to_double()) * deg
+      ring_centers.push((3.8 * @math.cos(fa), 3.8 * @math.sin(fa)))
     }
-    let ring_fissure_h = flange_h + spacer_h - 1.6
-    if ring_fissure_h > 3.0 {
-      for fi in 0..<4 {
-        let fa = (45.0 + 90.0 * fi.to_double()) * deg
-        fissure_nodes.push(
-          @step_cad.Cylinder::new(0.5, ring_fissure_h)
-          .with_name(name + "_rotor_adapter_fissure_ring_" + fi.to_string())
-          .translate(x=3.8 * @math.cos(fa), y=3.8 * @math.sin(fa), z=1.0),
-        )
-      }
-    }
+    let fissure_nodes : Array[@step_cad.SceneNode] = [
+      ..@step_cad.micro_fissure_blind_cutters(
+        [(0.0, 0.0)],
+        0.0,
+        adapter_len + hex_post_len - 0.5,
+        cap_mm=1.0,
+        name_prefix=name + "_rotor_adapter_fissure_center",
+      ),
+      ..@step_cad.micro_fissure_blind_cutters(
+        ring_centers,
+        0.0,
+        flange_h + spacer_h + 0.4,
+        cap_mm=1.0,
+        name_prefix=name + "_rotor_adapter_fissure_ring",
+      ),
+    ]
     let adapter_node = adapter_solid.with_color(@step_cad.Rgb::orange())
     let adapter_monolith : @cad.BodyPart = {
       ..flange_lower,
