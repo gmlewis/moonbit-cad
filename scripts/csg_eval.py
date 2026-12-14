@@ -18,6 +18,8 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import contextlib
+import hashlib
 import json
 import math
 import os
@@ -203,6 +205,69 @@ def csg_roots(records: dict[int, Entity]) -> list[int]:
             )
         roots.append(ref_of(args[1]))
     return roots
+
+
+def string_arg(arg: str) -> str:
+    """Returns a STEP string argument without its quotes."""
+    value = arg.strip()
+    if len(value) >= 2 and value[0] == "'" and value[-1] == "'":
+        value = value[1:-1].replace("''", "'")
+    return value
+
+
+def csg_root_names(records: dict[int, Entity]) -> dict[int, str]:
+    """Maps each CSG_SOLID root ref to the design name it carries."""
+    names: dict[int, str] = {}
+    for eid in sorted(records):
+        entity = records[eid]
+        if entity.type != "CSG_SOLID":
+            continue
+        args = entity_args(entity)
+        if len(args) != 2:
+            continue
+        name = string_arg(args[0]).strip()
+        if name:
+            names[ref_of(args[1])] = name
+    return names
+
+
+def preferred_root_names(
+    records: dict[int, Entity],
+    roots: list[int],
+    root_names: dict[int, str],
+    extra_names: dict[int, str],
+) -> dict[int, str]:
+    """Maps the target leaf of every root to the root's design name."""
+    preferred: dict[int, str] = {}
+    for root in roots:
+        name = root_names.get(root) or extra_names.get(root)
+        if not name:
+            continue
+        for step in evaluation_plan(records, root):
+            if step.kind == "leaf":
+                preferred[step.ref] = name.replace("'", "_")
+                break
+    return preferred
+
+
+def shape_representation_names(records: dict[int, Entity]) -> dict[int, str]:
+    """Maps each solid in a flat ADVANCED_BREP_SHAPE_REPRESENTATION to its name."""
+    names: dict[int, str] = {}
+    for eid in sorted(records):
+        entity = records[eid]
+        if entity.type != "ADVANCED_BREP_SHAPE_REPRESENTATION":
+            continue
+        args = entity_args(entity)
+        if not args:
+            continue
+        name = string_arg(args[0]).strip()
+        if name.endswith("-None"):
+            name = name[: -len("-None")]
+        if not name:
+            continue
+        for ref in _refs(entity.text):
+            names.setdefault(ref, name)
+    return names
 
 
 def standalone_solid_roots(
@@ -556,6 +621,148 @@ def colorize_output(output_path: Path, layers_path: Path) -> bool:
     return True
 
 
+@contextlib.contextmanager
+def _quiet_stdout():
+    """Silences the OCCT writers' `Write Done` banner on file descriptor 1."""
+    with open(os.devnull, "w", encoding="utf-8") as devnull:
+        old = os.dup(1)
+        os.dup2(devnull.fileno(), 1)
+        try:
+            yield
+        finally:
+            os.dup2(old, 1)
+            os.close(old)
+
+
+def source_colors(records: dict[int, Entity]) -> dict[str, list[float]]:
+    """Returns `COLOUR_RGB` colors by the design name they carry."""
+    colors: dict[str, list[float]] = {}
+    for eid in sorted(records):
+        entity = records[eid]
+        if entity.type != "COLOUR_RGB":
+            continue
+        args = entity_args(entity)
+        if len(args) < 4:
+            continue
+        name = string_arg(args[0]).strip()
+        if not name:
+            continue
+        try:
+            colors[name] = [float(args[1]), float(args[2]), float(args[3])]
+        except ValueError:
+            continue
+    return colors
+
+
+def colorize_by_name(
+    output_path: Path, colors: dict[str, list[float]]
+) -> bool:
+    """Restores the source design's per-body colors in a flat STEP by name."""
+    if not colors:
+        return False
+    try:
+        from OCP.IFSelect import IFSelect_RetDone
+        from OCP.Quantity import Quantity_Color, Quantity_TOC_RGB
+        from OCP.STEPCAFControl import (
+            STEPCAFControl_Reader,
+            STEPCAFControl_Writer,
+        )
+        from OCP.TCollection import TCollection_ExtendedString
+        from OCP.TDataStd import TDataStd_Name
+        from OCP.TDocStd import TDocStd_Document
+        from OCP.XCAFApp import XCAFApp_Application
+        from OCP.XCAFDoc import XCAFDoc_ColorGen, XCAFDoc_DocumentTool
+        try:  # OCP <= 7.8
+            from OCP.TDF import TDF_Label, TDF_LabelSequence
+        except ImportError:  # OCP >= 8
+            from OCP.TDF import TDF_Label
+            from OCP.collections import Sequence_TDF_Label as TDF_LabelSequence
+    except Exception:
+        return False
+
+    def label_name(label) -> str:
+        attr = TDataStd_Name()
+        if label.FindAttribute(TDataStd_Name.GetID_s(), attr):
+            return attr.Get().ToExtString()
+        return ""
+
+    app = XCAFApp_Application.GetApplication_s()
+    doc = TDocStd_Document(TCollection_ExtendedString("XmlXCAF"))
+    app.NewDocument(TCollection_ExtendedString("XmlXCAF"), doc)
+    reader = STEPCAFControl_Reader()
+    reader.SetColorMode(True)
+    if reader.ReadFile(str(output_path)) != IFSelect_RetDone or not reader.Transfer(doc):
+        return False
+    shape_tool = XCAFDoc_DocumentTool.ShapeTool_s(doc.Main())
+    color_tool = XCAFDoc_DocumentTool.ColorTool_s(doc.Main())
+
+    labels = TDF_LabelSequence()
+    shape_tool.GetFreeShapes(labels)
+    text = output_path.read_text(encoding="utf-8", errors="ignore")
+    solid_names = [
+        match.replace("''", "'")
+        for match in re.findall(r"MANIFOLD_SOLID_BREP\('((?:[^']|'')*)'", text)
+    ]
+    from OCP.TopAbs import TopAbs_SOLID
+    from OCP.TopExp import TopExp_Explorer
+
+    targets: list[tuple[object, str]] = []
+    for i in range(1, labels.Length() + 1):
+        label = labels.Value(i)
+        if shape_tool.IsAssembly_s(label):
+            comps = TDF_LabelSequence()
+            shape_tool.GetComponents_s(label, comps)
+            for j in range(1, comps.Length() + 1):
+                component = comps.Value(j)
+                referred = TDF_Label()
+                use = component
+                if shape_tool.GetReferredShape_s(component, referred):
+                    use = referred
+                targets.append((shape_tool.GetShape_s(use), label_name(use)))
+        else:
+            shape = shape_tool.GetShape_s(label)
+            solid_count = 0
+            exp = TopExp_Explorer(shape, TopAbs_SOLID)
+            while exp.More():
+                solid_count += 1
+                exp.Next()
+            if solid_count <= 1:
+                targets.append((shape, label_name(label)))
+            else:
+                exp = TopExp_Explorer(shape, TopAbs_SOLID)
+                index = 0
+                while exp.More():
+                    name = solid_names[index] if index < len(solid_names) else ""
+                    targets.append((exp.Current(), name))
+                    index += 1
+                    exp.Next()
+
+    layers = []
+    only_color = next(iter(colors.values())) if len(colors) == 1 else None
+    for shape, name in targets:
+        bbox = _shape_bbox(shape)
+        if bbox is None:
+            return False
+        color = colors.get(name)
+        if color is None and len(targets) == 1 and only_color is not None:
+            color = only_color
+        if color is None:
+            color = [0.5, 0.5, 0.5]
+        layers.append({"name": name or "body", "color": color, "bbox": bbox})
+    if not layers:
+        return False
+    with tempfile.NamedTemporaryFile(
+        "w", suffix=".json", delete=False, encoding="utf-8"
+    ) as handle:
+        json.dump(layers, handle)
+        layers_path = Path(handle.name)
+    try:
+        with _quiet_stdout():
+            return colorize_output(output_path, layers_path)
+    finally:
+        layers_path.unlink(missing_ok=True)
+
+
 
 def write_leaf(
     records: dict[int, Entity],
@@ -627,6 +834,91 @@ def write_leaf(
     out_path.write_text("\n".join(lines) + "\n")
 
 
+def write_operands(
+    records: dict[int, Entity],
+    leaves: list[tuple[int, str]],
+    context_ref: int,
+    out_path: Path,
+    schema: str,
+) -> None:
+    """Writes several leaf solids into one STEP document as separate products.
+
+    One file with one product per leaf lets the evaluator import every CSG
+    operand in a single call instead of one call per leaf. Source entities
+    shared between leaves are written once.
+    """
+    selected: set[int] = set()
+    for leaf_ref, _ in leaves:
+        selected |= _closure(records, [leaf_ref, context_ref])
+    next_id = max(records) + 1
+    fresh: list[str] = []
+
+    def new(text: str) -> int:
+        nonlocal next_id
+        eid = next_id
+        next_id += 1
+        fresh.append(f"#{eid}={text};")
+        return eid
+
+    origin = new("CARTESIAN_POINT('',(0.0,0.0,0.0))")
+    axis = new("DIRECTION('',(0.0,0.0,1.0))")
+    ref_direction = new("DIRECTION('',(1.0,0.0,0.0))")
+    placement = new(
+        f"AXIS2_PLACEMENT_3D('',#{origin},#{axis},#{ref_direction})"
+    )
+    application = new(
+        "APPLICATION_CONTEXT('core data for automotive mechanical design processes')"
+    )
+    definition_context = new(
+        f"PRODUCT_DEFINITION_CONTEXT('part definition',#{application},'design')"
+    )
+    for leaf_ref, leaf_name in leaves:
+        name = leaf_name.replace("'", "''")
+        product_context = new(f"PRODUCT_CONTEXT('',#{application},'mechanical')")
+        product = new(
+            f"PRODUCT('{name}','{name}','',(#{product_context}))"
+        )
+        formation = new(f"PRODUCT_DEFINITION_FORMATION('','',#{product})")
+        definition = new(
+            f"PRODUCT_DEFINITION('','',#{formation},#{definition_context})"
+        )
+        definition_shape = new(f"PRODUCT_DEFINITION_SHAPE('','',#{definition})")
+        representation = new(
+            "ADVANCED_BREP_SHAPE_REPRESENTATION("
+            f"'{name}',(#{placement},#{leaf_ref}),#{context_ref})"
+        )
+        new(
+            f"SHAPE_DEFINITION_REPRESENTATION"
+            f"(#{definition_shape},#{representation})"
+        )
+
+    lines = [
+        "ISO-10303-21;",
+        "HEADER;",
+        "FILE_DESCRIPTION(('CSG operands'),'2;1');",
+        "FILE_NAME('operands.step','1970-01-01T00:00:00',('gmlewis'),"
+        "('gmlewis/step'),'gmlewis/step','moonbit','none');",
+        f"FILE_SCHEMA({schema});",
+        "ENDSEC;",
+        "DATA;",
+    ]
+    quoted = {ref: name.replace("'", "''") for ref, name in leaves}
+    for eid in sorted(selected):
+        text = records[eid].text
+        if eid in quoted:
+            text = re.sub(
+                r"^(#\d+\s*=\s*(?:MANIFOLD_SOLID_BREP|"
+                r"BREP_WITH_VOIDS)\s*\(\s*)'[^']*'",
+                rf"\1'{quoted[eid]}'",
+                text,
+                count=1,
+            )
+        lines.append(f"{text};")
+    lines.extend(fresh)
+    lines.extend(["ENDSEC;", "END-ISO-10303-21;"])
+    out_path.write_text("\n".join(lines) + "\n")
+
+
 def _solidcraft_tool() -> str | None:
     if os.environ.get("CSG_EVAL_BACKEND", "").lower() == "occt":
         return None
@@ -638,6 +930,67 @@ def _solidcraft_tool() -> str | None:
 
 def _draw_tool() -> str | None:
     return shutil.which("occt-draw") or shutil.which("DRAWEXE")
+
+
+CSG_CACHE_VERSION = "1"
+
+
+def _tool_fingerprint() -> str:
+    """A short fingerprint of the chosen evaluator and its binary."""
+    parts = [os.environ.get("CSG_EVAL_BACKEND", "")]
+    for tool in (_solidcraft_tool(), _draw_tool()):
+        if not tool:
+            continue
+        try:
+            stat = os.stat(tool)
+            parts.append(f"{tool}:{stat.st_size}:{stat.st_mtime_ns}")
+        except OSError:
+            parts.append(tool)
+    return "|".join(parts)
+
+
+def _cache_root(explicit: str | Path | None) -> Path | None:
+    if explicit is not None:
+        base = Path(explicit)
+    else:
+        base = Path(
+            os.environ.get("XDG_CACHE_HOME", str(Path.home() / ".cache"))
+        ) / "gmlewis-step-csg"
+    try:
+        base.mkdir(parents=True, exist_ok=True)
+    except OSError:
+        return None
+    return base
+
+
+def _cache_key(text: str, layers_bytes: bytes) -> str:
+    """Content key for an evaluated result: source, layers, script, kernel."""
+    digest = hashlib.sha256()
+    try:
+        script = Path(__file__).read_bytes()
+    except OSError:
+        script = b""
+    for part in (
+        CSG_CACHE_VERSION.encode(),
+        script,
+        text.encode("utf-8"),
+        layers_bytes,
+        _tool_fingerprint().encode(),
+    ):
+        digest.update(part)
+        digest.update(b"\0")
+    return digest.hexdigest()
+
+
+def _cache_store(cache_path: Path | None, output_path: Path) -> None:
+    if cache_path is None:
+        return
+    try:
+        tmp = cache_path.with_name(f"{cache_path.name}.{os.getpid()}.tmp")
+        shutil.copy2(output_path, tmp)
+        os.replace(tmp, cache_path)
+    except OSError:
+        return
 
 
 def _tcl_path(path: Path) -> str:
@@ -903,6 +1256,7 @@ def evaluate_with_solidcraft(
     text: str,
     records: dict[int, Entity],
     roots: list[int],
+    preferred: dict[int, str],
     context_ref: int,
     schema: str,
     output_path: Path,
@@ -933,111 +1287,164 @@ def evaluate_with_solidcraft(
 
     with tempfile.TemporaryDirectory(prefix="csg-sc-") as tmp:
         tmpdir = Path(tmp)
-        script: list[dict] = []
-        body_of: dict[int, str] = {}
+        leaves: list[tuple[int, str]] = []
         inserted: set[int] = set()
+        used_names: set[str] = set()
         for step in all_steps:
-            if step.kind == "leaf":
-                if step.ref in inserted:
+            if step.kind != "leaf" or step.ref in inserted:
+                continue
+            inserted.add(step.ref)
+            base = preferred.get(step.ref, f"leaf_{step.ref}")
+            bname = base
+            suffix = 2
+            while bname in used_names:
+                bname = f"{base}_{suffix}"
+                suffix += 1
+            used_names.add(bname)
+            leaves.append((step.ref, bname))
+        leaf_bodies = {ref: name for ref, name in leaves}
+
+        def build_script(inserts: list[dict]) -> list[dict]:
+            script = list(inserts)
+            body_of = dict(leaf_bodies)
+            uses = dict(tool_uses)
+
+            pending_op: str | None = None
+            pending_target_ref: int | None = None
+            pending_out_ref: int | None = None
+            pending_tools: list[int] = []
+
+            def flush_pending() -> None:
+                nonlocal pending_op, pending_target_ref
+                nonlocal pending_out_ref, pending_tools
+                if (
+                    pending_op is None
+                    or pending_target_ref is None
+                    or pending_out_ref is None
+                ):
+                    return
+                target_body = body_of[pending_target_ref]
+                keep = any(uses.get(t, 0) > 1 for t in pending_tools)
+                params: dict = {
+                    "target": target_body,
+                    "tools": [body_of[t] for t in pending_tools],
+                    "operation": SC_OP[pending_op],
+                }
+                if keep:
+                    params["keep_tools"] = True
+                script.append({"command": "solid.combine", "params": params})
+                for t in pending_tools:
+                    if t in uses:
+                        uses[t] -= 1
+                body_of[pending_out_ref] = target_body
+                pending_op = None
+                pending_target_ref = None
+                pending_out_ref = None
+                pending_tools = []
+
+            for step in all_steps:
+                if step.kind != "boolean":
                     continue
-                inserted.add(step.ref)
-                bname = f"leaf_{step.ref}"
-                leaf_path = tmpdir / f"leaf-{step.ref}.step"
+                if (
+                    step.op in (".DIFFERENCE.", ".UNION.")
+                    and pending_op == step.op
+                    and pending_out_ref == step.first
+                ):
+                    pending_out_ref = step.ref
+                    pending_tools.append(step.second)
+                else:
+                    flush_pending()
+                    pending_op = step.op
+                    pending_target_ref = step.first
+                    pending_out_ref = step.ref
+                    pending_tools = [step.second]
+            flush_pending()
+
+            script.append(
+                {
+                    "command": "file.export_step",
+                    "params": {
+                        "path": str(output_path),
+                        "bodies": [body_of[r] for r in roots],
+                    },
+                }
+            )
+            return script
+
+        def run_script(script: list[dict], tag: str) -> str | None:
+            output_path.unlink(missing_ok=True)
+            script_path = tmpdir / f"script-{tag}.json"
+            script_path.write_text(json.dumps(script))
+            try:
+                proc = subprocess.run(
+                    [
+                        sc_tool,
+                        "run",
+                        str(script_path),
+                        "--validation",
+                        "off",
+                        "--quiet",
+                    ],
+                    capture_output=True,
+                    text=True,
+                    timeout=timeout,
+                )
+            except subprocess.TimeoutExpired:
+                return None
+            if (
+                proc.returncode != 0
+                or not output_path.exists()
+                or output_path.stat().st_size == 0
+            ):
+                return None
+            return proc.stdout + proc.stderr
+
+        log: str | None = None
+        if len(leaves) > 1:
+            operands_path = tmpdir / "operands.step"
+            write_operands(records, leaves, context_ref, operands_path, schema)
+            log = run_script(
+                build_script(
+                    [
+                        {
+                            "command": "file.insert_step",
+                            "params": {
+                                "path": str(operands_path),
+                                "flatten": True,
+                                "names": "product",
+                            },
+                        }
+                    ]
+                ),
+                "operands",
+            )
+        if log is None:
+            inserts: list[dict] = []
+            for leaf_ref, bname in leaves:
+                leaf_path = tmpdir / f"leaf-{leaf_ref}.step"
                 write_leaf(
                     records,
-                    step.ref,
+                    leaf_ref,
                     context_ref,
                     leaf_path,
                     schema,
                     leaf_name=bname,
                 )
-                body_of[step.ref] = bname
-                script.append(
+                inserts.append(
                     {
                         "command": "file.insert_step",
                         "params": {"path": str(leaf_path)},
                     }
                 )
-
-        pending_op: str | None = None
-        pending_target_ref: int | None = None
-        pending_out_ref: int | None = None
-        pending_tools: list[int] = []
-
-        def flush_pending() -> None:
-            nonlocal pending_op, pending_target_ref, pending_out_ref, pending_tools
-            if (
-                pending_op is None
-                or pending_target_ref is None
-                or pending_out_ref is None
-            ):
-                return
-            target_body = body_of[pending_target_ref]
-            keep = any(tool_uses.get(t, 0) > 1 for t in pending_tools)
-            params: dict = {
-                "target": target_body,
-                "tools": [body_of[t] for t in pending_tools],
-                "operation": SC_OP[pending_op],
-            }
-            if keep:
-                params["keep_tools"] = True
-            script.append({"command": "solid.combine", "params": params})
-            for t in pending_tools:
-                if t in tool_uses:
-                    tool_uses[t] -= 1
-            body_of[pending_out_ref] = target_body
-            pending_op = None
-            pending_target_ref = None
-            pending_out_ref = None
-            pending_tools = []
-
-        for step in all_steps:
-            if step.kind != "boolean":
-                continue
-            if (
-                step.op in (".DIFFERENCE.", ".UNION.")
-                and pending_op == step.op
-                and pending_out_ref == step.first
-            ):
-                pending_out_ref = step.ref
-                pending_tools.append(step.second)
-            else:
-                flush_pending()
-                pending_op = step.op
-                pending_target_ref = step.first
-                pending_out_ref = step.ref
-                pending_tools = [step.second]
-        flush_pending()
-
-        root_bodies = [body_of[r] for r in roots]
-        script.append(
-            {
-                "command": "file.export_step",
-                "params": {"path": str(output_path), "bodies": root_bodies},
-            }
-        )
-        script_path = tmpdir / "script.json"
-        script_path.write_text(json.dumps(script))
-        try:
-            proc = subprocess.run(
-                [sc_tool, "run", str(script_path), "--validation", "off", "--quiet"],
-                capture_output=True,
-                text=True,
-                timeout=timeout,
-            )
-        except subprocess.TimeoutExpired:
+            log = run_script(build_script(inserts), "leaves")
+        if log is None:
             return None
 
-    if (
-        proc.returncode != 0
-        or not output_path.exists()
-        or output_path.stat().st_size == 0
-    ):
-        return None
-    if layers_path is not None:
-        colorize_output(output_path, layers_path)
+    colored = layers_path is not None and colorize_output(output_path, layers_path)
+    if not colored:
+        colorize_by_name(output_path, source_colors(records))
     preserve_input_header(text, output_path)
-    return proc.stdout + proc.stderr
+    return log
 
 
 def evaluate(
@@ -1045,6 +1452,8 @@ def evaluate(
     output_path: Path,
     timeout: int = 1800,
     layers_path: Path | None = None,
+    cache_dir: str | Path | None = None,
+    use_cache: bool = True,
 ) -> str:
     """Evaluates the CSG tree and writes a flat B-Rep STEP file.
 
@@ -1063,13 +1472,40 @@ def evaluate(
         shutil.copy2(input_path, output_path)
         return "no CSG_SOLID: design has no booleans; passed through the flat B-Rep unchanged\n"
     all_roots = roots + standalone_solid_roots(records, roots)
+    root_names = csg_root_names(records)
+    preferred = preferred_root_names(
+        records, all_roots, root_names, shape_representation_names(records)
+    )
     context_ref = _find_context(records)
     schema = file_schema(text)
 
+    cache_path: Path | None = None
+    if use_cache:
+        layers_bytes = (
+            layers_path.read_bytes()
+            if layers_path is not None and layers_path.is_file()
+            else b""
+        )
+        cache_root = _cache_root(cache_dir)
+        if cache_root is not None:
+            cache_path = cache_root / (_cache_key(text, layers_bytes) + ".step")
+            if cache_path.is_file() and cache_path.stat().st_size > 0:
+                shutil.copy2(cache_path, output_path)
+                return f"CSG cache hit: {cache_path}\n"
+
     sc_out = evaluate_with_solidcraft(
-        text, records, all_roots, context_ref, schema, output_path, timeout, layers_path
+        text,
+        records,
+        all_roots,
+        preferred,
+        context_ref,
+        schema,
+        output_path,
+        timeout,
+        layers_path,
     )
     if sc_out is not None:
+        _cache_store(cache_path, output_path)
         return sc_out
 
     tool = _draw_tool()
@@ -1087,7 +1523,12 @@ def evaluate(
                 if step.kind == "leaf":
                     leaf_path = tmpdir / f"leaf-{step.ref}.step"
                     write_leaf(
-                        records, step.ref, context_ref, leaf_path, schema
+                        records,
+                        step.ref,
+                        context_ref,
+                        leaf_path,
+                        schema,
+                        leaf_name=preferred.get(step.ref, "operand"),
                     )
                     commands.append(
                         f'testreadstep "{_tcl_path(leaf_path)}" s{step.ref}'
@@ -1214,9 +1655,11 @@ def evaluate(
         )
     if not output_path.exists() or output_path.stat().st_size == 0:
         raise CsgEvalError("OCCT did not write an output file:\n" + _tail(output))
-    if layers_path is not None:
-        colorize_output(output_path, layers_path)
+    colored = layers_path is not None and colorize_output(output_path, layers_path)
+    if not colored:
+        colorize_by_name(output_path, source_colors(records))
     preserve_input_header(text, output_path)
+    _cache_store(cache_path, output_path)
     return output
 
 
@@ -1371,6 +1814,19 @@ def main(argv: list[str] | None = None) -> int:
         "--timeout", type=int, default=1800, help="OCCT timeout in seconds"
     )
     parser.add_argument(
+        "--cache-dir",
+        type=Path,
+        default=None,
+        help=(
+            "cache evaluated results here (default: $XDG_CACHE_HOME or "
+            "~/.cache/gmlewis-step-csg); keyed by source, layers, script and "
+            "kernel binary"
+        ),
+    )
+    parser.add_argument(
+        "--no-cache", action="store_true", help="bypass the evaluated-result cache"
+    )
+    parser.add_argument(
         "--layers",
         type=Path,
         default=None,
@@ -1421,12 +1877,16 @@ def main(argv: list[str] | None = None) -> int:
                 f"{chamfered}/{total} solids)"
             )
             return 0
-        evaluate(
+        message = evaluate(
             args.input.resolve(),
             output,
             timeout=args.timeout,
             layers_path=args.layers,
+            cache_dir=args.cache_dir,
+            use_cache=not args.no_cache,
         )
+        if message.startswith("CSG cache hit"):
+            print(message.strip(), file=sys.stderr)
     except CsgEvalError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1

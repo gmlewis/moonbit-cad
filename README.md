@@ -107,7 +107,9 @@ prints the full list, including the example-specific options.
 - `--threads none|cosmetic|helical` — thread representation override.
 - `--print-parts <dir>` — standalone 3D-printable STEP parts and
   `print-list.csv`, each in its own local datum frame, with purchased motors,
-  screws, bearings and PCBs excluded.
+  screws, bearings and PCBs excluded. Boolean parts are baked to a flat,
+  trimmed STEP; the raw CSG tree is kept as `<name>-csg.step`. Bakes are cached
+  by content, and all operands import in one STEP document for fast evaluation.
 - `--posed-parts <dir>` — world-posed per-link STEP files for interference
   analysis.
 - `--collisions` — conservative OBB/AABB collision and interference audit.
@@ -120,6 +122,15 @@ prints the full list, including the example-specific options.
 - `-o`, `--assembly`, `--assembly-instanced`, `--gltf`, `--blender`, `--urdf`,
   `--bundle`, `--package`, `--bom`, `--plan`, `--report`, `--control`,
   `--pins`, and `--check`.
+
+## Viewing assemblies
+
+A build package's `assembly.glb` embeds a standard glTF `Assemble / Explode`
+animation (translation keyframes honoring the per-part explode windows), and
+`explode.json` carries the same offsets plus role-coded colors. The package's
+Three.js viewer also offers an explode slider, camera fit transitions and a
+Real/Role color toggle; `scripts/step_to_glb.py --animate-only` refreshes the
+embedded animation in an existing GLB.
 
 ## Generated file metadata
 

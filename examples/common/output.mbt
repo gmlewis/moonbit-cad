@@ -239,18 +239,54 @@ pub async fn apply_bottom_chamfer(
 }
 
 ///|
-/// Writes one printable part using native STEP CSG (`to_csg_step()` when
-/// booleans are present, zero external CAD kernel calls) so SolidCraft or
-/// downstream tooling evaluates booleans on load.
+fn csg_sibling_path(path : String) -> String {
+  if path.has_suffix(".step") {
+    path.unsafe_substring(start=0, end=path.length() - 5) + "-csg.step"
+  } else if path.has_suffix(".stp") {
+    path.unsafe_substring(start=0, end=path.length() - 4) + "-csg.step"
+  } else {
+    path + "-csg.step"
+  }
+}
+
+///|
+/// Writes one printable part as the **baked** geometry at `path` and keeps the
+/// raw CSG tree beside it as `<name>-csg.step`. The boolean tree is evaluated
+/// with `scripts/csg_eval.py` (bodies keep their design names); when no
+/// evaluator is available the raw tree is kept and a note is printed.
 async fn write_print_part(
   design : @step_cad.Design,
   path : String,
   bottom_chamfer_mm~ : Double = @cad.DEFAULT_ELEPHANT_FOOT_CHAMFER_MM,
   print_settings~ : String? = None,
 ) -> Unit {
-  let _ = bottom_chamfer_mm
   if design_has_boolean(design) {
-    @step_cad.write_text_file(design.to_csg_step(), Some(path))
+    let csg_path = csg_sibling_path(path)
+    @step_cad.write_text_file(design.to_csg_step(), Some(csg_path))
+    let args : Array[String] = ["scripts/csg_eval.py", csg_path, "-o", path]
+    let result = Some(@process.collect_output_merged("python3", args)) catch {
+      _ => None
+    }
+    match result {
+      Some((code, out)) =>
+        if code != 0 {
+          let msg = (out.text() catch { _ => "" }).trim().to_owned()
+          @cli.eprintln(
+            "note: could not evaluate \{path} (\{msg}); keeping the CSG tree.",
+          )
+          @step_cad.write_text_file(design.to_csg_step(), Some(path))
+        } else if bottom_chamfer_mm > 0.0 {
+          // Chamfer the evaluated, flat B-Rep; chamfering the CSG tree would
+          // only see its flat leaves.
+          apply_bottom_chamfer(path, chamfer_mm=bottom_chamfer_mm)
+        }
+      None => {
+        @cli.eprintln(
+          "note: python3/csg_eval.py unavailable; keeping the CSG tree at \{path}.",
+        )
+        @step_cad.write_text_file(design.to_csg_step(), Some(path))
+      }
+    }
   } else {
     @step_cad.write_text_file(design.to_step_file(), Some(path))
   }

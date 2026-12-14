@@ -5,11 +5,12 @@ actuators.
 
 ## Exports
 
-All STEP exports emit pure analytic `ADVANCED_BREP_SHAPE_REPRESENTATION` solids
-directly from MoonBit (`to_step_file()`) with zero external CAD kernel calls, so
-exports are fast and every part (including herringbone sun/planet gears and the
-flush output plate with real bolt holes) loads directly in SolidCraft and all
-standard STEP viewers.
+STEP exports write a flat, trimmed B-Rep (`scripts/csg_eval.py` evaluates the
+native boolean tree with SolidCraft's SMLib, falling back to Open CASCADE) so
+SolidCraft and slicers load every cut already applied. When a design has booleans, the native `CSG_SOLID` /
+`BOOLEAN_RESULT` tree is kept beside the flat file as `<stem>-csg.step` for
+CSG-capable consumers. The 3MF path (`scripts/step-to-3mf`) performs the same
+evaluation before OCCT tessellation, so the mesh is ready to slice.
 
 - **Export STEP…** (`actuator-<motor>-<kind>.step`) writes the assembled
   actuator STEP file with a flush, unobstructed output transmission plate
@@ -23,8 +24,14 @@ standard STEP viewers.
 - **Gearbox Only STEP…** (`actuator-<motor>-<kind>-gearbox-only.step`) writes
   just the gear train of each stage without the casing, motor, bearings, or
   fasteners.
+- **Printable Halves…** (`--export-cartridge <dir>`) writes the two-piece
+  support-free print-in-place cartridge for Stepped Planetary and Wolfrom:
+  `bottom-print`, `top-print`, `assembled`, and `exploded` STEP files (flat,
+  with the native tree beside each as `<stem>-csg.step`) carrying the official
+  slotted snap pins and cut snap sockets.
 - **Export MBT…** (`actuator-<motor>-<kind>.mbt`) writes a standalone MoonBit
-  program that regenerates the same assembled STEP file.
+  program that regenerates the native CSG STEP source; evaluate it with
+  `python3 scripts/csg_eval.py` for the flat STEP.
 
 For support-free 3D printing of two-tier gearboxes (Stepped Planetary and
 Wolfrom 3K) without unremovable internal supports, see the native MoonBit
@@ -34,10 +41,18 @@ two-piece snap-together cartridge generator in
 Headless CLI exports are also supported:
 
 ```
-./run.sh --export-step <file.step>
-./run.sh --export-exploded <file-exploded.step>
-./run.sh --export-gearbox <file-gearbox.step>
+./run.sh --kind stepped --export-step <file.step>
+./run.sh --kind wolfrom --export-exploded <file-exploded.step>
+./run.sh --kind stepped --export-gearbox <file-gearbox.step>
+./run.sh --kind stepped --export-cartridge <dir>
 ./run.sh --export-svg <frame.svg> [--kind <topology>] [--angle <rad>]
+```
+
+For a slicer-ready mesh, convert any exported STEP with the CSG-aware
+converter (it evaluates the boolean tree, then tessellates with OCCT):
+
+```
+moon run --release scripts/step-to-3mf -- --repo-dir . <file.step> <file.3mf>
 ```
 
 ## Prerequisites

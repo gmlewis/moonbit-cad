@@ -265,7 +265,6 @@ pub fn motorized_gearbox(
   tire_mount_flush~ : Bool = false,
   moteus_shroud~ : Bool = false,
   motor_enclosure~ : Bool = false,
-  analytic_only~ : Bool = false,
   detail~ : @step_common.DetailLevel = @step_common.DetailLevel::Simplified,
   motor_source~ : String = "preset",
   joint_name~ : String = "",
@@ -287,9 +286,9 @@ pub fn motorized_gearbox(
   } else {
     90.0
   }
-  let mut stage_flush = is_a12 && !analytic_only
+  let mut stage_flush = is_a12
   for spec in stages {
-    if spec.num_elbows > 0 && !analytic_only {
+    if spec.num_elbows > 0 {
       stage_flush = true
     }
   }
@@ -848,11 +847,7 @@ pub fn motorized_gearbox(
     out_bearing.flange_thickness_mm +
     0.3 +
     (if output_hub {
-      if analytic_only {
-        // Round shaft terminates at output_hub_seat; a positive hexagonal drive
-        // tip continues upward into the output hub's matching hexagonal bore.
-        0.0
-      } else if tire_mount_flush {
+      if tire_mount_flush {
         // Leave shaft 0.5 mm recessed inside MG-OUTPUT-HUB so it never butts
         // against the tire mount's solid front plate when output_free = 0.
         output_hub_thickness_mm - 0.5
@@ -1011,7 +1006,6 @@ pub fn motorized_gearbox(
       }
       SteppedPlanetary => {
         let sp = info.stepped_params.unwrap()
-        let sl = info.stepped_layout.unwrap()
         let ss = expect_step(
           "stepped planetary stage \{idx}",
           @step_stepped.stepped_planetary_gearbox(sp),
@@ -1025,128 +1019,16 @@ pub fn motorized_gearbox(
           color,
         )
         let extras : Array[@cad.BodyPart] = [sleeve]
-        if analytic_only && info.spec.num_elbows > 0 {
-          // Pure analytic 45-deg revolved male snap pins on Tier-2 (with
-          // tier_gap_mm spacing built in) and matching female snap-socket
-          // collars on Tier-1 for both the housing (6 poka-yoke) and planets
-          // (3 poka-yoke per planet).
-          let z_split = sp.tier1_length_mm + sp.tier_gap_mm
-          let housing_r = sl.casing_inner_envelope_mm + sp.outer_wall_mm / 2.0
-          let ring_base_r = ((sp.outer_wall_mm - 1.6) / 2.0).min(1.9).max(1.1)
-          for hi, deg in [0.0, 55.0, 120.0, 180.0, 240.0, 300.0] {
-            let rad = deg * @math.PI / 180.0
-            let hx = housing_r * @math.cos(rad)
-            let hy = housing_r * @math.sin(rad)
-            extras.push(
-              analytic_snap_pin_body(
-                "\{name}_stage\{idx}_snap_male_ring_\{hi}",
-                hx,
-                hy,
-                z_split,
-                ring_base_r,
-                0.0,
-                part,
-              ),
-            )
-            extras.push(
-              analytic_snap_socket_body(
-                "\{name}_stage\{idx}_snap_female_ring_\{hi}",
-                hx,
-                hy,
-                z_split,
-                ring_base_r,
-                part,
-              ),
-            )
-          }
-          let p2_root_r = sp.module_mm *
-            (sp.planet_ring_teeth.to_double() / 2.0 - 1.25)
-          let p_bcd_r = (p2_root_r * 0.56).max(2.6)
-          let p_base_r = (p2_root_r - p_bcd_r - 0.6).min(1.4).max(0.9)
-          for pi, pos in sl.planets {
-            let (px, py) = pos
-            for sj, deg in [0.0, 110.0, 230.0] {
-              let rad = deg * @math.PI / 180.0
-              let sx = px + p_bcd_r * @math.cos(rad)
-              let sy = py + p_bcd_r * @math.sin(rad)
-              extras.push(
-                analytic_snap_pin_body(
-                  "\{name}_stage\{idx}_snap_male_t2_\{pi}_\{sj}",
-                  sx,
-                  sy,
-                  z_split,
-                  p_base_r,
-                  sp.tier_gap_mm,
-                  part,
-                ),
-              )
-              extras.push(
-                analytic_snap_socket_body(
-                  "\{name}_stage\{idx}_snap_female_t1_\{pi}_\{sj}",
-                  sx,
-                  sy,
-                  sp.tier1_length_mm,
-                  p_base_r,
-                  part,
-                ),
-              )
-            }
-          }
-        }
         (ss, rb, extras)
       }
       Wolfrom => {
         let wp = info.wolfrom_params.unwrap()
-        let wl = info.wolfrom_layout.unwrap()
         let ss = expect_step(
           "wolfrom 3K stage \{idx}",
           @step_wolfrom.wolfrom_gearbox(wp),
         )
         let rb = stage_step_layer_body(ring_name, ss, "ring-fixed", part, color)
         let extras : Array[@cad.BodyPart] = []
-        if analytic_only && info.spec.num_elbows > 0 {
-          // Pure analytic 45-deg revolved male snap pins on the output planets
-          // (with ring_gap_mm spacing built in) and matching female snap-socket
-          // collars on the fixed planets (3 poka-yoke per planet).
-          let z_split = wp.fixed_ring_length_mm + wp.ring_gap_mm
-          let p_out_root = wl.output_ring_module_mm *
-            (wp.planet_teeth.to_double() / 2.0 - 1.25)
-          let p_bcd_r = ((wp.planet_bore_radius_mm + p_out_root) / 2.0).max(
-            p_out_root * 0.56,
-          )
-          let p_base_r = ((p_out_root - wp.planet_bore_radius_mm - 1.4) / 2.0)
-            .min(1.7)
-            .max(1.0)
-          for pi, pos in wl.planets {
-            let (px, py) = pos
-            for sj, deg in [0.0, 110.0, 230.0] {
-              let rad = deg * @math.PI / 180.0
-              let sx = px + p_bcd_r * @math.cos(rad)
-              let sy = py + p_bcd_r * @math.sin(rad)
-              extras.push(
-                analytic_snap_pin_body(
-                  "\{name}_stage\{idx}_snap_male_output_\{pi}_\{sj}",
-                  sx,
-                  sy,
-                  z_split,
-                  p_base_r,
-                  wp.ring_gap_mm,
-                  part,
-                ),
-              )
-              extras.push(
-                analytic_snap_socket_body(
-                  "\{name}_stage\{idx}_snap_female_fixed_\{pi}_\{sj}",
-                  sx,
-                  sy,
-                  z_split,
-                  p_base_r,
-                  part,
-                ),
-              )
-            }
-          }
-        }
         (ss, rb, extras)
       }
       FlatHarmonic => {
@@ -1492,8 +1374,7 @@ pub fn motorized_gearbox(
             .with_color(@step_cad.Rgb::blue()),
             part: Some(planet_part),
           }
-          let planet_body = if !analytic_only &&
-            info.bearing.flange_thickness_mm > 0.0 {
+          let planet_body = if info.bearing.flange_thickness_mm > 0.0 {
             let pocket_radius = info.bearing.flange_outer_mm / 2.0 +
               PLANET_POCKET_CLEARANCE_MM
             let pocket_cutter = @step_cad.Cylinder::new(
@@ -2222,43 +2103,6 @@ pub fn motorized_gearbox(
   // Rotating output interface: flange hub plus a clamp collar.
   // ---------------------------------------------------------------------
   if output_hub {
-    if analytic_only {
-      // Positive hexagonal drive tip mounted on the output shaft so the
-      // circular output flange hub locks mechanically with zero slip.
-      let hex_r = output_shaft_diam / 2.0 / 0.8660254037844386
-      let hex_len = (output_hub_thickness_mm - 0.5).max(4.0)
-      let hex_pts : Array[(Double, Double)] = []
-      for i in 0..<6 {
-        let a = 2.0 * @math.PI * i.to_double() / 6.0
-        hex_pts.push((hex_r * @math.cos(a), hex_r * @math.sin(a)))
-      }
-      let hex_part = fabricated_part(
-        "MG-OUTPUT-HEX", "Hexagonal output shaft drive tip engaging the output flange hub",
-        "steel", "machined", 2.0,
-      )
-      let hex_comp = @cad.Component::new(
-          name + "_carrier_hex_drive",
-          description="Hexagonal output shaft drive tip",
-        )
-        .add_body(
-          @cad.BodyPart::from_scene_node(
-            @step_cad.ExtrudedProfile::new(hex_pts, hex_len)
-            .with_name(name + "_carrier_hex_drive_body")
-            .with_color(@step_cad.Rgb::new(0.75, 0.78, 0.82)),
-            density=@urdf.Density::steel_mild(),
-            part=Some(hex_part),
-          ),
-        )
-        .add_mate_mm_deg("base")
-      casing = casing.attach_to(
-        motorized_last_carrier_name(name, stage_count),
-        name + "_carrier_hex_drive_joint",
-        parent_mate="output_hub_seat",
-        hex_comp,
-        child_mate="base",
-        spec=@cad.JointSpec::merge_rigid(),
-      )
-    }
     casing = casing.attach_to(
       motorized_last_carrier_name(name, stage_count),
       name + "_output_hub_joint",
@@ -2278,7 +2122,6 @@ pub fn motorized_gearbox(
         tire_mount_bolt_hole_mm~,
         tire_mount_flush~,
         dual_output_bearing~,
-        analytic_only~,
         detail~,
       ),
       child_mate="back",

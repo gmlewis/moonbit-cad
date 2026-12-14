@@ -20,6 +20,9 @@ const SAVE_GEARBOX_ID : Int64 = 205L
 const SAVE_MBT_ID : Int64 = 204L
 
 ///|
+const SAVE_CARTRIDGE_ID : Int64 = 206L
+
+///|
 priv struct ActuatorState {
   mut motor_preset : String
   mut kind : @components.GearboxStageKind
@@ -685,15 +688,15 @@ fn explode_design(
 }
 
 ///|
-/// STEP text of the exploded actuator (`ADVANCED_BREP_SHAPE_REPRESENTATION`,
-/// zero external CAD kernel calls).
+/// STEP text of the exploded actuator, with native CSG booleans preserved
+/// (`CSG_SOLID` / `BOOLEAN_RESULT`) for SolidCraft and slicer export.
 fn ActuatorState::exploded_step(self : ActuatorState) -> Result[String, String] {
   let herringbone_pip = self.supports_elbows() && self.num_elbows > 0
   explode_design(
     self.build_component().to_design(),
     kind=self.kind,
     herringbone_pip~,
-  ).map(fn(exploded) { exploded.to_step_file() })
+  ).map(fn(exploded) { exploded.to_csg_step() })
 }
 
 ///|
@@ -734,9 +737,9 @@ fn gearbox_of(design : @step_cad.Design) -> @step_cad.Design {
 }
 
 ///|
-/// STEP text of the gear train on its own (`ADVANCED_BREP_SHAPE_REPRESENTATION`).
+/// STEP text of the gear train on its own, with native CSG booleans preserved.
 fn ActuatorState::gearbox_step(self : ActuatorState) -> String {
-  gearbox_of(self.build_component().to_design()).to_step_file()
+  gearbox_of(self.build_component().to_design()).to_csg_step()
 }
 
 ///|
@@ -764,8 +767,204 @@ fn ActuatorState::build_component(self : ActuatorState) -> @cad.Component {
     heat_set_inserts=self.heat_set_inserts,
     moteus_shroud=self.moteus_shroud,
     motor_enclosure=true,
-    analytic_only=true,
   )
+}
+
+///|
+/// Builds the printable two-piece snap-together cartridge for the current
+/// Stepped Planetary or Wolfrom settings, or reports that the topology has no
+/// two-piece cartridge. Both halves use the official slotted snap pins and
+/// cut sockets.
+fn ActuatorState::cartridge_pair(
+  self : ActuatorState,
+) -> Result[@components.SnapCartridgePair, String] {
+  match self.kind {
+    @components.GearboxStageKind::SteppedPlanetary => {
+      let params = match
+        @stepped.SteppedPlanetaryParams::new(
+          module_mm=self.step_module_mm,
+          sun_teeth=self.step_sun_teeth,
+          planet_sun_teeth=self.step_p1_teeth,
+          planet_ring_teeth=self.step_p2_teeth,
+          planet_count=self.step_planet_count,
+          num_elbows=self.num_elbows,
+        ) {
+        Ok(p) => p
+        Err(e) => return Err("stepped params: " + e.message())
+      }
+      match @components.stepped_snap_cartridge(params) {
+        Ok(pair) => Ok(pair)
+        Err(e) => Err("stepped cartridge: " + e.message())
+      }
+    }
+    @components.GearboxStageKind::Wolfrom => {
+      let params = match
+        @wolfrom.WolfromParams::new(
+          module_mm=self.wolf_module_mm,
+          sun_teeth=self.wolf_sun_teeth,
+          planet_teeth=self.wolf_planet_teeth,
+          ring_tooth_diff=self.wolf_ring_diff,
+          planet_count=self.wolf_planet_count,
+          num_elbows=self.num_elbows,
+        ) {
+        Ok(p) => p
+        Err(e) => return Err("wolfrom params: " + e.message())
+      }
+      match @components.wolfrom_snap_cartridge(params) {
+        Ok(pair) => Ok(pair)
+        Err(e) => Err("wolfrom cartridge: " + e.message())
+      }
+    }
+    _ =>
+      Err(
+        "Printable cartridge halves are only available for Stepped Planetary and Wolfrom",
+      )
+  }
+}
+
+///|
+#borrow(cmd)
+extern "C" fn c_system(cmd : Bytes) -> Int32 = "system"
+
+///|
+fn shell_quote(s : String) -> String {
+  let buf = StringBuilder()
+  buf.write_char('\'')
+  for ch in s {
+    if ch == '\'' {
+      buf.write_string("'\\''")
+    } else {
+      buf.write_char(ch)
+    }
+  }
+  buf.write_char('\'')
+  buf.to_string()
+}
+
+///|
+fn run_shell_command(cmd : String) -> Int32 {
+  let bytes = @utf8.encode(cmd + "\u0000")
+  c_system(bytes)
+}
+
+///|
+fn first_line_of(text : String) -> String {
+  match text.split("\n").next() {
+    Some(line) => line.trim().to_owned()
+    None => ""
+  }
+}
+
+///|
+/// Evaluates a CSG STEP tree into a flat, trimmed B-Rep with
+/// `scripts/csg_eval.py`. Returns the input unchanged when it has no
+/// `BOOLEAN_RESULT` nodes, so boolean-free parts need no external kernel.
+fn evaluate_step_text(
+  step_text : String,
+  repo_dir : String,
+) -> Result[String, String] {
+  if !step_text.contains("BOOLEAN_RESULT(") {
+    return Ok(step_text)
+  }
+  let repo = if repo_dir != "" { repo_dir } else { "." }
+  let script = repo + "/scripts/csg_eval.py"
+  if !@fs.path_exists(script) {
+    return Err(
+      "CSG evaluator not found at \{script}; pass --repo-root with the repository root",
+    )
+  }
+  let in_path = "/tmp/actuator-studio-csg-in.step"
+  let out_path = "/tmp/actuator-studio-csg-eval.step"
+  let log_path = "/tmp/actuator-studio-csg-eval.log"
+  @fs.write_string_to_file(in_path, step_text) catch {
+    _ => return Err("Write failed for " + in_path)
+  }
+  let cmd = "PATH=\"$HOME/.venvs/ocp/bin:/opt/homebrew/bin:/usr/local/bin:$PATH\" python3 " +
+    shell_quote(script) +
+    " " +
+    shell_quote(in_path) +
+    " -o " +
+    shell_quote(out_path) +
+    " >" +
+    shell_quote(log_path) +
+    " 2>&1"
+  let code = run_shell_command(cmd)
+  let _ = @fs.remove_file(in_path) catch { _ => () }
+  if code != 0 || !@fs.path_exists(out_path) {
+    let detail = @fs.read_file_to_string(log_path) catch { _ => "" }
+    return Err("CSG evaluation failed (exit \{code}): \{first_line_of(detail)}")
+  }
+  let flat = @fs.read_file_to_string(out_path) catch {
+    _ => return Err("Cannot read " + out_path)
+  }
+  let _ = @fs.remove_file(out_path) catch { _ => () }
+  Ok(flat)
+}
+
+///|
+/// Writes `out_path` as a flat, kernel-evaluated STEP that SolidCraft and
+/// slicers load with every cut already applied. When the design has booleans,
+/// the native CSG tree is kept beside it as `<stem>-csg.step`.
+fn write_step_outputs(
+  csg_text : String,
+  out_path : String,
+  repo_dir : String,
+) -> Result[Unit, String] {
+  let has_booleans = csg_text.contains("BOOLEAN_RESULT(")
+  if has_booleans {
+    // Write the native tree first so it survives an evaluation failure.
+    let csg_path = step_base(out_path) + "-csg.step"
+    @fs.write_string_to_file(csg_path, csg_text) catch {
+      _ => return Err("Write failed for " + csg_path)
+    }
+  }
+  let flat = match evaluate_step_text(csg_text, repo_dir) {
+    Ok(text) => text
+    Err(why) => return Err(why)
+  }
+  @fs.write_string_to_file(out_path, flat) catch {
+    _ => return Err("Write failed for " + out_path)
+  }
+  Ok(())
+}
+
+///|
+/// Strips a trailing `.step` / `.stp` extension from a chosen save path.
+fn step_base(path : String) -> String {
+  if path.has_suffix(".step") {
+    String::unsafe_substring(path, start=0, end=path.length() - 5)
+  } else if path.has_suffix(".stp") {
+    String::unsafe_substring(path, start=0, end=path.length() - 4)
+  } else {
+    path
+  }
+}
+
+///|
+/// Writes the four printable cartridge STEP files (bottom print, top print,
+/// assembled, exploded) to sibling paths derived from `base`, together with
+/// each half's native CSG tree as `<stem>-csg.step`.
+fn write_cartridge_steps(
+  pair : @components.SnapCartridgePair,
+  base : String,
+  repo_dir : String,
+) -> Result[Array[String], String] {
+  let outputs : Array[(String, @step_cad.Design)] = [
+    (base + "-bottom-print.step", pair.bottom_print),
+    (base + "-top-print.step", pair.top_print),
+    (base + "-assembled.step", pair.assembled),
+    (base + "-exploded.step", pair.exploded),
+  ]
+  let written : Array[String] = []
+  for entry in outputs {
+    let (path, design) = entry
+    match write_step_outputs(design.to_csg_step(), path, repo_dir) {
+      Ok(_) => ()
+      Err(why) => return Err(why)
+    }
+    written.push(path)
+  }
+  Ok(written)
 }
 
 ///|
@@ -871,7 +1070,9 @@ fn ActuatorState::to_mbt_program(self : ActuatorState) -> String {
     "///   pkgtype(kind: \"executable\")",
     "///",
     "/// Running it writes `\{step_name}` (or the path given as the first",
-    "/// command-line argument), identical to the studio's \"Export STEP…\" output.",
+    "/// command-line argument) as the native CSG STEP source. Evaluate it with",
+    "/// `python3 scripts/csg_eval.py <step> -o <flat.step>` before loading it in",
+    "/// SolidCraft or a slicer, or use the studio's Export STEP for the flat file.",
     "",
     "///|",
     "fn main {",
@@ -886,9 +1087,8 @@ fn ActuatorState::to_mbt_program(self : ActuatorState) -> String {
     "    heat_set_inserts=\{self.heat_set_inserts},",
     "    moteus_shroud=\{self.moteus_shroud},",
     "    motor_enclosure=true,",
-    "    analytic_only=true,",
     "  )",
-    "  let step_text = comp.to_step_file()",
+    "  let step_text = comp.to_design().to_csg_step()",
     "  let args = @env.args()",
     "  let out = if args.length() > 1 { args[1] } else { \"\{step_name}\" }",
     "  @fs.write_string_to_file(out, step_text) catch {",
@@ -2190,6 +2390,38 @@ fn render_view(state : ActuatorState) -> @gpui.Node {
             .font_weight(600),
           ),
         ),
+      )
+      .child(
+        @gpui.div()
+        .flex_row()
+        .w_full()
+        .child(
+          @gpui.div()
+          .flex_row()
+          .grow(1.0)
+          .py(8)
+          .rounded(8)
+          .bg("#1e293b")
+          .hover_bg("#334155")
+          .border(1, "#475569")
+          .items_center()
+          .justify_center()
+          .cursor_pointer()
+          .on_click(fn(_) {
+            let suggested = "actuator-\{state.motor_preset}-\{state.kind_slug()}-cartridge.step"
+            @gpui.new_path(
+              request_id=SAVE_CARTRIDGE_ID,
+              directory=state.repo_dir,
+              suggested_name=suggested,
+            )
+          })
+          .child(
+            @gpui.text("Printable Halves…")
+            .text_size(12)
+            .text_color("#e2e8f0")
+            .font_weight(600),
+          ),
+        ),
       ),
     )
 
@@ -2290,6 +2522,7 @@ fn main {
   let mut export_path = ""
   let mut export_exploded = false
   let mut export_gearbox = false
+  let mut export_cartridge = ""
   let mut export_svg = ""
   for i in 1..<args.length() {
     if args[i] == "--kind" && i + 1 < args.length() {
@@ -2321,6 +2554,8 @@ fn main {
     } else if args[i] == "--export-gearbox" && i + 1 < args.length() {
       export_path = args[i + 1]
       export_gearbox = true
+    } else if args[i] == "--export-cartridge" && i + 1 < args.length() {
+      export_cartridge = args[i + 1]
     }
   }
   if export_svg != "" {
@@ -2328,6 +2563,31 @@ fn main {
       _ => abort("Write failed for " + export_svg)
     }
     println("Wrote " + export_svg)
+    return
+  }
+  if export_cartridge != "" {
+    match state.cartridge_pair() {
+      Ok(pair) => {
+        if !@fs.path_exists(export_cartridge) {
+          @fs.create_dir(export_cartridge) catch {
+            _ => abort("Cannot create directory " + export_cartridge)
+          }
+        }
+        match
+          write_cartridge_steps(
+            pair,
+            export_cartridge + "/" + pair.name,
+            state.repo_dir,
+          ) {
+          Ok(paths) =>
+            for path in paths {
+              println("Wrote " + path)
+            }
+          Err(why) => abort(why)
+        }
+      }
+      Err(why) => abort(why)
+    }
     return
   }
   if export_path != "" {
@@ -2340,12 +2600,12 @@ fn main {
         Err(why) => abort("Could not lay out the exploded view: " + why)
       }
     } else {
-      comp.to_step_file()
+      comp.to_design().to_csg_step()
     }
-    @fs.write_string_to_file(export_path, step_text) catch {
-      _ => abort("Write failed for " + export_path)
+    match write_step_outputs(step_text, export_path, state.repo_dir) {
+      Ok(_) => println("Wrote " + export_path)
+      Err(why) => abort(why)
     }
-    println("Wrote " + export_path)
     return
   }
   @gpui.after(16UL, ANIM_TIMER_ID)
@@ -2382,6 +2642,26 @@ fn main {
           state.status = "Exported MBT -> " + event.path
         }
       } else if event.type_ == "newPath" &&
+        event.request_id == SAVE_CARTRIDGE_ID {
+        if event.cancelled || event.path == "" {
+          state.status = "Export canceled"
+        } else {
+          match state.cartridge_pair() {
+            Ok(pair) =>
+              match
+                write_cartridge_steps(
+                  pair,
+                  step_base(event.path),
+                  state.repo_dir,
+                ) {
+                Ok(paths) =>
+                  state.status = "Exported \{paths.length()} printable halves -> \{step_base(event.path)}-*.step"
+                Err(why) => state.status = "Printable export failed: " + why
+              }
+            Err(why) => state.status = "Printable export failed: " + why
+          }
+        }
+      } else if event.type_ == "newPath" &&
         (
           event.request_id == SAVE_STEP_ID ||
           event.request_id == SAVE_EXPLODED_ID ||
@@ -2391,19 +2671,20 @@ fn main {
           state.status = "Export canceled"
         } else if event.request_id == SAVE_GEARBOX_ID {
           let step_text = state.gearbox_step()
-          @fs.write_string_to_file(event.path, step_text) catch {
-            _ => {
-              state.status = "Write failed for " + event.path
+          match write_step_outputs(step_text, event.path, state.repo_dir) {
+            Ok(_) => state.status = "Exported gear train STEP -> " + event.path
+            Err(why) => {
+              state.status = "Write failed: " + why
               return
             }
           }
-          state.status = "Exported gear train STEP -> " + event.path
         } else if event.request_id == SAVE_EXPLODED_ID {
           match state.exploded_step() {
             Ok(step_text) =>
-              @fs.write_string_to_file(event.path, step_text) catch {
-                _ => {
-                  state.status = "Write failed for " + event.path
+              match write_step_outputs(step_text, event.path, state.repo_dir) {
+                Ok(_) => state.status = "Exported STEP -> " + event.path
+                Err(why) => {
+                  state.status = "Write failed: " + why
                   return
                 }
               }
@@ -2412,13 +2693,13 @@ fn main {
               return
             }
           }
-          state.status = "Exported STEP -> " + event.path
         } else {
           let comp = state.build_component()
-          let step_text = comp.to_step_file()
-          @fs.write_string_to_file(event.path, step_text) catch {
-            _ => {
-              state.status = "Write failed for " + event.path
+          let step_text = comp.to_design().to_csg_step()
+          match write_step_outputs(step_text, event.path, state.repo_dir) {
+            Ok(_) => state.status = "Exported STEP -> " + event.path
+            Err(why) => {
+              state.status = "Write failed: " + why
               return
             }
           }

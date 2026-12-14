@@ -150,20 +150,9 @@ test "exploded and gearbox-only exports handle herringbone, bearings, and flush 
       msg="obstructing collar found on \{state.kind_slug()}",
     )
     assert_true(
-      assembled.any(fn(n) { n.name.contains("carrier_hex_drive") }),
-      msg="missing hexagonal shaft-to-hub drive on \{state.kind_slug()}",
+      assembled.any(fn(n) { n.name.contains("output_hub_body") }),
+      msg="missing output flange hub on \{state.kind_slug()}",
     )
-    if k == @components.GearboxStageKind::SteppedPlanetary ||
-      k == @components.GearboxStageKind::Wolfrom {
-      assert_true(
-        assembled.any(fn(n) { n.name.contains("_snap_male_") }),
-        msg="missing male snap connectors on \{state.kind_slug()}",
-      )
-      assert_true(
-        assembled.any(fn(n) { n.name.contains("_snap_female_") }),
-        msg="missing female snap connectors on \{state.kind_slug()}",
-      )
-    }
     let mut hub_top = -1.0e9
     let mut shaft_top = -1.0e9
     for n in assembled {
@@ -179,15 +168,20 @@ test "exploded and gearbox-only exports handle herringbone, bearings, and flush 
       hub_top >= shaft_top,
       msg="output shaft (\{shaft_top}) protrudes above output hub (\{hub_top}) for \{state.kind_slug()}",
     )
-    // Every part is pure analytic B-Rep (zero unevaluated CSG Difference/Union)
-    // so SolidCraft renders every part cleanly with zero CAD kernel calls.
+    // The real build keeps its cuts as native CSG booleans so SolidCraft
+    // evaluates them on load and the STEP is print-ready.
+    let mut has_boolean = false
     for n in assembled {
       match n.shape {
         @step_cad.Shape::Difference(_) | @step_cad.Shape::Union(_) =>
-          fail("unexpected CSG boolean on \{n.name} for \{state.kind_slug()}")
+          has_boolean = true
         _ => ()
       }
     }
+    assert_true(
+      has_boolean,
+      msg="no CSG boolean in \{state.kind_slug()} actuator",
+    )
     let assembled_tz : Map[String, Double] = Map([])
     for n in assembled {
       assembled_tz.set(n.name, n.tz)
@@ -356,8 +350,39 @@ test "all 6 gearbox topologies export valid ISO STEP files" {
   ]
   for k in kinds {
     state.kind = k
-    let step_text = state.build_component().to_step_file()
+    let step_text = state.build_component().to_design().to_csg_step()
     assert_true(step_text.contains("ISO-10303-21;"))
     assert_true(step_text.contains("ADVANCED_BREP_SHAPE_REPRESENTATION"))
+    assert_true(
+      step_text.contains("BOOLEAN_RESULT("),
+      msg="expected native CSG booleans for \{state.kind_slug()}",
+    )
   }
+}
+
+///|
+test "stepped and Wolfrom printable cartridge halves carry CSG cuts" {
+  let state = ActuatorState::new()
+  let kinds = [
+    @components.GearboxStageKind::SteppedPlanetary,
+    @components.GearboxStageKind::Wolfrom,
+  ]
+  for k in kinds {
+    state.kind = k
+    let pair = match state.cartridge_pair() {
+      Ok(p) => p
+      Err(e) => fail("cartridge build failed for \{state.kind_slug()}: " + e)
+    }
+    assert_true(pair.snap_count >= 9)
+    for design in [pair.bottom_print, pair.top_print] {
+      let step_text = design.to_csg_step()
+      assert_true(step_text.contains("ISO-10303-21;"))
+      assert_true(
+        step_text.contains("BOOLEAN_RESULT("),
+        msg="expected CSG cuts in \{state.kind_slug()} cartridge half",
+      )
+    }
+  }
+  state.kind = @components.GearboxStageKind::Planetary
+  assert_true(state.cartridge_pair() is Err(_))
 }

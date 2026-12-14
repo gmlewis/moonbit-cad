@@ -337,8 +337,8 @@ if (( EXPORT_MESHES )); then
 fi
 
 # High-quality OCCT GLB + explode animation metadata for START-HERE.html.
-# Fail the build if this fails: silently shipping a stale assembly.glb /
-# explode.json would publish a broken or flat viewer on the catalog site.
+# Fail the build if this fails: silently shipping a stale or animation-less
+# assembly.glb / explode.json would publish a broken or flat viewer.
 if [[ -f scripts/step_to_glb.py && -f "${OUT}/assembly.step" ]]; then
   if ! python3 scripts/step_to_glb.py "${OUT}"; then
     cleanup_background

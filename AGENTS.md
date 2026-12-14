@@ -72,13 +72,23 @@ The `cad` package follows an **intent-based architecture**. Do not revert to eag
      box. This
      is placement, not a kernel: do not expect trimming or repair of imported
      geometry.
-   - **Never call external CAD kernels during STEP output:** do not invoke OCCT
-     (`to_step_evaluated()`, `eval_boolean_component()`, or `csg_eval.py`) from
-     MoonBit STEP export paths. Use `Design::to_csg_step()` /
-     `Component::to_csg_step()` (or `Component::to_step_file()`, which
-     automatically emits native STEP `CSG_SOLID` / `BOOLEAN_RESULT` trees when
-     booleans are present) so exports stay sub-second and external CAD kernels
-     such as SolidCraft evaluate booleans natively on load.
+   - **Library STEP output stays kernel-free; tools may evaluate it:** the
+     library's STEP writers must not invoke OCCT (`to_step_evaluated()`,
+     `eval_boolean_component()`, or `csg_eval.py`). Use
+     `Design::to_csg_step()` / `Component::to_csg_step()` for any design that
+     contains booleans so the file carries native STEP `CSG_SOLID` /
+     `BOOLEAN_RESULT` trees. `to_step_file()` is the flat/nominal writer: it
+     concatenates boolean children's faces and never trims them, so use it only
+     for boolean-free designs. The **headless** SolidCraft 0.62 CLI/MCP does
+     not import STEP CSG (a CSG-only file reports "no bodies"; a mixed file
+     imports only its flat leaves; `reader: cadmpeg` imports the leaves as
+     separate uncut bodies), so an end-user tool such as a studio may run
+     `scripts/csg_eval.py` after export to write a flat, trimmed STEP for
+     SolidCraft and slicers, keeping the CSG tree beside it. Native SolidCraft
+     command scripts (`write_solidcraft_script`) are evaluated by the engine on
+     load; that is a different path from STEP CSG. The desktop GUI's STEP
+     import may evaluate CSG where the headless CLI does not — verify a
+     CSG-only file in the GUI before relying on it.
    - **Mate connectors snap to contact planes:** put each mate's origin on the
      face or end of the feature it represents (a bore's mouth, a shaft's tip, a
      plane's contact face) with zero offset/twist, so `merge_rigid()` or a CAD
