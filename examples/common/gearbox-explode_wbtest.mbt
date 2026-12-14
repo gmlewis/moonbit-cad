@@ -85,3 +85,118 @@ test "gearbox explode color assigns every role a non-default color" {
   assert_true(color_is(rgb("output_hub_a"), 0.95, 0.55, 0.15))
   assert_true(color_is(rgb("carrier_a"), 0.20, 0.80, 0.40))
 }
+
+///|
+/// A one-stage fixture that reproduces the empty stage-2 band: the output
+/// group sits at the absolute two-stage tier even though the present gearbox
+/// has only one stage.
+fn one_stage_fixture() -> @step_cad.Design {
+  let nodes = [
+    @step_cad.Cylinder::new(90.0, 10.0)
+    .with_name("casing_body")
+    .translate(z=0.0),
+    @step_cad.Cylinder::new(60.0, 20.0)
+    .with_name("stage1_carrier_a")
+    .translate(z=20.0),
+    @step_cad.Cylinder::new(50.0, 5.0)
+    .with_name("output_bearing_inner_a")
+    .translate(z=20.0),
+    @step_cad.Cylinder::new(40.0, 10.0)
+    .with_name("output_hub_a")
+    .translate(z=20.0),
+    @step_cad.Cylinder::new(20.0, 10.0)
+    .with_name("output_hub_set_screw_a")
+    .translate(x=20.0, z=20.0),
+    @step_cad.Cylinder::new(70.0, 10.0).with_name("tire_a").translate(z=40.0),
+    @step_cad.Cylinder::new(80.0, 20.0)
+    .with_name("motor_housing_a")
+    .translate(z=-20.0),
+    @step_cad.Cylinder::new(70.0, 10.0)
+    .with_name("moteus_shroud_a")
+    .translate(z=-30.0),
+  ]
+  let mut design = @step_cad.Design::new(name="one-stage-fixture")
+  for node in nodes {
+    design = design.add(node)
+  }
+
+  //
+  design
+}
+
+///|
+fn exploded_offset(
+  offsets : @cad.ExplodeOffsets,
+  name : String,
+) -> (Double, Double, Double) {
+  for node in offsets.nodes {
+    if node.name == name {
+      return node.offset_mm
+    }
+  }
+  (-1.0e9, -1.0e9, -1.0e9)
+}
+
+///|
+/// Final Z span of a fixture node after its exploded offset is applied.
+fn final_span(
+  offsets : @cad.ExplodeOffsets,
+  name : String,
+  z0 : Double,
+  z1 : Double,
+) -> (Double, Double) {
+  let (_, _, dz) = exploded_offset(offsets, name)
+  (z0 + dz, z1 + dz)
+}
+
+///|
+fn gap_is(lower_top : Double, upper_bottom : Double) -> Bool {
+  near(upper_bottom - lower_top, GEARBOX_EXPLODE_GAP_MM)
+}
+
+///|
+test "one-stage exploded view compacts the empty stage-2 band" {
+  let offsets = gearbox_explode_offsets(one_stage_fixture())
+  let (_, _, casing_dz) = exploded_offset(offsets, "casing_body")
+  assert_true(near(casing_dz, 0.0))
+  let (casing_bottom, casing_top) = final_span(
+    offsets, "casing_body", 0.0, 10.0,
+  )
+  let (carrier_bottom, carrier_top) = final_span(
+    offsets, "stage1_carrier_a", 20.0, 40.0,
+  )
+  let (bearing_bottom, bearing_top) = final_span(
+    offsets, "output_bearing_inner_a", 20.0, 25.0,
+  )
+  let (hub_bottom, hub_top) = final_span(offsets, "output_hub_a", 20.0, 30.0)
+  let (tire_bottom, _) = final_span(offsets, "tire_a", 40.0, 50.0)
+  let (housing_bottom, housing_top) = final_span(
+    offsets, "motor_housing_a", -20.0, 0.0,
+  )
+  let (shroud_bottom, shroud_top) = final_span(
+    offsets, "moteus_shroud_a", -30.0, -20.0,
+  )
+  // Every consecutive tier keeps the declared clearance instead of the raw
+  // 300+ mm empty band that the two-stage tier values leave behind.
+  assert_true(gap_is(casing_top, carrier_bottom))
+  assert_true(gap_is(carrier_top, bearing_bottom))
+  assert_true(gap_is(bearing_top, hub_bottom))
+  assert_true(gap_is(hub_top, tire_bottom))
+  assert_true(gap_is(housing_top, casing_bottom))
+  assert_true(gap_is(shroud_top, housing_bottom))
+  assert_true(housing_bottom < housing_top)
+  assert_true(shroud_bottom < shroud_top)
+  assert_true(casing_bottom < casing_top)
+  // The compacted view stays small compared with the raw ±650 mm tiers.
+  for node in offsets.nodes {
+    assert_true(node.offset_mm.2.abs() <= 80.0)
+  }
+}
+
+///|
+test "one-stage exploded view preserves radial set-screw fan-out" {
+  let offsets = gearbox_explode_offsets(one_stage_fixture())
+  let (dx, dy, _) = exploded_offset(offsets, "output_hub_set_screw_a")
+  assert_true(dx > 30.0)
+  assert_true(near(dy, 0.0))
+}

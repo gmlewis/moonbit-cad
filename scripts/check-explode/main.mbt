@@ -1,5 +1,8 @@
 ///|
-/// Validate a generated `explode-plan.json` against the physical layout rules.
+/// Validate a generated `explode-plan.json` against the physical layout rules:
+/// schema, classification, ordering, coaxial clearance, and runaway exploded
+/// distances (an explosion may not open an empty band larger than the
+/// assembled model itself).
 ///
 /// Usage:
 ///   moon run scripts/check-explode -- build/14
@@ -15,6 +18,14 @@ const TOLERANCE_MM : Double = 1.0e-6
 
 ///|
 const PLAN_NAME : String = "explode-plan.json"
+
+///|
+/// The floor for the largest empty band an explosion may open between two
+/// adjacent layers. A band larger than the assembled model's own extent (and
+/// at least this floor) means tiers were placed at absolute Z values that do
+/// not describe the assembly actually being exploded, producing the runaway
+/// exploded views this rule guards against.
+const MIN_OPEN_GAP_MM : Double = 40.0
 
 ///|
 fn fmt_2(v : Double) -> String {
@@ -89,14 +100,57 @@ fn json_to_label(j : Json) -> String {
 }
 
 ///|
-fn get_span(layer : Map[String, Json]) -> (Double, Double)? {
-  match layer.get("final_span_mm") {
+fn get_span(layer : Map[String, Json], key : String) -> (Double, Double)? {
+  match layer.get(key) {
     Some(Json::Array(arr)) if arr.length() >= 2 =>
       match (arr[0], arr[1]) {
         (Json::Number(lo, ..), Json::Number(hi, ..)) => Some((lo, hi))
         _ => None
       }
     _ => None
+  }
+}
+
+///|
+fn final_span(layer : Map[String, Json]) -> (Double, Double)? {
+  get_span(layer, "final_span_mm")
+}
+
+///|
+fn assembled_span(layer : Map[String, Json]) -> (Double, Double)? {
+  get_span(layer, "assembled_span_mm")
+}
+
+///|
+/// Largest empty band that this plan may open between adjacent layers: the
+/// assembled model's own extent, with a floor for very small assemblies.
+fn max_open_gap(active_layers : Array[Map[String, Json]]) -> Double {
+  let mut lo = 0.0
+  let mut hi = 0.0
+  let mut have = false
+  for layer in active_layers {
+    match assembled_span(layer) {
+      Some((layer_lo, layer_hi)) =>
+        if !have {
+          lo = layer_lo
+          hi = layer_hi
+          have = true
+        } else {
+          if layer_lo < lo {
+            lo = layer_lo
+          }
+          if layer_hi > hi {
+            hi = layer_hi
+          }
+        }
+      None => ()
+    }
+  }
+  let extent = if have { hi - lo } else { 0.0 }
+  if extent > MIN_OPEN_GAP_MM {
+    extent
+  } else {
+    MIN_OPEN_GAP_MM
   }
 }
 
@@ -189,17 +243,18 @@ fn check_plan(plan : Json) -> (Array[String], Int32, String) {
     }
   }
 
+  let open_gap_limit = max_open_gap(active_layers)
   let mut prev : Map[String, Json]? = None
   for current in active_layers {
     let cur_label = obj_string(current, "label", "?")
-    match get_span(current) {
+    match final_span(current) {
       Some((lo, hi)) => {
         if hi + TOLERANCE_MM < lo {
           problems.push("inverted final span in \{cur_label}")
         }
         match prev {
           Some(previous) =>
-            match get_span(previous) {
+            match final_span(previous) {
               Some((prev_lo, prev_hi)) => {
                 let prev_label = obj_string(previous, "label", "?")
                 let declared = obj_double(
@@ -217,6 +272,22 @@ fn check_plan(plan : Json) -> (Array[String], Int32, String) {
                 } else if coaxial && gap + TOLERANCE_MM < declared {
                   problems.push(
                     "gap too small: \{fmt_2(gap)} mm between \{prev_label} and \{cur_label} (declared \{fmt_2(declared)} mm)",
+                  )
+                }
+                // The explosion may add clearance between layers, but it must
+                // not open an empty band larger than the assembled model
+                // itself. That is the runaway-distance regression guard.
+                let assembled_gap = match
+                  (assembled_span(previous), assembled_span(current)) {
+                  (Some((_, prev_a_hi)), Some((cur_a_lo, _))) =>
+                    cur_a_lo - prev_a_hi
+                  _ => 0.0
+                }
+                let introduced = gap -
+                  (if assembled_gap > 0.0 { assembled_gap } else { 0.0 })
+                if introduced > open_gap_limit + TOLERANCE_MM {
+                  problems.push(
+                    "exploded gap too large: \{fmt_2(gap)} mm between \{prev_label} and \{cur_label} (assembled gap \{fmt_2(assembled_gap)} mm) opens more than the \{fmt_2(open_gap_limit)} mm allowed",
                   )
                 }
               }
@@ -397,7 +468,7 @@ async fn main {
         let rule = if r.layout == "coaxial" {
           "collision-free separation verified"
         } else {
-          "freeform gap checks relaxed"
+          "runaway-gap checks verified"
         }
         println("  OK: \{r.layout} plan is classified, ordered and \{rule}")
       }

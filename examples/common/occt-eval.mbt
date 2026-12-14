@@ -395,7 +395,14 @@ fn radial_offset(
 }
 
 ///|
-/// Display-only offset for the exploded, color-coded view of gearbox assemblies.
+/// Display-only tier classification for the exploded, color-coded view of
+/// gearbox assemblies.
+///
+/// The returned Z value names the raw absolute tier (it establishes the
+/// top-to-bottom order and the radial fan-out); `gearbox_compact_entries()`
+/// rewrites each tier's Z against the layers actually present in the design,
+/// so the exploded view stays compact instead of inheriting empty tier bands
+/// from a larger stage count.
 fn gearbox_explode_offset(
   node : @step_cad.SceneNode,
 ) -> (Double, Double, Double) {
@@ -535,6 +542,122 @@ fn gearbox_explode_offset(
 }
 
 ///|
+/// Clearance between consecutive exploded tiers, in millimetres.
+const GEARBOX_EXPLODE_GAP_MM : Double = 5.0
+
+///|
+/// One classified node plus its raw radial fan-out displacement.
+priv struct GearboxExplodeEntry {
+  node : @step_cad.SceneNode
+  dx : Double
+  dy : Double
+}
+
+///|
+/// One raw Z tier and the assembled Z extent of the nodes assigned to it.
+priv struct GearboxExplodeTier {
+  raw_dz : Double
+  /// Lowest assembled Z of any node in the tier, in millimetres.
+  mut lo : Double
+  /// Highest assembled Z of any node in the tier, in millimetres.
+  mut hi : Double
+}
+
+///|
+/// Compacts the hand-tuned fixed Z tiers against the layers actually present
+/// in `design`.
+///
+/// The raw classifier places tiers at absolute Z values tuned for the fullest
+/// (two-stage) gearbox. A one-stage assembly leaves the empty stage-2 band in
+/// the exploded view, which reads as a huge gap and draws very long traces.
+/// Here the raw tiers keep their order and radial fan-out, but each tier is
+/// restacked `GEARBOX_EXPLODE_GAP_MM` above (or below) its neighbour using the
+/// real bounding boxes of the present nodes. The assembled casing tier stays
+/// at zero, so the exploded view remains anchored and compact.
+fn gearbox_compact_entries(
+  design : @step_cad.Design,
+) -> Array[(GearboxExplodeEntry, Double)] {
+  let entries : Array[GearboxExplodeEntry] = []
+  let tiers : Array[GearboxExplodeTier] = []
+  let entry_tier : Array[Int32] = []
+  for node in design.nodes() {
+    let (dx, dy, raw_dz) = gearbox_explode_offset(node)
+    let (_, _, _, _, z0, z1) = node.bounding_box()
+    entries.push({ node, dx, dy, })
+    let mut tier = 0
+    let mut found = false
+    while tier < tiers.length() {
+      if (tiers[tier].raw_dz - raw_dz).abs() < 1.0e-6 {
+        if z0 < tiers[tier].lo {
+          tiers[tier].lo = z0
+        }
+        if z1 > tiers[tier].hi {
+          tiers[tier].hi = z1
+        }
+        entry_tier.push(tier)
+        found = true
+        break
+      }
+      tier = tier + 1
+    }
+    if !found {
+      tiers.push({ raw_dz, lo: z0, hi: z1, })
+      entry_tier.push(tiers.length() - 1)
+    }
+  }
+  if tiers.is_empty() {
+    return []
+  }
+  let order : Array[Int32] = []
+  for tier in 0..<tiers.length() {
+    order.push(tier)
+  }
+  order.sort_by(fn(a, b) {
+    if tiers[a].raw_dz < tiers[b].raw_dz {
+      -1
+    } else if tiers[a].raw_dz > tiers[b].raw_dz {
+      1
+    } else {
+      0
+    }
+  })
+  // The casing tier is the stationary anchor. Fall back to the tier nearest
+  // zero if a design has no zero tier.
+  let mut anchor = order[0]
+  for tier in order {
+    if tiers[tier].raw_dz.abs() < tiers[anchor].raw_dz.abs() {
+      anchor = tier
+    }
+  }
+  let compact_dz : Array[Double] = Array::make(tiers.length(), 0.0)
+  compact_dz[anchor] = 0.0
+  let anchor_dz = tiers[anchor].raw_dz
+  let mut top = tiers[anchor].hi
+  for tier in order {
+    if tiers[tier].raw_dz > anchor_dz + 1.0e-6 {
+      let dz = top + GEARBOX_EXPLODE_GAP_MM - tiers[tier].lo
+      compact_dz[tier] = dz
+      top = tiers[tier].hi + dz
+    }
+  }
+  let mut bottom = tiers[anchor].lo
+  for tier in order.rev() {
+    if tiers[tier].raw_dz < anchor_dz - 1.0e-6 {
+      let dz = bottom - GEARBOX_EXPLODE_GAP_MM - tiers[tier].hi
+      compact_dz[tier] = dz
+      bottom = tiers[tier].lo + dz
+    }
+  }
+  let out : Array[(GearboxExplodeEntry, Double)] = []
+  for index, entry in entries {
+    out.push((entry, compact_dz[entry_tier[index]]))
+  }
+
+  //
+  out
+}
+
+///|
 /// A distinct display color for each kind of part in the exploded view.
 fn gearbox_explode_color(name : String) -> @step_cad.Rgb {
   if name.contains("tire_bolt") ||
@@ -628,22 +751,23 @@ fn trace_sticks(
 
 ///|
 /// Declares the canonical offsets for the hand-tuned radial explode. The same
-/// classifier that places bodies in `gearbox_exploded_design()` writes
+/// compacted tiers that place bodies in `gearbox_exploded_design()` write
 /// `explode-offsets.json`, so the plan is authored rather than reconstructed
 /// from the exploded STEP.
 pub fn gearbox_explode_offsets(
   design : @step_cad.Design,
 ) -> @cad.ExplodeOffsets {
   let nodes : Array[@cad.ExplodeOffsetNode] = []
-  for node in design.nodes() {
-    let (x0, x1, y0, y1, z0, z1) = node.bounding_box()
+  for pair in gearbox_compact_entries(design) {
+    let (entry, dz) = pair
+    let (x0, x1, y0, y1, z0, z1) = entry.node.bounding_box()
     let center = ((x0 + x1) / 2.0, (y0 + y1) / 2.0, (z0 + z1) / 2.0)
     nodes.push(
       @cad.ExplodeOffsetNode::new(
-        name=node.name,
-        offset_mm=gearbox_explode_offset(node),
+        name=entry.node.name,
+        offset_mm=(entry.dx, entry.dy, dz),
         assembled_center_mm=center,
-        color=gearbox_explode_color(node.name),
+        color=gearbox_explode_color(entry.node.name),
       ),
     )
   }
@@ -661,8 +785,10 @@ pub fn gearbox_explode_offsets(
 /// splits, dashed trace sticks from the assembled to the exploded position,
 /// and a separate role-color chain. A stack gives one computed offset per
 /// layer, which cannot express those features, so this helper is intentionally
-/// kept as an example-internal display path. `gearbox-explode_wbtest.mbt` pins
-/// the classification so a future cleanup cannot silently drop a part.
+/// kept as an example-internal display path. `gearbox_compact_entries()` keeps
+/// that layout compact for one-stage assemblies, and
+/// `gearbox-explode_wbtest.mbt` pins the classification so a future cleanup
+/// cannot silently drop a part.
 pub fn gearbox_exploded_design(
   design : @step_cad.Design,
   name~ : String,
@@ -671,8 +797,10 @@ pub fn gearbox_exploded_design(
     name~,
     description="Exploded, color-coded view",
   )
-  for node in design.nodes() {
-    let (dx, dy, dz) = gearbox_explode_offset(node)
+  for pair in gearbox_compact_entries(design) {
+    let (entry, dz) = pair
+    let node = entry.node
+    let (dx, dy) = (entry.dx, entry.dy)
     let skip_trace = node.name.contains("ball-") ||
       node.name.contains("inner-ring") ||
       node.name.contains("bearing_flange")

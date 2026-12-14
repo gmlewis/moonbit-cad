@@ -100,7 +100,7 @@ function createToolbar(panelEl, hasExplode) {
       <button type="button" class="viewer-btn" data-action="toggle-colors" title="Toggle color-coded exploded palette">
         Role Colors
       </button>
-      <button type="button" class="viewer-btn" data-action="reset-view" title="Re-center camera on current view">
+      <button type="button" class="viewer-btn" data-action="reset-view" title="Reset camera to the default isometric view">
         Reset View
       </button>
       <button type="button" class="viewer-btn" data-action="fullscreen" title="Expand 3D viewer to full screen">
@@ -108,7 +108,7 @@ function createToolbar(panelEl, hasExplode) {
       </button>
     `
     : `
-      <button type="button" class="viewer-btn" data-action="reset-view" title="Re-center camera">
+      <button type="button" class="viewer-btn" data-action="reset-view" title="Reset camera to the default isometric view">
         Reset View
       </button>
       <button type="button" class="viewer-btn" data-action="fullscreen" title="Expand 3D viewer to full screen">
@@ -606,9 +606,10 @@ async function init() {
     applyExplode(0);
   }
 
+  const DEFAULT_VIEW_DIR = new THREE.Vector3(0.78, 0.48, 0.82).normalize();
+
   function frameCameraInstant(fit) {
-    const dir = new THREE.Vector3(0.78, 0.48, 0.82).normalize();
-    camera.position.copy(fit.center).addScaledVector(dir, fit.distance * 1.05);
+    camera.position.copy(fit.center).addScaledVector(DEFAULT_VIEW_DIR, fit.distance * 1.05);
     camera.near = Math.max(fit.distance / 250, 0.0005);
     camera.far = fit.distance * 25;
     camera.updateProjectionMatrix();
@@ -616,10 +617,15 @@ async function init() {
     controls.update();
   }
 
-  function startCameraTransition(fit, durationMs = 1100) {
-    const curDir = camera.position.clone().sub(controls.target);
+  function startCameraTransition(fit, durationMs = 1100, resetDirection = false) {
+    // Explode/Focus keep the direction the user is looking from; Reset View
+    // restores the initial isometric orientation as well as the fit, so a
+    // rotated view visibly returns to the starting pose.
+    const curDir = resetDirection
+      ? DEFAULT_VIEW_DIR.clone()
+      : camera.position.clone().sub(controls.target);
     if (curDir.lengthSq() < 1e-8) {
-      curDir.set(0.78, 0.48, 0.82);
+      curDir.copy(DEFAULT_VIEW_DIR);
     }
     curDir.normalize();
     const goalPos = fit.center.clone().addScaledVector(curDir, fit.distance * 1.08);
@@ -902,7 +908,7 @@ async function init() {
     resetBtn.addEventListener("click", () => {
       clearFocus();
       const fit = computeFitPose();
-      startCameraTransition(fit, 650);
+      startCameraTransition(fit, 650, true);
     });
   }
 
