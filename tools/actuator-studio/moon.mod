@@ -1,12 +1,12 @@
 name = "gmlewis/actuator_studio"
 
-version = "0.1.14"
+version = "0.1.15"
 
 preferred_target = "native"
 
 import {
-  "gmlewis/cad@0.2.64",
+  "gmlewis/cad@0.2.65",
   "gmlewis/gpui@0.1.4",
-  "gmlewis/step@0.2.46",
+  "gmlewis/step@0.2.47",
   "moonbitlang/x@0.5.10",
 }

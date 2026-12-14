@@ -386,3 +386,39 @@ test "stepped and Wolfrom printable cartridge halves carry CSG cuts" {
   state.kind = @components.GearboxStageKind::Planetary
   assert_true(state.cartridge_pair() is Err(_))
 }
+
+///|
+test "background export state round-trips through JSON" {
+  let state = ActuatorState::new()
+  state.motor_preset = "custom_motor"
+  state.kind = @components.GearboxStageKind::Wolfrom
+  state.num_stages = 3
+  state.num_elbows = 6
+  state.plan_module_mm = 1.75
+  state.step_p1_teeth = 25
+  state.wolf_ring_diff = 4
+  state.cyc_lobes = 13
+  state.harm_wall_mm = 1.4
+  state.fharm_ring_len_mm = 9.5
+  state.output_hub = false
+  state.heat_set_inserts = false
+  state.moteus_shroud = true
+  state.input_angle_rad = 1.25
+  state.repo_dir = "/tmp/cad-repo"
+  let back = ActuatorState::from_export_json(state.to_export_json())
+  assert_eq(back.motor_preset, "custom_motor")
+  assert_true(back.kind == @components.GearboxStageKind::Wolfrom)
+  assert_eq(back.num_stages, 3)
+  assert_eq(back.num_elbows, 6)
+  assert_eq(back.plan_module_mm, 1.75)
+  assert_eq(back.step_p1_teeth, 25)
+  assert_eq(back.wolf_ring_diff, 4)
+  assert_eq(back.cyc_lobes, 13)
+  assert_eq(back.harm_wall_mm, 1.4)
+  assert_eq(back.fharm_ring_len_mm, 9.5)
+  assert_false(back.output_hub)
+  assert_false(back.heat_set_inserts)
+  assert_true(back.moteus_shroud)
+  assert_eq(back.input_angle_rad, 1.25)
+  assert_eq(back.repo_dir, "/tmp/cad-repo")
+}

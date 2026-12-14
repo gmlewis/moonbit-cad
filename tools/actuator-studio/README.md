@@ -12,6 +12,9 @@ SolidCraft and slicers load every cut already applied. When a design has boolean
 CSG-capable consumers. The 3MF path (`scripts/step-to-3mf`) performs the same
 evaluation before OCCT tessellation, so the mesh is ready to slice.
 
+GUI exports run in a background child process, so the canvas keeps animating
+while files are generated; the status line updates when the job finishes.
+
 - **Export STEP…** (`actuator-<motor>-<kind>.step`) writes the assembled
   actuator STEP file with a flush, unobstructed output transmission plate
   clamped radially onto the shaft and an enclosing motor housing barrel.

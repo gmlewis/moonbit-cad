@@ -8,6 +8,14 @@
 const ANIM_TIMER_ID : Int64 = 101L
 
 ///|
+/// Repeated 5 Hz layout tick. It repaints while the animation is paused so the
+/// canvas picks up new window bounds after a resize.
+const LAYOUT_TIMER_ID : Int64 = 208L
+
+///|
+const CANVAS_BOX_ID : String = "actuator-canvas-box"
+
+///|
 const SAVE_STEP_ID : Int64 = 202L
 
 ///|
@@ -79,6 +87,8 @@ priv struct ActuatorState {
   mut input_angle_rad : Double
   mut status : String
   mut repo_dir : String
+  /// In-flight background export, `None` when idle.
+  mut export_job : ExportJob?
 }
 
 ///|
@@ -129,6 +139,7 @@ fn ActuatorState::new() -> ActuatorState {
     input_angle_rad: 0.0,
     status: "Ready — choose motor & gearbox topology or export STEP",
     repo_dir: "",
+    export_job: None,
   }
 }
 
@@ -2465,6 +2476,23 @@ fn render_view(state : ActuatorState) -> @gpui.Node {
       pill_button("↺ Reset", false, fn() { state.input_angle_rad = 0.0 }),
     )
 
+  let canvas_bounds = @gpui.node_bounds(CANVAS_BOX_ID)
+  let side = if canvas_bounds.width < canvas_bounds.height {
+    canvas_bounds.width
+  } else {
+    canvas_bounds.height
+  }
+  let canvas_size = if side > 0.0 {
+    let fitting = (side - 8.0).to_int()
+    if fitting < 8 {
+      8
+    } else {
+      fitting
+    }
+  } else {
+    CANVAS_SIZE
+  }
+
   let main_pane = @gpui.div()
     .flex_col()
     .grow(1.0)
@@ -2475,7 +2503,17 @@ fn render_view(state : ActuatorState) -> @gpui.Node {
     .justify_center()
     .bg("#020617")
     .child(render_legend(state.kind))
-    .child(render_stage_canvas(state))
+    .child(
+      @gpui.div()
+      .named(CANVAS_BOX_ID)
+      .capture_bounds()
+      .w_full()
+      .grow(1.0)
+      .flex_row()
+      .items_center()
+      .justify_center()
+      .child(render_stage_canvas(state, canvas_size)),
+    )
     .child(transport_bar)
     .child(
       @gpui.div()
@@ -2519,6 +2557,9 @@ fn render_view(state : ActuatorState) -> @gpui.Node {
 fn main {
   let state = ActuatorState::new()
   let args = @env.args()
+  let exe_path = if args.length() > 0 { args[0] } else { "" }
+  let mut run_job_path = ""
+  let mut job_result_path = ""
   let mut export_path = ""
   let mut export_exploded = false
   let mut export_gearbox = false
@@ -2556,7 +2597,20 @@ fn main {
       export_gearbox = true
     } else if args[i] == "--export-cartridge" && i + 1 < args.length() {
       export_cartridge = args[i + 1]
+    } else if args[i] == "--run-export-job" && i + 1 < args.length() {
+      run_job_path = args[i + 1]
+    } else if args[i] == "--result" && i + 1 < args.length() {
+      job_result_path = args[i + 1]
     }
+  }
+  if run_job_path != "" {
+    let result_path = if job_result_path != "" {
+      job_result_path
+    } else {
+      EXPORT_RESULT_PATH
+    }
+    run_export_job(run_job_path, result_path)
+    return
   }
   if export_svg != "" {
     @fs.write_string_to_file(export_svg, canvas_to_svg(state)) catch {
@@ -2609,6 +2663,7 @@ fn main {
     return
   }
   @gpui.after(16UL, ANIM_TIMER_ID)
+  @gpui.tick(LAYOUT_TIMER_ID, 200)
   @gpui.run(
     fn() {
       // The same state drives both windows: the main window for setting
@@ -2620,7 +2675,9 @@ fn main {
       }
     },
     fn(event) {
-      if event.type_ == "timer" && event.timer_id == ANIM_TIMER_ID {
+      if event.type_ == "timer" && event.timer_id == EXPORT_POLL_TIMER_ID {
+        poll_export_job(state)
+      } else if event.type_ == "timer" && event.timer_id == ANIM_TIMER_ID {
         if state.playing {
           state.input_angle_rad = state.input_angle_rad +
             0.035 * state.speed_mult
@@ -2633,33 +2690,20 @@ fn main {
         if event.cancelled || event.path == "" {
           state.status = "Export canceled"
         } else {
-          @fs.write_string_to_file(event.path, state.to_mbt_program()) catch {
-            _ => {
-              state.status = "Write failed for " + event.path
-              return
-            }
-          }
-          state.status = "Exported MBT -> " + event.path
+          start_export_job(state, exe_path, "MBT", "mbt", event.path)
         }
       } else if event.type_ == "newPath" &&
         event.request_id == SAVE_CARTRIDGE_ID {
         if event.cancelled || event.path == "" {
           state.status = "Export canceled"
         } else {
-          match state.cartridge_pair() {
-            Ok(pair) =>
-              match
-                write_cartridge_steps(
-                  pair,
-                  step_base(event.path),
-                  state.repo_dir,
-                ) {
-                Ok(paths) =>
-                  state.status = "Exported \{paths.length()} printable halves -> \{step_base(event.path)}-*.step"
-                Err(why) => state.status = "Printable export failed: " + why
-              }
-            Err(why) => state.status = "Printable export failed: " + why
-          }
+          start_export_job(
+            state,
+            exe_path,
+            "printable cartridge",
+            "cartridge",
+            event.path,
+          )
         }
       } else if event.type_ == "newPath" &&
         (
@@ -2669,41 +2713,22 @@ fn main {
         ) {
         if event.cancelled || event.path == "" {
           state.status = "Export canceled"
-        } else if event.request_id == SAVE_GEARBOX_ID {
-          let step_text = state.gearbox_step()
-          match write_step_outputs(step_text, event.path, state.repo_dir) {
-            Ok(_) => state.status = "Exported gear train STEP -> " + event.path
-            Err(why) => {
-              state.status = "Write failed: " + why
-              return
-            }
-          }
-        } else if event.request_id == SAVE_EXPLODED_ID {
-          match state.exploded_step() {
-            Ok(step_text) =>
-              match write_step_outputs(step_text, event.path, state.repo_dir) {
-                Ok(_) => state.status = "Exported STEP -> " + event.path
-                Err(why) => {
-                  state.status = "Write failed: " + why
-                  return
-                }
-              }
-            Err(why) => {
-              state.status = "No exploded view: " + why
-              return
-            }
-          }
         } else {
-          let comp = state.build_component()
-          let step_text = comp.to_design().to_csg_step()
-          match write_step_outputs(step_text, event.path, state.repo_dir) {
-            Ok(_) => state.status = "Exported STEP -> " + event.path
-            Err(why) => {
-              state.status = "Write failed: " + why
-              return
-            }
+          let export_kind = if event.request_id == SAVE_GEARBOX_ID {
+            "gearbox"
+          } else if event.request_id == SAVE_EXPLODED_ID {
+            "exploded"
+          } else {
+            "step"
           }
-          state.status = "Exported STEP -> " + event.path
+          let label = if event.request_id == SAVE_GEARBOX_ID {
+            "gear train STEP"
+          } else if event.request_id == SAVE_EXPLODED_ID {
+            "exploded STEP"
+          } else {
+            "STEP"
+          }
+          start_export_job(state, exe_path, label, export_kind, event.path)
         }
       }
     },
