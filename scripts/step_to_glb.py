@@ -459,6 +459,43 @@ def _read_declared_offsets(path: Path) -> dict[str, list[dict[str, Any]]] | None
     return by_name
 
 
+def _imported_product_base(name: str) -> str | None:
+    """Returns the design node name behind an imported body's numbered product.
+
+    `ImportedStep::renamed` (moonbit-step) names a vendored STEP's products
+    `<node>_1`..`<node>_N` when the file carries several PRODUCT entities. The
+    design and its explode plan still hold that one node, so the numbered
+    products are occurrences of the declared node.
+    """
+    base, sep, tail = name.rpartition("_")
+    if not sep or not tail.isascii() or not tail.isdigit():
+        return None
+    index = int(tail)
+    if index < 1 or tail != str(index):
+        return None
+    return base
+
+
+def _declared_offsets_for_leaf(
+    declared: dict[str, list[dict[str, Any]]],
+    name: str,
+) -> list[dict[str, Any]]:
+    """Returns the declared offset entries for one assembly leaf name.
+
+    An exact design-node name always wins. Otherwise a numbered product of an
+    imported multi-product STEP (`<node>_1`..`<node>_N`) falls back to that
+    node's declaration; the caller's per-name occurrence count still maps
+    repeated instances to their own declared entries.
+    """
+    matches = declared.get(name)
+    if matches is not None:
+        return matches
+    base = _imported_product_base(name)
+    if base is None:
+        return []
+    return declared.get(base, [])
+
+
 def _build_explode_metadata(
     asm_leaves: list[dict[str, Any]],
     exp_leaves: list[dict[str, Any]],
@@ -470,9 +507,10 @@ def _build_explode_metadata(
 
     When `declared` is given (name -> per-occurrence entries from
     `explode-offsets.json`), offsets and colors come from those declarations
-    and the exploded STEP is never read. Otherwise assembly leaves are matched
-    to exploded leaves 1-to-1 by exact name and displacements are recovered
-    from centroid differences.
+    and the exploded STEP is never read. Assembly leaves whose design node is
+    an imported multi-product STEP match by the `<node>_<n>` suffix rule;
+    otherwise assembly leaves are matched to exploded leaves 1-to-1 by exact
+    name and displacements are recovered from centroid differences.
 
     Raises ValueError on mismatched part counts, unmatched names, or a
     multi-body component whose bodies received different displacements."""
@@ -511,7 +549,7 @@ def _build_explode_metadata(
         dx = dy = dz = 0.0
         exp_color = None
         if declared is not None:
-            matches = declared.get(nm, [])
+            matches = _declared_offsets_for_leaf(declared, nm)
             if occ >= len(matches):
                 raise ValueError(
                     f"Part {nm!r} (occurrence {occ}) in assembly.step has no "
