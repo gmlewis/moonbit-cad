@@ -346,8 +346,10 @@ def embed_explode_animation(glb_path: Path, explode_json: Path) -> int:
 
     `explode.json` carries per-node offsets (glTF meters) and staged windows;
     this writes standard glTF `animations` so any glTF viewer can play the
-    assemble/explode motion without the custom Three.js viewer. Returns the
-    number of animated nodes.
+    assemble/explode motion without the custom Three.js viewer. Duplicate part
+    names (bearings, screws) are distinct glTF nodes; occurrence *k* binds to
+    entry *k*, the same order `assembly.step` leaves were collected in. Returns
+    the number of animated nodes.
     """
     if not glb_path.is_file() or not explode_json.is_file():
         return 0
@@ -355,65 +357,60 @@ def embed_explode_animation(glb_path: Path, explode_json: Path) -> int:
     explode = json.loads(explode_json.read_text(encoding="utf-8"))
     parts = explode.get("parts") or {}
     nodes = gltf.get("nodes") or []
-    node_index: dict[str, int] = {}
+    node_indices: dict[str, list[int]] = {}
     for index, node in enumerate(nodes):
         name = node.get("name")
-        if name and name not in node_index:
-            node_index[name] = index
+        if name:
+            node_indices.setdefault(name, []).append(index)
 
     samplers: list[dict[str, Any]] = []
     channels: list[dict[str, Any]] = []
     for name, entries in parts.items():
-        index = node_index.get(name)
-        if index is None:
-            continue
-        node = nodes[index]
-        if "matrix" in node:
-            # glTF forbids TRS animation on a node that carries a matrix.
-            continue
-        entry = next(
-            (
-                e
-                for e in entries
-                if any(abs(v) > 1e-12 for v in e.get("offset", []))
-            ),
-            None,
-        )
-        if entry is None:
-            continue
-        offset = [float(v) for v in entry.get("offset", [0.0, 0.0, 0.0])]
-        base = [float(v) for v in node.get("translation", [0.0, 0.0, 0.0])]
-        window = entry.get("window") or [0.0, 1.0]
-        start = max(0.0, min(1.0, float(window[0])))
-        end = max(start, min(1.0, float(window[1])))
-        exploded = [
-            base[0] + offset[0],
-            base[1] + offset[1],
-            base[2] + offset[2],
-        ]
-        if start <= 0.0 and end >= 1.0:
-            times = [0.0, 1.0]
-            values = [*base, *exploded]
-        else:
-            times = [0.0, start, end, 1.0]
-            values = [*base, *base, *exploded, *exploded]
-        input_accessor = _add_accessor(
-            gltf, binary, times, len(times), "SCALAR", [0.0], [1.0]
-        )
-        output_accessor = _add_accessor(gltf, binary, values, len(times), "VEC3")
-        samplers.append(
-            {
-                "input": input_accessor,
-                "output": output_accessor,
-                "interpolation": "LINEAR",
-            }
-        )
-        channels.append(
-            {
-                "sampler": len(samplers) - 1,
-                "target": {"node": index, "path": "translation"},
-            }
-        )
+        for occurrence, index in enumerate(node_indices.get(name, [])):
+            if occurrence >= len(entries):
+                break
+            node = nodes[index]
+            if "matrix" in node:
+                # glTF forbids TRS animation on a node that carries a matrix.
+                continue
+            entry = entries[occurrence]
+            offset = [float(v) for v in entry.get("offset", [0.0, 0.0, 0.0])]
+            if not any(abs(v) > 1e-12 for v in offset):
+                continue
+            base = [float(v) for v in node.get("translation", [0.0, 0.0, 0.0])]
+            window = entry.get("window") or [0.0, 1.0]
+            start = max(0.0, min(1.0, float(window[0])))
+            end = max(start, min(1.0, float(window[1])))
+            exploded = [
+                base[0] + offset[0],
+                base[1] + offset[1],
+                base[2] + offset[2],
+            ]
+            if start <= 0.0 and end >= 1.0:
+                times = [0.0, 1.0]
+                values = [*base, *exploded]
+            else:
+                times = [0.0, start, end, 1.0]
+                values = [*base, *base, *exploded, *exploded]
+            input_accessor = _add_accessor(
+                gltf, binary, times, len(times), "SCALAR", [0.0], [1.0]
+            )
+            output_accessor = _add_accessor(
+                gltf, binary, values, len(times), "VEC3"
+            )
+            samplers.append(
+                {
+                    "input": input_accessor,
+                    "output": output_accessor,
+                    "interpolation": "LINEAR",
+                }
+            )
+            channels.append(
+                {
+                    "sampler": len(samplers) - 1,
+                    "target": {"node": index, "path": "translation"},
+                }
+            )
 
     if not channels:
         return 0
