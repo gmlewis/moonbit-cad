@@ -20,6 +20,29 @@ test "all 6 gearbox topologies produce valid stages and telemetry" {
 }
 
 ///|
+test "printable cartridge halves are offered only for two-piece cartridges" {
+  let state = ActuatorState::new()
+  let kinds : Array[@components.GearboxStageKind] = [
+    @components.GearboxStageKind::Planetary,
+    @components.GearboxStageKind::SteppedPlanetary,
+    @components.GearboxStageKind::Wolfrom,
+    @components.GearboxStageKind::Cycloidal,
+    @components.GearboxStageKind::Harmonic,
+    @components.GearboxStageKind::FlatHarmonic,
+  ]
+  for k in kinds {
+    state.kind = k
+    let expected = k == @components.GearboxStageKind::SteppedPlanetary ||
+      k == @components.GearboxStageKind::Wolfrom
+    assert_eq(
+      state.supports_cartridge_pair(),
+      expected,
+      msg="printable halves visibility for \{state.kind_slug()}",
+    )
+  }
+}
+
+///|
 test "number of elbows reaches the stage spec and its generated source" {
   let state = ActuatorState::new()
   for

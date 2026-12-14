@@ -1013,6 +1013,15 @@ fn ActuatorState::supports_elbows(self : ActuatorState) -> Bool {
 }
 
 ///|
+/// True for the topologies with a two-piece snap-together printable cartridge.
+/// Plain Planetary prints in place as a single piece, and the cycloidal and
+/// harmonic stages are axially assembled, so they have no printable halves.
+fn ActuatorState::supports_cartridge_pair(self : ActuatorState) -> Bool {
+  self.kind == @components.GearboxStageKind::SteppedPlanetary ||
+  self.kind == @components.GearboxStageKind::Wolfrom
+}
+
+///|
 /// "Number of elbows" stepper for the herringbone stages, hidden otherwise.
 fn render_elbows_row(state : ActuatorState) -> @gpui.Node {
   if !state.supports_elbows() {
@@ -1029,6 +1038,44 @@ fn render_elbows_row(state : ActuatorState) -> @gpui.Node {
         state.num_elbows = state.num_elbows + 1
       }
     },
+  )
+}
+
+///|
+/// "Printable Halves…" export button, shown only for the two-piece cartridges.
+fn render_printable_row(state : ActuatorState) -> @gpui.Node {
+  if !state.supports_cartridge_pair() {
+    return @gpui.div()
+  }
+  @gpui.div()
+  .flex_row()
+  .w_full()
+  .child(
+    @gpui.div()
+    .flex_row()
+    .grow(1.0)
+    .py(8)
+    .rounded(8)
+    .bg("#1e293b")
+    .hover_bg("#334155")
+    .border(1, "#475569")
+    .items_center()
+    .justify_center()
+    .cursor_pointer()
+    .on_click(fn(_) {
+      let suggested = "actuator-\{state.motor_preset}-\{state.kind_slug()}-cartridge.step"
+      @gpui.new_path(
+        request_id=SAVE_CARTRIDGE_ID,
+        directory=state.repo_dir,
+        suggested_name=suggested,
+      )
+    })
+    .child(
+      @gpui.text("Printable Halves…")
+      .text_size(12)
+      .text_color("#e2e8f0")
+      .font_weight(600),
+    ),
   )
 }
 
@@ -2402,38 +2449,7 @@ fn render_view(state : ActuatorState) -> @gpui.Node {
           ),
         ),
       )
-      .child(
-        @gpui.div()
-        .flex_row()
-        .w_full()
-        .child(
-          @gpui.div()
-          .flex_row()
-          .grow(1.0)
-          .py(8)
-          .rounded(8)
-          .bg("#1e293b")
-          .hover_bg("#334155")
-          .border(1, "#475569")
-          .items_center()
-          .justify_center()
-          .cursor_pointer()
-          .on_click(fn(_) {
-            let suggested = "actuator-\{state.motor_preset}-\{state.kind_slug()}-cartridge.step"
-            @gpui.new_path(
-              request_id=SAVE_CARTRIDGE_ID,
-              directory=state.repo_dir,
-              suggested_name=suggested,
-            )
-          })
-          .child(
-            @gpui.text("Printable Halves…")
-            .text_size(12)
-            .text_color("#e2e8f0")
-            .font_weight(600),
-          ),
-        ),
-      ),
+      .child(render_printable_row(state)),
     )
 
   let transport_bar = @gpui.div()
