@@ -152,7 +152,8 @@ The `cad` package follows an **intent-based architecture**. Do not revert to eag
   and Python OCP. CI installs both; example generation and
   `scripts/validate-step` fail loudly when either is missing rather than
   writing nominal output.
-- `scripts/validate_step.py <file.step>`: STEP syntax/reference checks, per-shell
+- `moon run scripts/validate-step -- <file.step>`: STEP syntax/reference
+  checks, per-shell
   edge topology and orientation, PLANE planarity, OCCT checkshape, and
   watertight tessellation (`--no-mesh` skips tessellation; `--gmsh` adds a
   second mesher).
@@ -168,7 +169,8 @@ The `cad` package follows an **intent-based architecture**. Do not revert to eag
   - **macOS Rendering Quirk**: `DRAWEXE` must be called via a STDIN pipe (not a
     script file or `-c`) to properly initialize the Cocoa event loop. It emits
     `.ppm`; the script converts it with `sips` or ImageMagick.
-- `scripts/render_solidcraft.py <file.step> <out.png>`: Shaded four-view
+- `moon run scripts/render-solidcraft -- <file.step> <out.png>`: Shaded
+  four-view
   preview using `solidcraft-cli snapshot`, composited with Inkscape. Requires
   SolidCraft and Inkscape. Use as a quick overview only — for defect analysis,
   capture full-resolution multi-angle, zoomed `--camera`, and `--section`
@@ -178,7 +180,8 @@ The `cad` package follows an **intent-based architecture**. Do not revert to eag
   boolean tree into a flat B-Rep through OCCT `DRAWEXE`.
 - `moon run scripts/validate-urdf -- <file.urdf>`: URDF structural and
   physical checks; `--check-meshes` also verifies referenced mesh files.
-- `./build-part.sh <n>` also runs `scripts/check_supplier_links.py`. Every
+- `./build-part.sh <n>` also runs
+  `moon run scripts/check-supplier-links -- build/<n>`. Every
   purchased BOM line must have a real supplier and URL in the example's
   `supplier-links.txt`; follow `.claude/skills/sourcing-parts/SKILL.md` when
   filling or refreshing those links.
@@ -225,15 +228,16 @@ a README, add `--headless` first.
 - Never use `--view`, `open -a SolidCraft`, `osascript ... activate`, or any
   other GUI-raising path. Use the headless `mcp__solidcraft__*` tools or
   `solidcraft-cli snapshot` / `solidcraft-cli eval` directly.
-- `--headless` cannot be combined with `--gltf`, `--urdf`, `--blend`, or
-  `--bpy`. Use `-o <path>`, `--package <dir>` or `--bundle <dir>` for those
-  outputs, and still pass `--headless`.
+- `--headless` never raises the GUI — that is its whole meaning. It is
+  allowed with every output (`-o`, `--gltf`, `--urdf`, `--blend`, `--bpy`,
+  `--bundle`, `--package`), and it is refused with `--view`, which exists to
+  open the GUI: `--headless --view` exits 1 before anything runs.
 - `AGENT-CHEATSHEET.md` is the agent quick reference for the builder API,
   `Component` compilers, mates and joints, shared CLI flags, and inspection
   commands. Humans typically do not read it.
 - `./test-all.sh` (moon fmt, moon info, full unit suite) is the fast check;
   run it frequently. After a geometry change run
-  `python3 scripts/validate_step.py --no-mesh <file.step>`; full tessellation
+  `moon run scripts/validate-step -- --no-mesh <file.step>`; full tessellation
   and the evaluated export path are the slowest steps and are only for tasks
   that need them.
 - Keep `README.md` free of agent rules. Put agent-only guidance in this file,
@@ -247,22 +251,30 @@ generated artifacts are disposable.
 - Do **not** regenerate every example after every change. Validate the changed
   artifact(s) directly, e.g.
   `./run-example.sh 02-planetary-actuator --headless --check`
-  followed by `python3 scripts/validate_step.py --no-mesh /tmp/<file>.step`.
+  followed by `moon run scripts/validate-step -- --no-mesh /tmp/<file>.step`.
   Run the full example matrix only at a meaningful checkpoint or when asked.
 - `_build/` (the MoonBit build cache) can grow to gigabytes. Delete it when it
   is large; it is generated and safe to remove. Do not leave multi-gigabyte
   caches or repeated generated copies around.
-- Write ad-hoc validation STEP/PNG/STL files to `/tmp`, not into the repository.
-  Never commit generated artifacts.
+- **Where scratch files go** (the one canonical rule; other docs point here):
+  - Plain STEP/PNG/STL artifacts you generate and inspect yourself go to
+    `/tmp`.
+  - Anything SolidCraft itself must *open* — `mcp__solidcraft__open`,
+    `solidcraft-cli snapshot --in`, `solidcraft-cli eval --in` — goes under the
+    repository's ignored `target/` (e.g. `target/solidcraft/in.step`), because
+    SolidCraft's headless server refuses `/tmp`. `run-example.sh --view`
+    already writes inside the repository (`_build/solidcraft-view/`).
+  - Never write generated artifacts into tracked directories and never commit
+    them.
 - Do not use OCCT/DRAWEXE tessellation or the evaluated export path unless the
   task needs it; they are the slowest and largest steps.
 
 ## Documentation
 
 - `scripts/build_apidocs.sh` builds the static API-doc site (`moon doc` for
-  all three modules) into `_site/api/`; `scripts/build_gh_pages.py` expects
-  that directory to be produced by the former when the site should ship API
-  docs. Neither script publishes anything — copying `_site/` into the GitHub
+  all three modules) into `_site/api/`; `moon run scripts/build-gh-pages`
+  expects that directory to be produced by the former when the site should
+  ship API docs. Neither script publishes anything — copying `_site/` into the GitHub
   Pages artifact is a separate, human-triggered step.
 - `README.md` and `examples/*/README.md` are user-facing documentation, not an
   agent handbook. Keep them concise, task-focused, and free of progress logs,
@@ -320,12 +332,12 @@ generated artifacts are disposable.
   hosts and reasons; `moon run scripts/explode-plan` derives one from the
   declared `explode-offsets.json` for examples exploded from joint
   `ExplodeSpec`s instead of a declared stack (`./build-part.sh` runs it).
-  `scripts/check_explode.py` validates every plan, and
+  `moon run scripts/check-explode --` validates every plan, and
   `moon run scripts/explode-strip` prints the layer strip. Do not restate
   layer order in committed Markdown. `--check-explode` is handled by the
   shared `write_output`.
-- `./test-all.sh` also runs the remaining Python tool tests and
-  `moon run scripts/check-docs` and `scripts/check_explode.py --all`.
+- `./test-all.sh` also runs the remaining Python tool tests,
+  `moon run scripts/check-docs`, and `moon run scripts/check-explode -- --all`.
 - User documentation lives in `README.md`, `ROADMAP.md`, and `docs/`.
 - Development-only reference material lives in the ignored scratch files and is
   not published.

@@ -67,7 +67,7 @@ golden file.
    python3 scripts/measure_step_occt.py <parametric.step>
    python3 scripts/measure_step_features.py --json <golden.step>
    python3 scripts/measure_step_features.py --json <parametric.step>
-   python3 scripts/validate_step.py <parametric.step>
+   moon run scripts/validate-step -- --no-mesh <parametric.step>
    ```
 
    Compare, in this order:
@@ -133,7 +133,7 @@ golden file.
    python3 scripts/golden_matrix.py
    python3 scripts/compare_golden.py
    ./compare-golden.sh 4 --headless
-   python3 scripts/validate_step.py target/golden-compare/parametric-<golden>.step
+   moon run scripts/validate-step -- --no-mesh target/golden-compare/parametric-<golden>.step
    ```
 
    Re-measure the pair and confirm the specific difference found in step 3 is

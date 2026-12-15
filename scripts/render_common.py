@@ -6,7 +6,7 @@ work when this repository is cloned on its own.
 
 External tools:
   * OCCT ``DRAWEXE`` (or ``occt-draw``) for ``render_step.py``
-  * ``solidcraft-cli`` for ``render_solidcraft.py``
+  * ``solidcraft-cli`` for ``moon run scripts/render-solidcraft --``
   * Inkscape for compositing the four views into one PNG
   * ``sips`` (macOS), ``magick`` or ``convert`` for OCCT's PPM -> PNG
 """

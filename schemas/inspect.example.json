@@ -1,0 +1,128 @@
+{
+  "schema": "gmlewis/cad/inspect@1",
+  "name": "base",
+  "total_mass_kg": 0.020520000000000004,
+  "com_m": [
+    0,
+    0,
+    0.002631578947368421
+  ],
+  "inertia_kgm2": {
+    "ixx": 0.0000011025047368421056,
+    "iyy": 0.0000011025047368421056,
+    "izz": 0.0000011520000000000002
+  },
+  "world_bbox_mm": [
+    -10,
+    -10,
+    -5,
+    10,
+    10,
+    12.5
+  ],
+  "links": [
+    {
+      "name": "base",
+      "mass_kg": 0.016200000000000003,
+      "bodies": 2
+    },
+    {
+      "name": "sensor",
+      "mass_kg": 0.0016200000000000001,
+      "bodies": 1
+    },
+    {
+      "name": "arm",
+      "mass_kg": 0.0027000000000000006,
+      "bodies": 1
+    }
+  ],
+  "joints": [
+    {
+      "name": "sensor_mount",
+      "type": "fixed",
+      "parent": "base",
+      "child": "sensor",
+      "lower": null,
+      "upper": null,
+      "effort_nm": 0,
+      "velocity_rad_s": 0
+    },
+    {
+      "name": "arm_joint",
+      "type": "revolute",
+      "parent": "base",
+      "child": "arm",
+      "lower": -1,
+      "upper": 1,
+      "effort_nm": 1,
+      "velocity_rad_s": 1
+    }
+  ],
+  "torque_margins": [
+    {
+      "joint": "arm_joint",
+      "tau_static_nm": 0,
+      "tau_rated_nm": 1,
+      "safety_factor": 1000000,
+      "ok": true
+    }
+  ],
+  "printable_parts": [
+    {
+      "part_number": "PLATE-1",
+      "quantity": 1,
+      "process": "print",
+      "bbox_mm": [
+        20,
+        20,
+        5
+      ],
+      "fits_bed": true,
+      "est_mass_g": 1.1
+    }
+  ],
+  "interference_summary": {
+    "collisions": 3,
+    "contacts": 0,
+    "fits": 0,
+    "indeterminate": 0,
+    "pairs": [
+      {
+        "a": "base",
+        "b": "arm",
+        "volume_mm3": 1000
+      },
+      {
+        "a": "base",
+        "b": "sensor",
+        "volume_mm3": 600
+      },
+      {
+        "a": "sensor",
+        "b": "arm",
+        "volume_mm3": 600
+      }
+    ],
+    "min_clearance_mm": null
+  },
+  "bom": {
+    "lines": 4,
+    "purchased": 3,
+    "estimated_cost_usd": 16.2
+  },
+  "views": [
+    "iso",
+    "front",
+    "left",
+    "top",
+    "exploded"
+  ],
+  "view_files": [
+    "views/iso.png",
+    "views/front.png",
+    "views/left.png",
+    "views/top.png",
+    "views/exploded.png"
+  ]
+}

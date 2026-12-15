@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests for scripts/check_explode.py.
+"""Tests for moon run scripts/check-explode.
 
 Each test writes a tiny ``explode-plan.json`` into a temp package directory and
 runs the checker as a subprocess, then inspects its exit status and output.

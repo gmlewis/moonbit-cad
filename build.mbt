@@ -609,8 +609,8 @@ fn print_settings_doc(
 ///|
 /// The one-line `key=value` print metadata embedded in the STEP header of
 /// printable parts: `maker=<component>; layer_height_mm=...; infill_pct=...;
-/// support=...; nozzle_mm=0.4`. Consumed by `scripts/step_to_3mf.py` and
-/// `scripts/export_printable_meshes.py` to embed the settings into 3MF
+/// support=...; nozzle_mm=0.4`. Consumed by `scripts/step-to-3mf` and
+/// `scripts/export-printable-meshes` to embed the settings into 3MF
 /// metadata (`CadLayerHeightMm` et al. and `print_settings` in
 /// `Metadata/provenance.json`). `None` when `process` is not a print process.
 pub fn Component::print_settings_line(
@@ -1413,7 +1413,7 @@ fn render_interactive_procedure_html(
 
 ///|
 /// Markdown/HTML gallery of the multi-angle renders written by
-/// `scripts/render_views.py`. Missing images hide their figure instead of
+/// `moon run scripts/render-views --`. Missing images hide their figure instead of
 /// showing a broken icon, so a build without `solidcraft-cli` still reads well.
 fn view_gallery_html() -> String {
   let views : Array[(String, String)] = [
@@ -1426,7 +1426,7 @@ fn view_gallery_html() -> String {
   let mut out = "## Visual overview\n\n"
   out = out +
     "Shaded renders of the assembled package (and the exploded view when one is generated). " +
-    "`scripts/render_views.py` refreshes these images on every build when `solidcraft-cli` is on `PATH`.\n\n"
+    "`moon run scripts/render-views --` refreshes these images on every build when `solidcraft-cli` is on `PATH`.\n\n"
   out = out + "<div class=\"view-grid\">\n"
   for view in views {
     out = out +
@@ -1859,7 +1859,7 @@ pub fn Component::build_manifest(
   out = out + "\n## Validation\n\n"
   out = out + "```bash\n"
   out = out +
-    "python3 scripts/validate_step.py --no-mesh bundle/parts/<part>.step\n"
+    "moon run scripts/validate-step -- --no-mesh bundle/parts/<part>.step\n"
   out = out +
     "moon run scripts/validate-urdf -- --check-meshes bundle/urdf/*.urdf\n"
   out = out +

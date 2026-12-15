@@ -1,0 +1,233 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/gmlewis/moonbit-cad/schemas/inspect.schema.json",
+  "title": "gmlewis/cad inspect document",
+  "description": "Machine summary of an assembled Component, printed by `--inspect-json` and written to `inspect.json` in a build package. The `schema` key is always first so a consumer can version-check before reading anything else. New keys may appear; treat unknown keys as additive.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "schema",
+    "name",
+    "total_mass_kg",
+    "com_m",
+    "inertia_kgm2",
+    "world_bbox_mm",
+    "links",
+    "joints",
+    "torque_margins",
+    "printable_parts",
+    "interference_summary",
+    "bom",
+    "views",
+    "view_files"
+  ],
+  "properties": {
+    "schema": {
+      "type": "string",
+      "const": "gmlewis/cad/inspect@1",
+      "description": "Versioned artifact tag; always the first key of the document."
+    },
+    "name": {
+      "type": "string",
+      "description": "Display name of the component."
+    },
+    "total_mass_kg": { "type": "number" },
+    "com_m": {
+      "type": "array",
+      "description": "Center of mass in metres, in the default pose: [x, y, z].",
+      "items": { "type": "number" },
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "inertia_kgm2": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ixx", "iyy", "izz"],
+      "properties": {
+        "ixx": { "type": "number" },
+        "iyy": { "type": "number" },
+        "izz": { "type": "number" }
+      }
+    },
+    "world_bbox_mm": {
+      "description": "World bounding box in millimetres as [xmin, ymin, zmin, xmax, ymax, zmax]; null when the design is empty.",
+      "oneOf": [
+        {
+          "type": "array",
+          "items": { "type": "number" },
+          "minItems": 6,
+          "maxItems": 6
+        },
+        { "type": "null" }
+      ]
+    },
+    "links": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": true,
+        "required": ["name", "mass_kg", "bodies"],
+        "properties": {
+          "name": { "type": "string" },
+          "mass_kg": { "type": "number" },
+          "bodies": { "type": "integer", "minimum": 0 }
+        }
+      }
+    },
+    "joints": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": true,
+        "required": [
+          "name",
+          "type",
+          "parent",
+          "child",
+          "lower",
+          "upper",
+          "effort_nm",
+          "velocity_rad_s"
+        ],
+        "properties": {
+          "name": { "type": "string" },
+          "type": {
+            "type": "string",
+            "description": "URDF joint type: fixed, revolute, continuous, or prismatic."
+          },
+          "parent": { "type": "string" },
+          "child": { "type": "string" },
+          "lower": {
+            "description": "Lower limit in the joint's own units (radians or millimetres); null when the joint is unbounded or fixed.",
+            "type": ["number", "null"]
+          },
+          "upper": {
+            "description": "Upper limit in the joint's own units; null when unbounded or fixed.",
+            "type": ["number", "null"]
+          },
+          "effort_nm": { "type": "number" },
+          "velocity_rad_s": { "type": "number" }
+        }
+      }
+    },
+    "torque_margins": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": true,
+        "required": [
+          "joint",
+          "tau_static_nm",
+          "tau_rated_nm",
+          "safety_factor",
+          "ok"
+        ],
+        "properties": {
+          "joint": { "type": "string" },
+          "tau_static_nm": { "type": "number" },
+          "tau_rated_nm": { "type": "number" },
+          "safety_factor": { "type": "number" },
+          "ok": {
+            "type": "boolean",
+            "description": "True when the rated torque covers the static torque."
+          }
+        }
+      }
+    },
+    "printable_parts": {
+      "description": "One entry per non-purchased BOM line that has a printable design.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": true,
+        "required": [
+          "part_number",
+          "quantity",
+          "process",
+          "bbox_mm",
+          "fits_bed",
+          "est_mass_g"
+        ],
+        "properties": {
+          "part_number": { "type": "string" },
+          "quantity": { "type": "number" },
+          "process": {
+            "type": "string",
+            "description": "Manufacturing process recorded for the part, e.g. print or cnc."
+          },
+          "bbox_mm": {
+            "description": "Part bounding box in millimetres as [x, y, z]; null when the part has no measurable solid.",
+            "oneOf": [
+              {
+                "type": "array",
+                "items": { "type": "number" },
+                "minItems": 3,
+                "maxItems": 3
+              },
+              { "type": "null" }
+            ]
+          },
+          "fits_bed": { "type": "boolean" },
+          "est_mass_g": { "type": "number" }
+        }
+      }
+    },
+    "interference_summary": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "collisions",
+        "contacts",
+        "fits",
+        "indeterminate",
+        "pairs",
+        "min_clearance_mm"
+      ],
+      "properties": {
+        "collisions": { "type": "integer", "minimum": 0 },
+        "contacts": { "type": "integer", "minimum": 0 },
+        "fits": { "type": "integer", "minimum": 0 },
+        "indeterminate": { "type": "integer", "minimum": 0 },
+        "pairs": {
+          "description": "Worst overlapping pairs by volume, at most 25, sorted descending.",
+          "type": "array",
+          "maxItems": 25,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["a", "b", "volume_mm3"],
+            "properties": {
+              "a": { "type": "string" },
+              "b": { "type": "string" },
+              "volume_mm3": { "type": "number", "minimum": 0 }
+            }
+          }
+        },
+        "min_clearance_mm": {
+          "description": "Smallest positive separation seen among non-touching pairs; null when nothing measurable was found.",
+          "type": ["number", "null"]
+        }
+      }
+    },
+    "bom": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["lines", "purchased", "estimated_cost_usd"],
+      "properties": {
+        "lines": { "type": "number" },
+        "purchased": { "type": "number" },
+        "estimated_cost_usd": { "type": "number" }
+      }
+    },
+    "views": {
+      "description": "Names of the rendered views, in emission order.",
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "view_files": {
+      "description": "Package-relative paths of the PNG files matching `views`, in the same order.",
+      "type": "array",
+      "items": { "type": "string" }
+    }
+  }
+}

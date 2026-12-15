@@ -44,6 +44,51 @@ fn jarr(json : @json.Json) -> Array[@json.Json] {
 }
 
 ///|
+/// Canonical, human-readable form of an inspect document, so the checked-in
+/// fixture can be pretty-printed while the comparison stays exact.
+fn inspect_canonical(text : String) -> String {
+  let json = @json.parse(text) catch {
+    err => abort("invalid inspect JSON: \{err}")
+  }
+
+  //
+  json.stringify(indent=2)
+}
+
+///|
+async test "inspect example fixture matches a freshly generated document" {
+  let path = "schemas/inspect.example.json"
+  let expected = @fs.read_file(path).text() catch {
+    err => abort("cannot read \{path}: \{err}")
+  }
+  assert_eq(
+    inspect_canonical(build_test_component().inspect_json()),
+    inspect_canonical(expected),
+  )
+}
+
+///|
+test "inspect json declares its schema first" {
+  let doc = analysis_arm(10.0).inspect_json()
+  let json = @json.parse(doc)
+  let keys : Array[String] = []
+  match json {
+    @json.Json::Object(map) => map.each(fn(key, _) { keys.push(key) })
+    _ => abort("expected a JSON object")
+  }
+  assert_eq(keys[0], "schema")
+  assert_eq(jstr(jfield(json, "schema")), "gmlewis/cad/inspect@1")
+  for
+    key in [
+      "name", "total_mass_kg", "com_m", "inertia_kgm2", "world_bbox_mm", "links",
+      "joints", "torque_margins", "printable_parts", "interference_summary", "bom",
+      "views", "view_files",
+    ] {
+    assert_true(keys.contains(key))
+  }
+}
+
+///|
 test "inspect json exposes the statics summary" {
   let json = @json.parse(analysis_arm(10.0).inspect_json())
   assert_eq(jstr(jfield(json, "name")), "base")

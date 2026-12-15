@@ -19,7 +19,7 @@ what to print from the STEP files; this skill makes it answer what to buy.
 - `./run-example.sh <n> --headless --detail detailed --package build/<n>` has
   been run after the last change, so `bom.csv`, `sourcing.csv`,
   `START-HERE.md`, and `START-HERE.html` all carry the links.
-- `python3 scripts/check_supplier_links.py build/<n>` prints `OK`.
+- `moon run scripts/check-supplier-links -- build/<n>` prints `OK`.
 
 ## Workflow
 
@@ -52,7 +52,7 @@ what to print from the STEP files; this skill makes it answer what to buy.
 
    ```bash
    ./run-example.sh <n> --headless --detail detailed --package build/<n>
-   python3 scripts/check_supplier_links.py build/<n>
+   moon run scripts/check-supplier-links -- build/<n>
    ```
 
    `./build-part.sh <n>` also runs the checker and prints a warning when links
@@ -121,12 +121,12 @@ part_number | supplier | supplier_url | notes | unit_cost_usd
 
 ## Checker
 
-`scripts/check_supplier_links.py` reads a build directory or a `bom.csv` and
-fails when a purchased line lacks a supplier or URL:
+`moon run scripts/check-supplier-links --` reads a build directory or a
+`bom.csv` and fails when a purchased line lacks a supplier or URL:
 
 ```bash
-python3 scripts/check_supplier_links.py build/01
-python3 scripts/check_supplier_links.py build/01/bom.csv
+moon run scripts/check-supplier-links -- build/01
+moon run scripts/check-supplier-links -- build/01/bom.csv
 ```
 
 `build-part.sh` calls it automatically and prints a warning (not an error).

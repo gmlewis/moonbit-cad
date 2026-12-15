@@ -65,11 +65,11 @@ pub(all) struct OutputPaths {
   rl_task : Bool
   /// True when `--collisions` was passed; analyze placed parts for unintended overlaps.
   collisions : Bool
-  /// True when `--validate` was passed; run scripts/validate_step.py --no-mesh and scripts/validate-urdf on the generated outputs.
+  /// True when `--validate` was passed; run `moon run scripts/validate-step -- --no-mesh` and `moon run scripts/validate-urdf` on the generated outputs.
   validate : Bool
   /// True when `--validate-meshes` was passed; with `--validate`, also check the URDF bundle meshes (requires `--bundle`).
   validate_meshes : Bool
-  /// False when `--no-check-explode` was passed; otherwise true, running scripts/check_explode.py on the generated build package.
+  /// False when `--no-check-explode` was passed; otherwise true, running `moon run scripts/check-explode` on the generated build package.
   check_explode : Bool
   /// True when `--audit` was passed; print every body's world bounding box and mass, and check for stale inertials.
   audit : Bool
@@ -478,7 +478,7 @@ pub fn with_output_args(spec : Map[String, @cli.Arg]) -> Map[String, @cli.Arg] {
   spec.set(
     "validate",
     @cli.flag(
-      help="Run scripts/validate_step.py --no-mesh and scripts/validate-urdf on the generated STEP and URDF",
+      help="Run `moon run scripts/validate-step -- --no-mesh` and `moon run scripts/validate-urdf` on the generated STEP and URDF",
     ),
   )
   spec.set(
@@ -490,7 +490,7 @@ pub fn with_output_args(spec : Map[String, @cli.Arg]) -> Map[String, @cli.Arg] {
   spec.set(
     "check-explode",
     @cli.flag(
-      help="Run scripts/check_explode.py on the generated build package",
+      help="Run `moon run scripts/check-explode` on the generated build package",
     ),
   )
   spec.set(
@@ -1138,7 +1138,9 @@ pub async fn write_output(
     abort("")
   }
   let bed = output.print_bed()
-  if output.inspect_json && output.build_package is None {
+  if output.inspect_json {
+    // Printed in every mode: `--package` also writes the same document to
+    // `inspect.json`, and a caller that asked for JSON on stdout must get it.
     println(comp.inspect_json(bed~, joint_positions~))
   }
   if output.rl_task {
@@ -1496,18 +1498,22 @@ pub async fn write_output(
     if temp_step {
       design.write_step_file(Some(step_path))
     }
-    @cli.eprintln(
-      "validate: scripts/validate_step.py " + step_path + " --no-mesh",
-    )
-    let step_code = @process.run("python3", [
-      "scripts/validate_step.py", step_path, "--no-mesh",
-    ])
+    let step_args : Array[String] = [
+      "run", "scripts/validate-step", "--", "--no-mesh", step_path,
+    ]
+    @cli.eprintln("validate: moon " + step_args.join(" "))
+    // The MoonBit validator inherits our stdout/stderr, so its PASS/FAIL
+    // report streams straight to the caller (and to CI logs).
+    let step_code = @process.run("moon", step_args)
     if step_code != 0 {
       if temp_step {
         @fs.remove(step_path, allow_missing=true)
       }
-      @cli.eprintln("error: STEP validation failed")
-      abort("")
+      // One line, then a plain non-zero exit: panicking here would print a
+      // PanicError stack and exit 134, which no script can tell apart from
+      // a crash.
+      @cli.eprintln("error: STEP validation failed: " + step_path)
+      @env.exit(1)
     }
     let mut temp_urdf = false
     let urdf_path = if output.validate_meshes {

@@ -183,7 +183,7 @@ img {
   height: auto;
 }
 
-/* Visual overview gallery written by scripts/render_views.py. */
+/* Visual overview gallery written by moon run scripts/render-views. */
 .view-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));

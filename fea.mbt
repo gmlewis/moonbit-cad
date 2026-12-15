@@ -4,7 +4,7 @@
 ///
 /// MoonBit authors immutable structural intent and serializes it to
 /// `fea/load-cases.json`. Meshing and solving happen outside the package in
-/// `scripts/fea_check.py` (Gmsh + CalculiX), keeping the CAD kernel-free.
+/// `moon run scripts/fea-check` (Gmsh + CalculiX), keeping the CAD kernel-free.
 
 ///|
 /// Orthotropic-homogenized elastic and strength data for a printed or

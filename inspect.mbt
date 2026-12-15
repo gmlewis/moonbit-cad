@@ -229,6 +229,9 @@ pub fn Component::inspect_json(
 
   //
   inspect_object([
+    // Version tag first: every sibling machine artifact carries one, and a
+    // consumer can branch on it before reading any value.
+    ("schema", @json.Json::string("gmlewis/cad/inspect@1")),
     ("name", @json.Json::string(self.display_name())),
     ("total_mass_kg", @json.Json::number(pose.total_mass_kg)),
     ("com_m", inspect_vec3(pose.com_m)),

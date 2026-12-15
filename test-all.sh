@@ -26,5 +26,7 @@ python3 scripts/dev_ux_test.py
 moon run scripts/check-doc-coverage --all
 python3 scripts/lqr_model_test.py
 python3 scripts/simulate_test.py
+python3 scripts/doc_commands_test.py
+python3 scripts/schema_test.py
 moon run scripts/check-docs
 moon run scripts/check-explode -- --all

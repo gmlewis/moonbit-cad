@@ -6,7 +6,8 @@
 # small index.html at the top and in each module tree listing the pages.
 #
 # The result is meant to be published as `<site>/api/` next to the catalog
-# pages produced by build_gh_pages.py. This script only *builds* the artifact;
+# pages produced by moon run scripts/build-gh-pages. This script only *builds*
+# the artifact;
 # it never publishes or pushes anything.
 #
 # Usage: scripts/build_apidocs.sh [--out DIR]   (default: <repo>/_site/api)

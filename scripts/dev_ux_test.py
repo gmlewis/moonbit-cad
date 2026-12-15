@@ -213,5 +213,128 @@ class ToolingTest(unittest.TestCase):
             self.assertIn("--all", line, repo.name + ": " + line)
 
 
+class HeadlessContractTest(unittest.TestCase):
+    """`--headless` never raises the GUI, and never blocks other outputs."""
+
+    def _run(self, *args):
+        return subprocess.run(
+            ["bash", str(REPO / "run-example.sh"), *args],
+            capture_output=True,
+            text=True,
+            cwd=str(REPO),
+        )
+
+    def test_headless_allows_non_step_outputs(self):
+        gltf = Path("/tmp/cad-dev-ux-headless.gltf")
+        if gltf.exists():
+            gltf.unlink()
+        out = self._run("02", "--headless", "-o", str(gltf))
+        self.assertEqual(out.returncode, 0, out.stderr[-3000:])
+        self.assertTrue(gltf.is_file(), out.stderr[-2000:])
+
+    def test_headless_with_view_is_an_early_error(self):
+        out = self._run("02", "--headless", "--view")
+        self.assertEqual(out.returncode, 1, out.stderr[-2000:])
+        self.assertIn("--headless", out.stderr)
+        self.assertIn("--view", out.stderr)
+        self.assertNotIn("Opening", out.stderr)
+        self.assertNotIn("Generated", out.stdout)
+
+
+class InspectJsonContractTest(unittest.TestCase):
+    """`--inspect-json` is a stdout contract in every output mode."""
+
+    PKG = Path("/tmp/cad-dev-ux-inspect-package")
+
+    def test_inspect_json_prints_alongside_package(self):
+        out = subprocess.run(
+            [
+                "moon",
+                "run",
+                "examples/02-planetary-actuator",
+                "--",
+                "--inspect-json",
+                "--package",
+                str(self.PKG),
+            ],
+            capture_output=True,
+            text=True,
+            cwd=str(REPO),
+        )
+        self.assertEqual(out.returncode, 0, out.stderr[-3000:])
+        # Other steps may also talk on stdout (the explode checker), so take
+        # the JSON document itself: the last line that starts an object.
+        lines = [l for l in out.stdout.splitlines() if l.startswith("{")]
+        self.assertTrue(lines, out.stdout[:400])
+        doc = json.loads(lines[-1])
+        self.assertIn("name", doc)
+        self.assertTrue((self.PKG / "inspect.json").is_file())
+        self.assertEqual(
+            json.loads((self.PKG / "inspect.json").read_text(encoding="utf-8")),
+            doc,
+        )
+
+
+class ValidateContractTest(unittest.TestCase):
+    """`--validate` must call the MoonBit validator and fail cleanly."""
+
+    STEP = Path("/tmp/cad-dev-ux-validate.step")
+
+    def _run_example(self, *args):
+        return subprocess.run(
+            ["moon", "run", "examples/02-planetary-actuator", "--", *args],
+            capture_output=True,
+            text=True,
+            cwd=str(REPO),
+        )
+
+    def test_validate_flag_runs_the_moonbit_validator_and_exits_zero(self):
+        out = self._run_example("--validate", "-o", str(self.STEP))
+        self.assertEqual(out.returncode, 0, out.stderr[-4000:])
+        self.assertNotIn("PanicError", out.stderr)
+        self.assertNotIn("validate_step.py", out.stderr)
+        self.assertIn("scripts/validate-step", out.stderr)
+
+    def test_validate_command_rejects_a_corrupt_step_cleanly(self):
+        corrupt = Path("/tmp/cad-dev-ux-corrupt.step")
+        corrupt.write_text(
+            "ISO-10303-21;\nHEADER;\nENDSEC;\nDATA;\n#1=BOGUS(.);\nENDSEC;\n"
+            "END-ISO-10303-21;\n",
+            encoding="utf-8",
+        )
+        # The exact command `--validate` shells out to, run on corrupt input.
+        out = subprocess.run(
+            ["moon", "run", "scripts/validate-step", "--", "--no-mesh",
+             str(corrupt)],
+            capture_output=True,
+            text=True,
+            cwd=str(REPO),
+        )
+        self.assertNotEqual(out.returncode, 0)
+        self.assertNotIn("Traceback (most recent call last)", out.stderr)
+        self.assertTrue(
+            "FAIL" in out.stdout or "error" in (out.stdout + out.stderr),
+            out.stdout + out.stderr,
+        )
+
+    def test_validate_source_no_longer_shells_out_to_python(self):
+        text = (REPO / "examples" / "common" / "output.mbt").read_text(
+            encoding="utf-8"
+        )
+        self.assertNotIn("validate_step.py", text)
+        self.assertIn('"run", "scripts/validate-step", "--", "--no-mesh"', text)
+
+    def test_validate_failure_paths_exit_cleanly(self):
+        """The STEP branch must not rely on a panic (exit 134) to fail."""
+        text = (REPO / "examples" / "common" / "output.mbt").read_text(
+            encoding="utf-8"
+        )
+        start = text.index("let step_code")
+        step_branch = text[start : text.index("let mut temp_urdf", start)]
+        self.assertIn("error: STEP validation failed", step_branch)
+        self.assertIn("@env.exit(1)", step_branch)
+        self.assertNotIn("abort(", step_branch)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

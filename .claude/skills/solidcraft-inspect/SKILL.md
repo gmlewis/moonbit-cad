@@ -63,7 +63,9 @@ If you cannot name the views and close-ups you inspected, you have not inspected
 
 1. Generate the STEP under an allowed root. The headless server refuses other
    paths: use the repo's ignored scratch space (`target/`, or
-   `components/examples/output/` in moonbit-17-step). `/tmp` is not allowed.
+   `components/examples/output/` in moonbit-17-step). `/tmp` is not allowed —
+   see "Where scratch files go" in `AGENTS.md` for the one rule (`/tmp` for
+   plain artifacts you read yourself, `target/` for anything SolidCraft opens).
 2. `mcp__solidcraft__open` with `up: "z"` (STEP written by this toolchain is
    Z-up). This **replaces** the in-memory design; check `errors` in the reply
    and note `content_sha256`.
@@ -79,7 +81,7 @@ If you cannot name the views and close-ups you inspected, you have not inspected
    design is replaced) → re-screenshot. A render from a stale open shows the old
    model.
 6. Cross-check facts with `inspect_design` / `measure` (bodies, joints) and
-   `scripts/validate_step.py` for validity. The render is for looks; the
+   `moon run scripts/validate-step -- --no-mesh` for validity. The render is for looks; the
    validators are the acceptance criteria.
 
 ### Option B — via `solidcraft-cli` (when MCP tools are not wired in)
@@ -115,7 +117,8 @@ Notes:
 - The GUI caps open designs (~32); irrelevant headless, but do not open tabs on
   the user's behalf.
 - STEP import may warn "imported as an open body"; that is often benign —
-  confirm with `scripts/validate_step.py` (OCCT `checkshape` is the authority).
+  confirm with `moon run scripts/validate-step -- --no-mesh` (OCCT
+  `checkshape` is the authority).
   The validator's optional tessellation watertight check is known to be noisy
   on these parts and may fail on a good model.
 - Connector axes/genders are invisible in a render; verify them in the emitted
@@ -189,7 +192,8 @@ or FEA solver explicitly requires piecewise-linear discretization):
 
 ## Acceptance checklist
 
-1. `scripts/validate_step.py <file.step>` passes (checkshape authoritative), and
+1. `moon run scripts/validate-step -- --no-mesh <file.step>` passes (checkshape
+   authoritative), and
    the STEP surface inventory uses analytic surfaces or seamless B-splines
    rather than faceted strip faces on curved features.
 2. Full-resolution SolidCraft 3D renders show the intended silhouette, feature

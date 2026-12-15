@@ -2,7 +2,7 @@
 """Render a STEP file to a four-view PNG preview.
 
 This is the single-file companion to the shaded SolidCraft previewer
-(``render_solidcraft.py``).  It renders isometric, top, front and side views
+(``moon run scripts/render-solidcraft --``).  It renders isometric, top, front and side views
 with OCCT ``DRAWEXE`` and composites them with Inkscape.  Everything it needs
 is in this repository; no sibling checkout is required.
 

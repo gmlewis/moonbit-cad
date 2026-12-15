@@ -7,7 +7,7 @@ description: Diagnose and fix invalid STEP B-Reps in this repo — validate_step
 
 ## Triage: your geometry or a vendored asset?
 
-`python3 scripts/validate_step.py --no-mesh <file.step>` runs syntax, reals,
+`moon run scripts/validate-step -- --no-mesh <file.step>` runs syntax, reals,
 references, shells, topology, orientation, planarity and OCCT `checkshape`.
 `checkshape` is `scripts/validate_with_occt.sh` → DRAWEXE `testreadstep` +
 `checkshape`. Its message `Faulty shapes in variables faulty_1 to faulty_N`
@@ -201,7 +201,7 @@ Traps and rules learned:
 
 ## Acceptance checklist
 
-1. `python3 scripts/validate_step.py --no-mesh <step>` passes for the raw
+1. `moon run scripts/validate-step -- --no-mesh <step>` passes for the raw
    asset, `build/<n>/assembly.step` **and** `build/<n>/exploded.step`.
 2. `./test-all.sh` (moon fmt, moon info, 1441 tests) passes.
 3. `solidcraft-cli snapshot` renders from six orthographic views plus angled

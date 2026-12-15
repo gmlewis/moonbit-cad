@@ -57,7 +57,7 @@ Options:
   --no-html                    Skip rendering START-HERE.html and NAME-KEY.html
   --generate-only              Run only CAD generation + supplier link check
   --post-only                  Skip CAD generation; run only post-processing steps
-  --render-jobs N              Parallel workers for scripts/render_views.py
+  --render-jobs N              Parallel workers for moon run scripts/render-views
   -h, --help                   Show this help and exit
 
 Options that take a value accept it as the next argument or inline after "="
@@ -70,7 +70,7 @@ Everything is written to build/<example>/ under the repository root. Open
 START-HERE.html first.
 
 Tip — re-export a single part's .3mf (skipping large gear cartridges):
-  ./scripts/export_printable_meshes.py build/02/printable/ACT-OUTPUT-FLANGE.step --formats 3mf
+  moon run scripts/export-printable-meshes -- build/02/printable/ACT-OUTPUT-FLANGE.step --formats 3mf
 EOF
 }
 
@@ -295,7 +295,7 @@ fi
 
 # Start multi-angle contact sheet rendering in the background so it overlaps
 # with OCCT GLB export and explode-plan derivation/validation.
-# render_views.py warns and succeeds when solidcraft-cli is unavailable.
+# moon run scripts/render-views warns and succeeds when solidcraft-cli is unavailable.
 # The printable-mesh export only needs this build's own printable/*.step
 # files, so it runs alongside the renders instead of after them.
 RENDER_VIEWS_PID=""

@@ -28,7 +28,8 @@ pub fn ExplodeOffsetNode::new(
 
 ///|
 /// The single declared output of an explode: explicit per-node offsets plus
-/// the layout class that tells `check_explode.py` which geometric rules apply.
+/// the layout class that tells `moon run scripts/check-explode --` which
+/// geometric rules apply.
 pub struct ExplodeOffsets {
   /// `coaxial` or `freeform`; selects the checker's geometric rules.
   layout : String

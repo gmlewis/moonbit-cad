@@ -3402,7 +3402,8 @@ async fn main {
       }
     }
     // Generated prose and machine-readable placement data live in the build
-    // package, never in committed Markdown. `check_explode.py` consumes these.
+    // package, never in committed Markdown. `moon run scripts/check-explode --`
+    // consumes these.
     match output.build_package {
       Some(dir) => {
         let declared = stack.to_offsets(design) catch {

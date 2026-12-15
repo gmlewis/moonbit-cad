@@ -31,7 +31,9 @@ Wrapper options (before or after the example):
                         With -o, opens that path instead.
   --headless, --no-open  Generate only; never open or raise SolidCraft. Writes
                         to /tmp/<example>.step (or the -o path) and prints it.
-                        Agents must always use this instead of --view.
+                        Allowed with any output (-o/--gltf/--urdf/--bundle/
+                        --package); refuses --view, which exists to open the
+                        GUI. Agents must always use this instead of --view.
   -l, --list             List all available showcase examples and exit.
   -h, --help             Show this help and exit.
 
@@ -398,6 +400,15 @@ if [[ ! -d "$ROOT_DIR/$EXAMPLE_PATH" ]]; then
   exit 1
 fi
 
+# `--headless` and `--view` are opposites: one promises never to raise the GUI,
+# the other exists to raise it. Reject the pair before any generation or any
+# SolidCraft code path runs.
+if (( HEADLESS_REQUESTED && VIEW_REQUESTED )); then
+  echo "Error: --headless and --view are mutually exclusive: --headless never raises the SolidCraft GUI, --view opens it." >&2
+  echo "Drop one of them: use --headless -o <path> to generate, or --view alone to open the model." >&2
+  exit 1
+fi
+
 EXAMPLE_NAME="$(basename "$EXAMPLE_PATH")"
 
 # activate_solidcraft brings the SolidCraft window to the front. `open -a`
@@ -580,13 +591,10 @@ if (( VIEW_REQUESTED )); then
 fi
 
 # --- Headless ---------------------------------------------------------------
-# Agents pass --headless so the run never opens the owner's SolidCraft window.
-# Without -o (and without --package/--bundle), write to a predictable /tmp path.
-if (( HEADLESS_REQUESTED )) && (( ! VIEW_REQUESTED )) && (( ! PACKAGE_REQUESTED )) && [[ -z "$OUT_PATH" ]]; then
-  if (( NO_STEP_OUTPUT )); then
-    echo "Error: --headless cannot be combined with --gltf, --urdf, --blend, or --bpy." >&2
-    exit 1
-  fi
+# `--headless` means "never raise the GUI"; it does not restrict the output
+# format. `--package`/`--bundle` and `-o <non-STEP path>` already choose their
+# own outputs, so only a bare run needs the predictable /tmp STEP fallback.
+if (( HEADLESS_REQUESTED )) && (( ! VIEW_REQUESTED )) && (( ! PACKAGE_REQUESTED )) && (( ! NO_STEP_OUTPUT )) && [[ -z "$OUT_PATH" ]]; then
   OUT_PATH="/tmp/$EXAMPLE_NAME.step"
   FORWARD_ARGS+=(-o "$OUT_PATH")
 fi

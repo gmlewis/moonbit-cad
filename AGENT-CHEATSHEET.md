@@ -20,7 +20,9 @@ workspace. The three sibling repos are linked by `moon.work`:
   `Design::write_step_evaluated()`), not this repo's.
 - One `Component` = one intent tree. Keep builders free of CLI concerns; pass
   `@cad.Component` values between examples.
-- Write temporary artifacts to `/tmp`; never commit generated STEP/PNG/STL.
+- Write temporary artifacts to `/tmp`; anything SolidCraft must open goes under
+  `target/` instead (see "Where scratch files go" in `AGENTS.md`). Never commit
+  generated STEP/PNG/STL.
 - Always pass `--headless` to `run-example.sh`; never raise SolidCraft's GUI.
 
 ## Core builders (`@cad`)
@@ -100,10 +102,11 @@ limits, gear ratios, CAN IDs, pose table), `lqr_model.py` (same constants plus
 Printable parts embed their FDM settings (`maker`, `layer_height_mm`,
 `infill_pct`, `support`, `nozzle_mm`) as a `maker=...` comment line in the STEP
 header (`Component::print_settings_line`). `./build-part.sh <n> --3mf` /
-`scripts/export_printable_meshes.py` parse it and embed it as `CadMaker` /
+`moon run scripts/export-printable-meshes --` parse it and embed it as
+`CadMaker` /
 `CadLayerHeightMm` / `CadInfillPct` / `CadSupport` / `CadNozzleMm` 3MF metadata
 and a `print_settings` object in `Metadata/provenance.json`. Verify with
-`python3 scripts/export_printable_meshes.py --inspect <part.3mf>`.
+`moon run scripts/export-printable-meshes -- --inspect <part.3mf>`.
 
 Poses for analysis and LQR scheduling come from `Component::analysis_poses()`
 / `.with_analysis_poses([("standing", pose_map), ...])`; the default is a
@@ -120,10 +123,10 @@ Useful commands:
 ./run-example.sh 08 --headless --analyze
 ./run-example.sh 08 --headless --package /tmp/08-package
 ./build-part.sh 08
-python3 scripts/validate_step.py --no-mesh /tmp/08.step
+moon run scripts/validate-step -- --no-mesh /tmp/08.step
 moon run scripts/validate-urdf -- build/08/bundle/urdf/wbr_biped.urdf
 python3 scripts/check_interferences.py --parts-dir /tmp/08-posed
-python3 scripts/customize_test.py
+moon test --filter customize
 scripts/new-example.sh 09-demo-arm
 ./customize.sh 08 --no-open
 ```
@@ -133,7 +136,7 @@ Inspection and rendering:
 ```bash
 solidcraft-cli snapshot --in file.step --out /tmp/view.png --view iso --no-grid
 solidcraft-cli eval --in file.step --out /tmp/evaluated.step
-scripts/render_views.py build/08
+moon run scripts/render-views -- build/08
 ```
 
 `solidcraft-cli snapshot`/`eval` and `mcp__solidcraft__*` run headless. Never
