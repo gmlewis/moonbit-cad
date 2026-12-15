@@ -38,7 +38,7 @@ class ExplodeWiringTest(unittest.TestCase):
     def test_agents_documents_the_rule(self):
         text = (REPO / "AGENTS.md").read_text(encoding="utf-8")
         self.assertIn("explode-plan", text)
-        self.assertIn("check_explode", text)
+        self.assertIn("scripts/check-explode", text)
 
     def test_test_all_runs_the_tool_tests(self):
         text = (REPO / "test-all.sh").read_text(encoding="utf-8")
