@@ -56,7 +56,8 @@ The `cad` package follows an **intent-based architecture**. Do not revert to eag
    - `difference()`/`union_all()` concatenate child faces in the flat writer.
      That is the kernel-free nominal representation, **not a defect**. Do not
      "fix" it by attempting real CSG in this repo; resolve it with the engine
-     (`--view`, `Design::write_step_evaluated()`, or SolidCraft).
+     (`--bake <path>` for a one-command flat, trimmed B-Rep STEP, `--view`,
+     `Design::write_step_evaluated()`, or SolidCraft).
    - A boolean nested inside another boolean contributes no faces and is
      reported as an error by `Design::diagnostics()`.
    - Designs containing a nominal boolean carry a one-line notice in the STEP
@@ -84,7 +85,11 @@ The `cad` package follows an **intent-based architecture**. Do not revert to eag
      imports only its flat leaves; `reader: cadmpeg` imports the leaves as
      separate uncut bodies), so an end-user tool such as a studio may run
      `scripts/csg_eval.py` after export to write a flat, trimmed STEP for
-     SolidCraft and slicers, keeping the CSG tree beside it. Native SolidCraft
+     SolidCraft and slicers, keeping the CSG tree beside it. `--bake <path>` is
+     the documented headless default for anything claiming trimmed B-Rep: it
+     shells out to the same `scripts/csg_eval.py` evaluator, which now falls
+     back to Python OCP (`cadquery-ocp`) alone when SolidCraft and DRAWEXE are
+     absent; `--eval` and `--print-parts` share that path. Native SolidCraft
      command scripts (`write_solidcraft_script`) are evaluated by the engine on
      load; that is a different path from STEP CSG. The desktop GUI's STEP
      import may evaluate CSG where the headless CLI does not — verify a
@@ -241,7 +246,7 @@ The stable codes are `unknown_flag`, `usage_error`, `invalid_value`,
 `bad_output_path`, `bad_export`, `input_read_failed`, `part_build_failed`,
 `assembly_failed`, `design_check_failed`, `step_validation_failed`,
 `urdf_validation_failed`, `no_rl_task`, `explode_failed`,
-`explode_check_failed`, and `chamfer_failed`. Branch on `code`, never on the
+`explode_check_failed`, `chamfer_failed`, and `bake_failed`. Branch on `code`, never on the
 message text; the message is one line and may be reworded. Examples call
 `@common.parse_args` rather than `@cli.parse`: `@cli.parse` panics on a usage
 error, while `parse_args` detects an undeclared flag and reports every usage
@@ -254,8 +259,8 @@ already exists as a regular file. It is reported before anything is written,
 so a rejected path never leaves half a build package behind. `bad_export`
 covers an output the requested format cannot represent: the released Blender
 exporter aborts on an imported vendor STEP solid, so `--bpy`, `--blender` and
-`--blend` reject such a design and name the body; `-o` or `--eval` carry the
-imported B-Rep instead.
+`--blend` reject such a design and name the body; `-o`, `--bake` or `--eval`
+carry the imported B-Rep instead.
 
 The contract covers every example entry point: the shared writer
 (`examples/common/output.mbt`), the gearbox CLI

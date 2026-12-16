@@ -34,6 +34,9 @@ Wrapper options (before or after the example):
                         Allowed with any output (-o/--gltf/--urdf/--bundle/
                         --package); refuses --view, which exists to open the
                         GUI. Agents must always use this instead of --view.
+  --bake <path>          Write the flat, trimmed B-Rep STEP to <path> through
+                        the headless OCCT/OCP evaluator (Python OCP only; no
+                        SolidCraft).
   -l, --list             List all available showcase examples and exit.
   -h, --help             Show this help and exit.
 
@@ -129,7 +132,7 @@ expand_tilde() {
 # unchanged (example options take space-separated values too).
 wrapper_value_exts() {
   case "$1" in
-    -o | --out | --step | --package | -b | --bundle) printf '*' ;;
+    -o | --out | --step | --package | -b | --bundle | --bake) printf '*' ;;
     --view) printf 'step stp' ;;
     -3mf | --3mf) printf '3mf' ;;
     -stl | --stl) printf 'stl' ;;
@@ -273,6 +276,7 @@ BPY_OUT_ARG=""
 HEADLESS_REQUESTED=0
 RELEASE_MODE=0
 NO_STEP_OUTPUT=0
+BAKE_OUT_ARG=""
 EXAMPLE_ARG=""
 
 ARGS=("$@")
@@ -357,6 +361,17 @@ while (( i < ${#ARGS[@]} )); do
         route_output "$opt" "$value" 1
       else
         route_output "$opt" "$value" 0
+      fi
+      ;;
+    --bake)
+      if [[ -z "$value" ]]; then
+        echo "error: $opt needs a path, e.g. $opt baked.step" >&2
+        exit 2
+      fi
+      value="$(expand_tilde "$value")"
+      if repeat_or_fail "baked STEP" "$BAKE_OUT_ARG" "$value"; then
+        BAKE_OUT_ARG="$value"
+        FORWARD_ARGS+=("--bake" "$value")
       fi
       ;;
     *)
@@ -597,7 +612,7 @@ fi
 # `--headless` means "never raise the GUI"; it does not restrict the output
 # format. `--package`/`--bundle` and `-o <non-STEP path>` already choose their
 # own outputs, so only a bare run needs the predictable /tmp STEP fallback.
-if (( HEADLESS_REQUESTED )) && (( ! VIEW_REQUESTED )) && (( ! PACKAGE_REQUESTED )) && (( ! NO_STEP_OUTPUT )) && [[ -z "$OUT_PATH" ]]; then
+if (( HEADLESS_REQUESTED )) && (( ! VIEW_REQUESTED )) && (( ! PACKAGE_REQUESTED )) && (( ! NO_STEP_OUTPUT )) && [[ -z "$OUT_PATH" && -z "$BAKE_OUT_ARG" ]]; then
   OUT_PATH="/tmp/$EXAMPLE_NAME.step"
   FORWARD_ARGS+=(-o "$OUT_PATH")
 fi
@@ -660,6 +675,9 @@ else
 fi
 
 if (( HEADLESS_REQUESTED )); then
+  if [[ -n "$BAKE_OUT_ARG" && -f "$BAKE_OUT_ARG" ]]; then
+    echo "Generated $BAKE_OUT_ARG"
+  fi
   if [[ -n "$OUT_PATH" && -f "$OUT_PATH" ]]; then
     echo "Generated $OUT_PATH"
   fi

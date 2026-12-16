@@ -40,8 +40,8 @@ they come from `build/<n>/` and from the code.
 ## Conventions that bite
 
 - The library is kernel-free by design: booleans stay nominal and edge features
-  are reported, not approximated. Trimming belongs to the engine path (`--eval`,
-  `scripts/csg_eval.py`, SolidCraft); read `docs/architecture.md` before
+  are reported, not approximated. Trimming belongs to the engine path (`--bake`,
+  `--eval`, `scripts/csg_eval.py`, SolidCraft); read `docs/architecture.md` before
   "fixing" it here.
 - Run `moon fmt` and `moon info` before committing; CI fails on either diff.
 - No generated artifacts in git (`_build/`, `target/`, `build/`, `_site/`).

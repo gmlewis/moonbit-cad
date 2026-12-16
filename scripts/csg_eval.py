@@ -8,8 +8,10 @@ development-time tool works around the reader: it extracts each leaf
 into OCCT, folds the tree with ``bfuse``/``bcut``/``bcommon``, and writes the
 resulting B-Rep.
 
-OCCT (``DRAWEXE`` or ``occt-draw``) must be installed. The library itself
-stays kernel-free; nothing here is a runtime dependency.
+The library itself stays kernel-free; nothing here is a runtime dependency. The
+headless evaluator uses SolidCraft's CLI when it is available, then Python OCP
+(`cadquery-ocp`), then DRAWEXE / occt-draw. A boolean tree therefore evaluates
+with only Python OCP installed, with no SolidCraft or DRAW executable.
 
 Usage:
     python3 scripts/csg_eval.py <input-csg.step> -o <output.step>
@@ -920,7 +922,11 @@ def write_operands(
 
 
 def _solidcraft_tool() -> str | None:
-    if os.environ.get("CSG_EVAL_BACKEND", "").lower() == "occt":
+    if os.environ.get("CSG_EVAL_BACKEND", "").lower() in (
+        "occt",
+        "ocp",
+        "draw",
+    ):
         return None
     home_bin = Path.home() / "tools" / "bin" / "solidcraft-cli"
     if home_bin.is_file() and os.access(home_bin, os.X_OK):
@@ -929,7 +935,18 @@ def _solidcraft_tool() -> str | None:
 
 
 def _draw_tool() -> str | None:
+    if os.environ.get("CSG_EVAL_BACKEND", "").lower() == "ocp":
+        return None
     return shutil.which("occt-draw") or shutil.which("DRAWEXE")
+
+
+def _ocp_available() -> bool:
+    try:
+        import OCP.BRepAlgoAPI  # noqa: F401
+        import OCP.STEPControl  # noqa: F401
+    except Exception:  # noqa: BLE001
+        return False
+    return True
 
 
 CSG_CACHE_VERSION = "1"
@@ -946,6 +963,8 @@ def _tool_fingerprint() -> str:
             parts.append(f"{tool}:{stat.st_size}:{stat.st_mtime_ns}")
         except OSError:
             parts.append(tool)
+    if _ocp_available():
+        parts.append("python-ocp")
     return "|".join(parts)
 
 
@@ -1447,6 +1466,147 @@ def evaluate_with_solidcraft(
     return log
 
 
+def evaluate_with_ocp(
+    text: str,
+    records: dict[int, Entity],
+    roots: list[int],
+    preferred: dict[int, str],
+    context_ref: int,
+    schema: str,
+    output_path: Path,
+    layers_path: Path | None,
+) -> str | None:
+    """Evaluates a boolean CSG tree directly with Python OCP (OCCT).
+
+    Returns ``None`` when Python OCP is not importable, the backend is disabled,
+    or the tree contains edge features (those need SolidCraft or DRAWEXE).
+    """
+    if os.environ.get("CSG_EVAL_BACKEND", "").lower() == "draw":
+        return None
+    try:
+        from OCP.BRepAlgoAPI import (
+            BRepAlgoAPI_Common,
+            BRepAlgoAPI_Cut,
+            BRepAlgoAPI_Fuse,
+        )
+        from OCP.BRepCheck import BRepCheck_Analyzer
+        from OCP.IFSelect import IFSelect_RetDone
+        from OCP.STEPControl import (
+            STEPControl_AsIs,
+            STEPControl_Reader,
+            STEPControl_Writer,
+        )
+    except Exception:  # noqa: BLE001
+        return None
+
+    all_steps: list[Step] = []
+    for root in roots:
+        all_steps.extend(evaluation_plan(records, root))
+    if any(step.kind == "edge" for step in all_steps):
+        return None
+
+    def read_shape(path: Path):
+        reader = STEPControl_Reader()
+        if reader.ReadFile(str(path)) != IFSelect_RetDone:
+            raise CsgEvalError(f"OCP could not read STEP leaf {path}")
+        reader.TransferRoots()
+        shape = reader.OneShape()
+        if shape.IsNull():
+            raise CsgEvalError(f"OCP read an empty shape from {path}")
+        return shape
+
+    shapes: dict[int, object] = {}
+    with tempfile.TemporaryDirectory(prefix="csg-ocp-") as tmp:
+        tmpdir = Path(tmp)
+        leaf_paths: dict[int, Path] = {}
+        for step in all_steps:
+            if step.kind == "leaf":
+                if step.ref in shapes:
+                    continue
+                leaf_path = tmpdir / f"leaf-{step.ref}.step"
+                write_leaf(
+                    records,
+                    step.ref,
+                    context_ref,
+                    leaf_path,
+                    schema,
+                    leaf_name=preferred.get(step.ref, "operand"),
+                )
+                leaf_paths[step.ref] = leaf_path
+                shapes[step.ref] = read_shape(leaf_path)
+            elif step.kind == "boolean":
+                if step.ref in shapes:
+                    continue
+                first = shapes.get(step.first)
+                second = shapes.get(step.second)
+                if first is None or second is None:
+                    raise CsgEvalError(
+                        f"OCP boolean operand missing for #{step.ref}"
+                    )
+                if step.op == ".UNION.":
+                    op = BRepAlgoAPI_Fuse(first, second)
+                elif step.op == ".DIFFERENCE.":
+                    op = BRepAlgoAPI_Cut(first, second)
+                elif step.op == ".INTERSECTION.":
+                    op = BRepAlgoAPI_Common(first, second)
+                else:
+                    raise CsgEvalError(
+                        f"OCP unsupported boolean operator {step.op}"
+                    )
+                op.Build()
+                if not op.IsDone():
+                    raise CsgEvalError(
+                        f"OCP boolean #{step.ref} ({step.op}) failed"
+                    )
+                result = op.Shape()
+                if result.IsNull():
+                    raise CsgEvalError(
+                        f"OCP boolean #{step.ref} ({step.op}) returned a null shape"
+                    )
+                shapes[step.ref] = result
+            else:
+                return None
+
+        result = shapes.get(roots[0])
+        if result is None:
+            raise CsgEvalError("OCP evaluation produced no root shape")
+        # Keep independent roots as separate solids in one compound. Fusing
+        # roots that touch or overlap would merge assembly parts into a single
+        # body and break their shells; SolidCraft's export_step likewise keeps
+        # one body per root.
+        from OCP.BRep import BRep_Builder
+        from OCP.TopoDS import TopoDS_Compound
+
+        builder = BRep_Builder()
+        final_shape = TopoDS_Compound()
+        builder.MakeCompound(final_shape)
+        if len(roots) == 1:
+            builder.Add(final_shape, result)
+        else:
+            for root in roots:
+                shape = shapes.get(root)
+                if shape is None:
+                    raise CsgEvalError(
+                        f"OCP evaluation missing extra root #{root}"
+                    )
+                builder.Add(final_shape, shape)
+
+    if not BRepCheck_Analyzer(final_shape).IsValid():
+        raise CsgEvalError("OCP evaluation produced an invalid shape")
+    writer = STEPControl_Writer()
+    if writer.Transfer(final_shape, STEPControl_AsIs) != IFSelect_RetDone:
+        raise CsgEvalError("OCP could not transfer the evaluated shape to STEP")
+    if not writer.Write(str(output_path)):
+        raise CsgEvalError(f"OCP could not write evaluated STEP {output_path}")
+    if not output_path.exists() or output_path.stat().st_size == 0:
+        raise CsgEvalError("OCP wrote no evaluated STEP output")
+    colored = layers_path is not None and colorize_output(output_path, layers_path)
+    if not colored:
+        colorize_by_name(output_path, source_colors(records))
+    preserve_input_header(text, output_path)
+    return "OCP evaluated CSG tree with Python OCP\n"
+
+
 def evaluate(
     input_path: Path,
     output_path: Path,
@@ -1457,9 +1617,8 @@ def evaluate(
 ) -> str:
     """Evaluates the CSG tree and writes a flat B-Rep STEP file.
 
-    Prefers ``solidcraft-cli`` (SMLib) for fast boolean evaluation and falls
-    back to OCCT (``DRAWEXE`` / ``occt-draw``) when unavailable or when edge
-    features are present. Raises ``CsgEvalError`` on failure.
+    Prefers ``solidcraft-cli`` (SMLib), then Python OCP, then OCCT ``DRAWEXE`` /
+    ``occt-draw`` for boolean evaluation. Raises ``CsgEvalError`` on failure.
     """
     text = input_path.read_text()
     records = parse_records(text)
@@ -1508,10 +1667,25 @@ def evaluate(
         _cache_store(cache_path, output_path)
         return sc_out
 
+    ocp_out = evaluate_with_ocp(
+        text,
+        records,
+        all_roots,
+        preferred,
+        context_ref,
+        schema,
+        output_path,
+        layers_path,
+    )
+    if ocp_out is not None:
+        _cache_store(cache_path, output_path)
+        return ocp_out
+
     tool = _draw_tool()
     if tool is None:
         raise CsgEvalError(
-            "neither solidcraft-cli nor occt-draw / DRAWEXE is on PATH"
+            "neither solidcraft-cli nor Python OCP (cadquery-ocp) nor "
+            "occt-draw / DRAWEXE is available for CSG evaluation"
         )
     roots = all_roots
 

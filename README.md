@@ -29,15 +29,16 @@ B-Rep file with no external CAD kernel behind it: OCCT and Python OCP are not
 needed for it. `./test-all.sh` additionally uses Python 3 for its stdlib-only
 test scripts.
 
-**(b) Full build package, evaluated STEP, STL/PNG previews, `--validate` —
-Open CASCADE and/or Python OCP.** Required for `./run-example.sh`,
-`./build-part.sh`, `scripts/validate-step`, and any evaluated output:
+**(b) Evaluated STEP (`--bake`), full build package, STL/PNG previews,
+`--validate` — Python OCP and/or Open CASCADE.** Python OCP alone is enough
+for `--bake`, the documented one-command flat, trimmed B-Rep export; the other
+paths need the tools listed:
 
 | Tool | Used for |
 | --- | --- |
 | Python 3 (3.11–3.14 with current `cadquery-ocp` wheels) | `scripts/step_to_glb.py`, `scripts/check_interferences.py`, and the test scripts. |
-| Open CASCADE (`occt-draw` on Debian/Ubuntu, `DRAWEXE` on macOS) | Evaluated STEP export, OCCT `checkshape` and tessellation in `scripts/validate-step`, and interference checks. |
-| Python OCP (`cadquery-ocp`) | Multi-edge and bottom-face chamfers plus per-solid colors in `scripts/csg_eval.py`, and `scripts/step_to_glb.py`. |
+| Python OCP (`cadquery-ocp`) | `--bake` and `--eval` headless boolean evaluation to a flat, trimmed B-Rep STEP via `scripts/csg_eval.py`; multi-edge and bottom-face chamfers and per-solid colors in the same script; and `scripts/step_to_glb.py`. |
+| Open CASCADE (`occt-draw` on Debian/Ubuntu, `DRAWEXE` on macOS) | OCCT `checkshape` and tessellation in `scripts/validate-step`, interference checks, and the DRAW fallback for edge features in `scripts/csg_eval.py` when SolidCraft is absent. |
 
 ```bash
 # Open CASCADE
@@ -50,10 +51,9 @@ python3 -m venv ~/.venvs/ocp
 export PATH="$HOME/.venvs/ocp/bin:$PATH"  # example generation shells out to `python3`
 ```
 
-Example generation fails when OCCT or OCP is missing, and
-`scripts/validate-step` fails when OCCT is missing; evaluated output is never
-silently downgraded to a nominal STEP. CI installs both and pins
-`cadquery-ocp==8.0.1.1.0`.
+`--bake` fails cleanly when Python OCP is missing and never silently
+downgrades to a nominal STEP; `scripts/validate-step` fails when OCCT is
+missing. CI installs both and pins `cadquery-ocp==8.0.1.1.0`.
 
 **(c) Previews and simulation — SolidCraft, Blender, MuJoCo, gmsh, Inkscape,
 `npx`.** Each is needed only for the listed feature:
@@ -184,8 +184,14 @@ prints the full list, including the example-specific options.
 - `--print-parts <dir>` — standalone 3D-printable STEP parts and
   `print-list.csv`, each in its own local datum frame, with purchased motors,
   screws, bearings and PCBs excluded. Boolean parts are baked to a flat,
-  trimmed STEP; the raw CSG tree is kept as `<name>-csg.step`. Bakes are cached
-  by content, and all operands import in one STEP document for fast evaluation.
+  trimmed STEP through the same headless evaluator as `--bake`; the raw CSG
+  tree is kept as `<name>-csg.step`. Bakes are cached by content, and all
+  operands import in one STEP document for fast evaluation.
+- `--bake <path>` — write the whole component as a flat, trimmed B-Rep STEP
+  using the headless OCCT/OCP evaluator (`scripts/csg_eval.py`). This is the
+  documented default whenever an output claims trimmed B-Rep; it needs Python
+  OCP (`cadquery-ocp`) only and never needs SolidCraft. `--print-parts` and
+  `--package` use the same headless path for boolean printable parts.
 - `--posed-parts <dir>` — world-posed per-link STEP files for interference
   analysis.
 - `--collisions` — conservative OBB/AABB collision and interference audit.

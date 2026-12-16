@@ -233,6 +233,14 @@ the engine's work, because each needs a kernel that the library does not
 contain. The [architecture note](architecture.md) names those tools and the
 layer boundaries they sit behind.
 
+When you do want the flat, trimmed B-Rep, use the one-command headless
+`--bake`: it runs the OCCT/OCP evaluator (`scripts/csg_eval.py`) and needs only
+Python OCP (`cadquery-ocp`), never SolidCraft:
+
+```bash
+./run-example.sh 02 --bake /tmp/baked.step
+```
+
 ## 6. A build package you can inspect
 
 The example CLI turns any component into a package: posed STEP, URDF, glTF,

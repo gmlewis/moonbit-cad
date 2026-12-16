@@ -13,6 +13,8 @@ pub(all) struct OutputPaths {
   assembly : String?
   /// Destination path for the deduplicated, instanced hierarchical assembly STEP file (`--assembly-instanced`).
   assembly_instanced : String?
+  /// Destination path for the flat, trimmed B-Rep STEP file (`--bake`).
+  bake : String?
   /// Destination path for the OCCT boolean-evaluated STEP file (`--eval`).
   eval : String?
   /// Destination path for the posed Z-up glTF 2.0 file (`--gltf`).
@@ -437,6 +439,31 @@ fn csg_sibling_path(path : String) -> String {
 }
 
 ///|
+/// Writes `design` as a flat, trimmed B-Rep STEP through the headless
+/// `scripts/csg_eval.py` evaluator. `--bake` is the one-command path and
+/// `--eval` shares it. It needs Python OCP (`cadquery-ocp`) only — no
+/// SolidCraft and no DRAW executable — and reports failures through the shared
+/// error contract instead of panicking.
+async fn write_baked_step(
+  design : @step_cad.Design,
+  path : String,
+  json_errors : Bool,
+  flag : String,
+) -> Unit {
+  let text = design.to_step_evaluated() catch {
+    @step_cad.CsgEvalError(msg) =>
+      report_failure(json_errors, EXIT_FAILURE, "bake_failed", [
+        flag + " " + path + ": " + msg,
+      ])
+    err =>
+      report_failure(json_errors, EXIT_FAILURE, "bake_failed", [
+        flag + " " + path + ": " + err.to_string(),
+      ])
+  }
+  @step_cad.write_text_file(text, stdout_path(Some(path)))
+}
+
+///|
 /// Writes one printable part as the **baked** geometry at `path` and keeps the
 /// raw CSG tree beside it as `<name>-csg.step`. The boolean tree is evaluated
 /// with `scripts/csg_eval.py` (bodies keep their design names); when no
@@ -528,6 +555,12 @@ pub fn with_output_args(spec : Map[String, @cli.Arg]) -> Map[String, @cli.Arg] {
     "assembly-instanced",
     @cli.opt_string(
       help="Write a deduplicated, instanced hierarchical assembly STEP to path",
+    ),
+  )
+  spec.set(
+    "bake",
+    @cli.opt_string(
+      help="Write flat, trimmed B-Rep STEP to path with the headless OCCT/OCP evaluator (Python OCP only; no SolidCraft)",
     ),
   )
   spec.set(
@@ -754,6 +787,7 @@ pub fn output_paths(args : @cli.Args) -> OutputPaths {
     step: args.string_opt("out"),
     assembly: args.string_opt("assembly"),
     assembly_instanced: args.string_opt("assembly-instanced"),
+    bake: args.string_opt("bake"),
     eval: args.string_opt("eval"),
     gltf: args.string_opt("gltf"),
     bpy: args.string_opt("bpy"),
@@ -924,6 +958,7 @@ fn any_output(output : OutputPaths) -> Bool {
   output.step is Some(_) ||
   output.assembly is Some(_) ||
   output.assembly_instanced is Some(_) ||
+  output.bake is Some(_) ||
   output.eval is Some(_) ||
   output.gltf is Some(_) ||
   output.bpy is Some(_) ||
@@ -954,6 +989,7 @@ fn has_file_output(output : OutputPaths) -> Bool {
   output.step is Some(_) ||
   output.assembly is Some(_) ||
   output.assembly_instanced is Some(_) ||
+  output.bake is Some(_) ||
   output.eval is Some(_) ||
   output.gltf is Some(_) ||
   output.bpy is Some(_) ||
@@ -1080,6 +1116,7 @@ fn file_output_paths(output : OutputPaths) -> Array[(String, String)] {
     ("--bom", output.bom),
     ("--bpy", output.bpy),
     ("--control", output.control),
+    ("--bake", output.bake),
     ("--eval", output.eval),
     ("--gltf", output.gltf),
     ("--pins", output.pins),
@@ -1688,8 +1725,12 @@ pub async fn write_output(
       )
     None => ()
   }
+  match output.bake {
+    Some(path) => write_baked_step(design, path, output.json_errors, "--bake")
+    None => ()
+  }
   match output.eval {
-    Some(path) => design.write_step_evaluated(Some(path))
+    Some(path) => write_baked_step(design, path, output.json_errors, "--eval")
     None => ()
   }
   match output.gltf {

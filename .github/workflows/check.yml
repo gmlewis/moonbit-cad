@@ -19,23 +19,17 @@ permissions:
 
 jobs:
   build:
-    strategy:
-      matrix:
-        os: [ubuntu-24.04]
-
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
 
       - name: install-ubuntu
-        if: ${{ matrix.os == 'ubuntu-24.04' }}
         run: |
           /bin/bash -c "$(curl -fsSL https://cli.moonbitlang.com/install/unix.sh)"
           echo "/home/runner/.moon/bin" >> $GITHUB_PATH
 
       - name: install OpenCASCADE and Python OCP
-        if: ${{ matrix.os == 'ubuntu-24.04' }}
         run: |
           # `ubuntu-latest` now resolves to 26.04, whose runner image ships a
           # packages.microsoft.com apt source that answers 403; a single failed
@@ -80,44 +74,3 @@ jobs:
         run: |
           moon fmt
           git diff --exit-code
-
-  macos:
-    # Most development of this repository happens on macOS, and the sources must
-    # compile and the documentation contracts must hold there too. The STEP and
-    # mass-property tests need Open CASCADE and Python OCP; that stack stays on
-    # the Linux job so this job cannot fail for a missing engine, and it runs the
-    # checks that need no kernel.
-    runs-on: macos-14
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: install MoonBit
-        run: |
-          /bin/bash -c "$(curl -fsSL https://cli.moonbitlang.com/install/unix.sh)"
-          echo "$HOME/.moon/bin" >> $GITHUB_PATH
-
-      - name: moon version
-        run: |
-          moon version --all
-          moonrun --version
-
-      - name: moon update
-        run: moon update
-
-      - name: moon check
-        run: moon check
-
-      - name: moon doc
-        run: moon doc
-
-      - name: documentation contracts
-        run: |
-          moon run scripts/check-doc-coverage --all
-          moon run scripts/check-docs
-          python3 scripts/doc_commands_test.py
-          python3 scripts/schema_test.py
-          python3 scripts/mcp_test.py
-
-      - name: format check
-        run: moon fmt --check

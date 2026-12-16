@@ -9,6 +9,10 @@ Entries start with the most recent releases.
 ### Added
 
 - A standalone `templates/starter/` project.
+- `--bake <path>` writes the whole component as a flat, trimmed B-Rep STEP
+  through the headless `scripts/csg_eval.py` evaluator, which now falls back to
+  Python OCP (`cadquery-ocp`) alone when SolidCraft and DRAWEXE are absent;
+  `--bake` is the documented path for trimmed B-Rep.
 - Dimensioned drawing sheets: `scripts/make-drawings` annotates nominal overall
   extents and top-view hole callouts and writes `dimensions.json`
   (`gmlewis/cad/dimensions@1`); GD&T remains with the CAD engine.

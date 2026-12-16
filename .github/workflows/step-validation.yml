@@ -48,6 +48,9 @@ jobs:
       - name: validator self-test
         run: moon test scripts/validate-step
 
+      - name: bake a boolean example without SolidCraft
+        run: python3 scripts/bake_test.py
+
       - name: quick-start onboarding (fresh module from the registry)
         run: python3 scripts/onboarding_test.py
 
@@ -100,6 +103,9 @@ jobs:
 
       - name: validator self-test
         run: moon test scripts/validate-step
+
+      - name: bake a boolean example without SolidCraft
+        run: python3 scripts/bake_test.py
 
       - name: quick-start onboarding (fresh module from the registry)
         run: python3 scripts/onboarding_test.py

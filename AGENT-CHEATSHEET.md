@@ -16,8 +16,9 @@ workspace. The three sibling repos are linked by `moon.work`:
 - Axes: **+X forward, +Y left, +Z up**. STEP preserves Z-up; glTF viewers
   rotate the model −90° about X.
 - STEP files are authored in the flat/nominal writer. Trimming, fillets, and
-  evaluated B-Rep are the SolidCraft/OCCT engine's job (`--eval`,
-  `Design::write_step_evaluated()`), not this repo's.
+  evaluated B-Rep are the engine's job: `--bake <path>` is the one-command
+  headless default for a flat, trimmed B-Rep STEP (Python OCP only; no
+  SolidCraft), with `--eval` and `Design::write_step_evaluated()` available.
 - One `Component` = one intent tree. Keep builders free of CLI concerns; pass
   `@cad.Component` values between examples.
 - Write temporary artifacts to `/tmp`; anything SolidCraft must open goes under
@@ -83,6 +84,7 @@ Every example accepts the shared flags (see `examples/common/output.mbt`):
 | `-o/--out`, `--assembly`, `--assembly-instanced` | STEP variants |
 | `--gltf`, `--urdf`, `--bundle <dir>` | glTF, URDF, ROS 2 bundle |
 | `--package <dir>` | complete build package (printable parts, BOM, control, `inspect.json`, `assembly.gltf`, `viewer.js`) |
+| `--bake <path>` | flat, trimmed B-Rep STEP through the headless OCCT/OCP evaluator (Python OCP only; no SolidCraft) |
 | `--bom`, `--plan`, `--report`, `--control`, `--pins` | CSV/YAML/text outputs |
 | `--print-parts <dir>`, `--posed-parts <dir>` | printable and world-posed STEP |
 | `--detail simplified\|detailed\|fully-modeled` | geometry detail |

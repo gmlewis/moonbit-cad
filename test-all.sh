@@ -29,7 +29,8 @@ moon test -j 12 --deny-warn
 moon doc
 
 # Explode tooling and committed-Markdown lint. Each test file is a standalone
-# unittest runner; keep them fast (no OCCT, no SolidCraft, no example rebuilds).
+# unittest runner; keep them fast (no SolidCraft, no example rebuilds except
+# bake_test.py, which builds one example and skips without OCCT/OCP).
 # onboarding_test.py builds a throwaway module from the registry and skips
 # itself when the registry is unreachable or MOONBIT_OFFLINE is set.
 python3 scripts/check_explode_test.py
@@ -44,5 +45,6 @@ python3 scripts/simulate_test.py
 python3 scripts/doc_commands_test.py
 python3 scripts/schema_test.py
 python3 scripts/mcp_test.py
+python3 scripts/bake_test.py
 moon run scripts/check-docs
 moon run scripts/check-explode -- --all
