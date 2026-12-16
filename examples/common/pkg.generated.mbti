@@ -21,6 +21,8 @@ pub fn[T] cli_or_exit(Result[T, String]) -> T
 
 pub async fn derive_explode_plan(String, Bool) -> Unit
 
+pub fn design_needs_kernel(@gmlewis/step/cad.Design) -> Bool
+
 pub fn error_line_json(String, String) -> String
 
 pub async fn eval_boolean_component(@gmlewis/cad.Component) -> @gmlewis/cad.Component
@@ -47,9 +49,13 @@ pub fn[T] report_failure(Bool, Int32, String, Array[String]) -> T
 
 pub async fn run_gearbox_cli(GearboxConfig) -> Unit
 
+pub fn shape_needs_kernel(@gmlewis/step/cad.Shape) -> Bool
+
 pub fn with_output_args(Map[String, @cli.Arg]) -> Map[String, @cli.Arg]
 
 pub async fn write_output(@gmlewis/cad.Component, OutputPaths, joint_positions? : Map[String, Double], example_dir? : String) -> Unit
+
+pub async fn write_view_artifact(@gmlewis/step/cad.Design, String, Bool) -> Unit
 
 // Errors
 
@@ -98,6 +104,7 @@ pub fn GearboxConfig::new(prog? : String, description? : String, gearbox_name? :
 
 pub(all) struct OutputPaths {
   step : String?
+  view : String?
   assembly : String?
   assembly_instanced : String?
   bake : String?

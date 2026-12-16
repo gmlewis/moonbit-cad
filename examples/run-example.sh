@@ -26,9 +26,15 @@ Wrapper options (before or after the example):
   --3mf [<path>]         Also write an OrcaSlicer-ready 3MF (default: <step>.3mf
                         or <example>.3mf in the current directory).
   --png [<path>]         Also render a four-view PNG preview (default: <step>.png).
-  --view [<path>]        Write STEP to _build/solidcraft-view/<example>.step
-                        (or <path>) and open it in SolidCraft with --up z.
-                        With -o, opens that path instead.
+  --view [<path>]        Open the design in SolidCraft with --up z. Designs with
+                        no boolean join/cut or edge trim write a STEP to
+                        _build/solidcraft-view/<example>.step (or <path>) and
+                        open it directly. Designs that need a kernel instead
+                        write a SolidCraft command script (<base>.json) plus
+                        its STEP leaf pieces (<base>.leaves/), build a native
+                        SolidCraft design (<base>.sc) with the kernel, and open
+                        that .sc file so its feature history is inspectable.
+                        With -o, uses that path as the base.
   --headless, --no-open  Generate only; never open or raise SolidCraft. Writes
                         to /tmp/<example>.step (or the -o path) and prints it.
                         Allowed with any output (-o/--gltf/--urdf/--bundle/
@@ -260,6 +266,10 @@ PACKAGE_REQUESTED=0
 VIEW_REQUESTED=0
 VIEW_PATH_ARG=""
 VIEW_STEP=""
+VIEW_BASE=""
+VIEW_SCRIPT=""
+VIEW_LEAVES=""
+VIEW_SC=""
 STL_REQUESTED=0
 STL_OUT_ARG=""
 STL_OUT=""
@@ -444,7 +454,7 @@ activate_solidcraft() {
 open_in_solidcraft() {
   local step_path="$1"
   if [[ ! -s "$step_path" ]]; then
-    echo "Error: no STEP was written at $step_path; cannot open it in SolidCraft." >&2
+    echo "Error: no view file was written at $step_path; cannot open it in SolidCraft." >&2
     exit 1
   fi
   # Optional: a local helper that can open a file in the running app. It is not
@@ -452,10 +462,16 @@ open_in_solidcraft() {
   # below uses `open -a`.
   local sc_helper="${SOLIDCRAFT_MCP_HELPER:-}"
   local output=""
+  local -a helper_args
   if [[ -f "$sc_helper" ]] && command -v python3 >/dev/null 2>&1 &&
     python3 -I "$sc_helper" port >/dev/null 2>&1; then
     echo "Opening $step_path in SolidCraft" >&2
-    if output="$(python3 -I "$sc_helper" open "$step_path" --up z 2>&1)"; then
+    helper_args=(open "$step_path")
+    case "$step_path" in
+      *.sc | *.solidcraft) ;;
+      *) helper_args+=(--up z) ;;
+    esac
+    if output="$(python3 -I "$sc_helper" "${helper_args[@]}" 2>&1)"; then
       activate_solidcraft
       return 0
     fi
@@ -476,7 +492,7 @@ open_in_solidcraft() {
   echo "Opening $step_path in SolidCraft" >&2
   if ! open -a SolidCraft "$step_path"; then
     echo "Error: could not open SolidCraft. Is the app installed?" >&2
-    echo "The STEP file is at: $step_path" >&2
+    echo "The view file is at: $step_path" >&2
     exit 1
   fi
   activate_solidcraft
@@ -588,24 +604,54 @@ if (( VIEW_REQUESTED )); then
   if [[ -n "$VIEW_PATH_ARG" ]]; then
     VIEW_STEP="$VIEW_PATH_ARG"
     OUT_PATH="$VIEW_STEP"
-    FORWARD_ARGS+=(-o "$VIEW_STEP")
   elif [[ -n "$OUT_PATH" ]]; then
     VIEW_STEP="$OUT_PATH"
   else
-    # Keep the STEP under the repository (an allow-listed root for SolidCraft's
-    # control port) and out of /tmp.
+    # Keep the view artifacts under the repository (an allow-listed root for
+    # SolidCraft's control port) and out of /tmp.
     mkdir -p "$ROOT_DIR/_build/solidcraft-view"
     VIEW_STEP="$ROOT_DIR/_build/solidcraft-view/$EXAMPLE_NAME.step"
     OUT_PATH="$VIEW_STEP"
-    FORWARD_ARGS+=(-o "$VIEW_STEP")
   fi
   if [[ -z "$VIEW_STEP" || "$VIEW_STEP" == "-" ]]; then
     echo "Error: invalid view output path: $VIEW_STEP" >&2
     exit 1
   fi
   mkdir -p "$(dirname "$VIEW_STEP")"
-  # `-o` uses CreateNew; remove a previous view file first.
-  rm -f "$VIEW_STEP"
+  VIEW_BASE="$VIEW_STEP"
+  case "$VIEW_BASE" in
+    *.step) VIEW_BASE="${VIEW_BASE%.step}" ;;
+    *.stp) VIEW_BASE="${VIEW_BASE%.stp}" ;;
+  esac
+  VIEW_SCRIPT="${VIEW_BASE}.json"
+  VIEW_LEAVES="${VIEW_BASE}.leaves"
+  VIEW_SC="${VIEW_BASE}.sc"
+  # Remove every previous mode's artifacts so a stale STEP, script or design
+  # can never be opened in place of the current model.
+  rm -f "$VIEW_STEP" "$VIEW_SCRIPT" "$VIEW_SC"
+  rm -rf "$VIEW_LEAVES"
+  # The example chooses STEP vs live-script mode via --view; drop any forwarded
+  # -o for the same path so it does not also write the nominal flat STEP.
+  NEW_FORWARD=()
+  skip_next=0
+  for (( k = 0; k < ${#FORWARD_ARGS[@]}; k++ )); do
+    if (( skip_next )); then
+      skip_next=0
+      continue
+    fi
+    if [[ "${FORWARD_ARGS[$k]}" == "-o" ]] &&
+      (( k + 1 < ${#FORWARD_ARGS[@]} )) &&
+      [[ "${FORWARD_ARGS[$((k + 1))]}" == "$VIEW_STEP" ]]; then
+      skip_next=1
+      continue
+    fi
+    NEW_FORWARD+=("${FORWARD_ARGS[$k]}")
+  done
+  if (( ${#NEW_FORWARD[@]} > 0 )); then
+    FORWARD_ARGS=("${NEW_FORWARD[@]}" --view "$VIEW_STEP")
+  else
+    FORWARD_ARGS=(--view "$VIEW_STEP")
+  fi
 fi
 
 # --- Headless ---------------------------------------------------------------
@@ -684,7 +730,24 @@ if (( HEADLESS_REQUESTED )); then
 fi
 
 if (( VIEW_REQUESTED )) && (( ! HEADLESS_REQUESTED )); then
-  open_in_solidcraft "$VIEW_STEP"
+  if [[ -s "$VIEW_SCRIPT" ]]; then
+    sc_cli="$(find_solidcraft)"
+    if [[ -z "$sc_cli" ]]; then
+      echo "Error: solidcraft-cli not found; cannot build the SolidCraft design for $VIEW_SCRIPT." >&2
+      exit 1
+    fi
+    echo "Building SolidCraft design $VIEW_SC ..." >&2
+    if ! "$sc_cli" run "$VIEW_SCRIPT" --save "$VIEW_SC" --validation off --quiet; then
+      echo "Error: failed to build $VIEW_SC from $VIEW_SCRIPT." >&2
+      exit 1
+    fi
+    open_in_solidcraft "$VIEW_SC"
+  elif [[ -s "$VIEW_STEP" ]]; then
+    open_in_solidcraft "$VIEW_STEP"
+  else
+    echo "Error: --view produced neither a STEP file ($VIEW_STEP) nor a SolidCraft script ($VIEW_SCRIPT)." >&2
+    exit 1
+  fi
 fi
 
 if (( STL_REQUESTED )); then

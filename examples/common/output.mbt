@@ -9,6 +9,8 @@
 pub(all) struct OutputPaths {
   /// Destination path for the flat (non-hierarchical) STEP file (`-o`/`--out`); `Some("-")` writes to stdout.
   step : String?
+  /// Base path for the `--view` artifact: a flat STEP when the design needs no kernel boolean/trim operation, or a SolidCraft command script (`<base>.json`) plus STEP leaf pieces (`<base>.leaves/`) when it does.
+  view : String?
   /// Destination path for the hierarchical assembly STEP file (`--assembly`).
   assembly : String?
   /// Destination path for the deduplicated, instanced hierarchical assembly STEP file (`--assembly-instanced`).
@@ -230,22 +232,236 @@ fn evaluate_difference_nodes(design : @step_cad.Design) -> @step_cad.Design {
 }
 
 ///|
-/// Returns true when a design contains boolean or edge-feature nodes that the
-/// flat STEP writer cannot trim.
-fn design_has_boolean(design : @step_cad.Design) -> Bool {
+/// Returns true when `shape` needs a CAD kernel to evaluate a boolean join,
+/// boolean cut, or edge trim anywhere in its tree.
+///
+/// The scan recurses into `Union` and `Difference` operands: the example 02
+/// housing's trimmed fillet collar is a `Difference` nested inside the
+/// housing's `Union`, and a shallow top-level check misses nested booleans.
+/// Exact `ImportedStep` B-Reps and analytic primitives need no kernel.
+pub fn shape_needs_kernel(shape : @step_cad.Shape) -> Bool {
+  match shape {
+    @step_cad.Shape::Union(u) =>
+      u.nodes.length() > 1 ||
+      u.nodes.any(fn(child) { shape_needs_kernel(child.shape) })
+    @step_cad.Shape::Difference(d) =>
+      !d.cutters.is_empty() ||
+      shape_needs_kernel(d.base.shape) ||
+      d.cutters.any(fn(cutter) { shape_needs_kernel(cutter.shape) })
+    @step_cad.Shape::Fillet(_) | @step_cad.Shape::Chamfer(_) => true
+    _ => false
+  }
+}
+
+///|
+/// Returns true when any body in `design` needs a CAD kernel to evaluate a
+/// boolean join/cut or an edge trim. This is the single predicate that routes
+/// exports to the evaluated or live-kernel path instead of the nominal flat
+/// STEP writer.
+pub fn design_needs_kernel(design : @step_cad.Design) -> Bool {
   let mut found = false
   for node in design.nodes() {
-    match node.shape {
-      @step_cad.Shape::Union(_)
-      | @step_cad.Shape::Difference(_)
-      | @step_cad.Shape::Fillet(_)
-      | @step_cad.Shape::Chamfer(_) => found = true
-      _ => ()
+    if shape_needs_kernel(node.shape) {
+      found = true
     }
   }
 
   //
   found
+}
+
+///|
+/// Base path shared by the `--view` STEP, SolidCraft script, and leaf directory:
+/// `foo.step`/`foo.stp` become `foo`, any other path is used as-is.
+fn view_base_path(path : String) -> String {
+  if path.has_suffix(".step") {
+    path.unsafe_substring(start=0, end=path.length() - 5)
+  } else if path.has_suffix(".stp") {
+    path.unsafe_substring(start=0, end=path.length() - 4)
+  } else {
+    path
+  }
+}
+
+///|
+/// Resolves `path` against the current working directory when it is relative,
+/// so paths written into a SolidCraft command script stay valid when the app
+/// resolves them from its own working directory.
+fn absolute_path(path : String) -> String {
+  if path.has_prefix("/") {
+    path
+  } else {
+    match @env.current_dir() {
+      Some(dir) => dir + "/" + path
+      None => path
+    }
+  }
+}
+
+///|
+/// True when `chars[pos..]` starts with `needle`.
+fn step_matches_at(chars : Array[Char], pos : Int32, needle : String) -> Bool {
+  let nchars = needle.to_array()
+  if pos < 0 || pos + nchars.length() > chars.length() {
+    return false
+  }
+  for k in 0..<nchars.length() {
+    if chars[pos + k] != nchars[k] {
+      return false
+    }
+  }
+
+  //
+  true
+}
+
+///|
+/// Skips whitespace in a STEP token stream.
+fn step_skip_spaces(chars : Array[Char], start : Int32) -> Int32 {
+  let mut i = start
+  while i < chars.length() &&
+        (
+          chars[i] == ' ' ||
+          chars[i] == '\t' ||
+          chars[i] == '\n' ||
+          chars[i] == '\r'
+        ) {
+    i += 1
+  }
+
+  //
+  i
+}
+
+///|
+/// Returns the index just past the STEP string literal starting at `start`.
+fn step_quoted_end(chars : Array[Char], start : Int32) -> Int32? {
+  if start >= chars.length() || chars[start] != '\'' {
+    return None
+  }
+  let mut i = start + 1
+  while i < chars.length() {
+    if chars[i] == '\'' {
+      if i + 1 < chars.length() && chars[i + 1] == '\'' {
+        i += 2
+        continue
+      }
+      return Some(i + 1)
+    }
+    i += 1
+  }
+
+  //
+  None
+}
+
+///|
+/// Rewrites every `PRODUCT(name, id, ...)` entity in a leaf STEP so its product
+/// name and id equal `name`. SolidCraft names an imported body from these two
+/// fields, so an imported vendor STEP leaf otherwise appears under its original
+/// product name and breaks the script's `appearance.assign` / `solid.combine`
+/// references.
+fn rename_step_products(text : String, name : String) -> String {
+  let chars = text.to_array()
+  let n = chars.length()
+  let buf = StringBuilder()
+  let mut i = 0
+  while i < n {
+    if step_matches_at(chars, i, "PRODUCT(") {
+      let mut j = step_skip_spaces(chars, i + 8)
+      let first_end = match step_quoted_end(chars, j) {
+        Some(end) => end
+        None => -1
+      }
+      if first_end > 0 {
+        j = step_skip_spaces(chars, first_end)
+        if j < n && chars[j] == ',' {
+          j = step_skip_spaces(chars, j + 1)
+          match step_quoted_end(chars, j) {
+            Some(second_end) => {
+              buf.write_string("PRODUCT('")
+              buf.write_string(name)
+              buf.write_string("','")
+              buf.write_string(name)
+              buf.write_char('\'')
+              i = second_end
+              continue
+            }
+            None => ()
+          }
+        }
+      }
+    }
+    buf.write_char(chars[i])
+    i += 1
+  }
+
+  //
+  buf.to_string()
+}
+
+///|
+/// Normalizes the PRODUCT name/id of every leaf STEP in `leaves_dir` to its
+/// file stem, matching the body names the SolidCraft command script targets.
+async fn normalize_leaf_product_names(leaves_dir : String) -> Unit {
+  let entries = @fs.readdir(leaves_dir, sort=true) catch { _ => [] }
+  for entry in entries {
+    if !entry.has_suffix(".step") {
+      continue
+    }
+    let bname = entry.unsafe_substring(start=0, end=entry.length() - 5)
+    let path = leaves_dir + "/" + entry
+    let text = @fs.read_file(path).text() catch { _ => continue }
+    if !text.contains("PRODUCT(") {
+      continue
+    }
+    let updated = rename_step_products(text, bname)
+    if updated != text {
+      @step_cad.write_text_file(updated, Some(path))
+    }
+  }
+}
+
+///|
+/// Writes the two-mode `--view` artifact for `design`.
+///
+/// A design with no boolean join/cut or edge trimming writes a flat STEP at
+/// `path` (the caller opens it directly in SolidCraft). A design that needs a
+/// kernel writes a SolidCraft JSON command script at `<base>.json` plus the
+/// STEP leaf pieces it inserts under `<base>.leaves/`, and removes any stale
+/// STEP at `path` so a viewer cannot open the untrimmed nominal shape.
+pub async fn write_view_artifact(
+  design : @step_cad.Design,
+  path : String,
+  json_errors : Bool,
+) -> Unit {
+  if path == "-" {
+    report_failure(json_errors, EXIT_USAGE, "bad_output_path", [
+      "--view cannot write to stdout",
+    ])
+  }
+  let base = view_base_path(path)
+  let script_path = base + ".json"
+  let leaves_dir = absolute_path(base + ".leaves")
+  // Clear both alternatives so a previous run's mode cannot be picked up.
+  @fs.rmdir(leaves_dir, recursive=true, allow_missing=true) catch {
+    _ => ()
+  }
+  if !design_needs_kernel(design) {
+    @fs.remove(script_path, allow_missing=true) catch {
+      _ => ()
+    }
+    @step_cad.write_text_file(design.to_step_file(), Some(path))
+    return
+  }
+
+  //
+  @fs.remove(path, allow_missing=true) catch {
+    _ => ()
+  }
+  design.write_solidcraft_script(script_path, leaves_dir~)
+  normalize_leaf_product_names(leaves_dir)
+  @cli.eprintln("Wrote SolidCraft command script: " + script_path)
 }
 
 ///|
@@ -475,7 +691,7 @@ async fn write_print_part(
   bottom_chamfer_mm~ : Double = @cad.DEFAULT_ELEPHANT_FOOT_CHAMFER_MM,
   print_settings~ : String? = None,
 ) -> Unit {
-  if design_has_boolean(design) {
+  if design_needs_kernel(design) {
     let csg_path = csg_sibling_path(path)
     @step_cad.write_text_file(design.to_csg_step(), Some(csg_path))
     let args : Array[String] = ["scripts/csg_eval.py", csg_path, "-o", path]
@@ -546,6 +762,12 @@ pub fn with_output_args(spec : Map[String, @cli.Arg]) -> Map[String, @cli.Arg] {
     @cli.opt_string(
       short='o',
       help="Write flat STEP file to path ('-' for stdout)",
+    ),
+  )
+  spec.set(
+    "view",
+    @cli.opt_string(
+      help="Write the --view artifact to path: a STEP file when the design has no booleans or edge trimming, or a SolidCraft live-kernel command script plus STEP leaf pieces when it does",
     ),
   )
   spec.set(
@@ -786,6 +1008,7 @@ fn cli_double(args : @cli.Args, name : String, default : Double) -> Double {
 pub fn output_paths(args : @cli.Args) -> OutputPaths {
   {
     step: args.string_opt("out"),
+    view: args.string_opt("view"),
     assembly: args.string_opt("assembly"),
     assembly_instanced: args.string_opt("assembly-instanced"),
     bake: args.string_opt("bake"),
@@ -957,6 +1180,7 @@ pub fn OutputPaths::thread_rep(
 ///|
 fn any_output(output : OutputPaths) -> Bool {
   output.step is Some(_) ||
+  output.view is Some(_) ||
   output.assembly is Some(_) ||
   output.assembly_instanced is Some(_) ||
   output.bake is Some(_) ||
@@ -988,6 +1212,7 @@ fn any_output(output : OutputPaths) -> Bool {
 /// summaries such as `--analyze` and `--inspect-json`).
 fn has_file_output(output : OutputPaths) -> Bool {
   output.step is Some(_) ||
+  output.view is Some(_) ||
   output.assembly is Some(_) ||
   output.assembly_instanced is Some(_) ||
   output.bake is Some(_) ||
@@ -1110,6 +1335,7 @@ fn path_parent(path : String) -> String {
 fn file_output_paths(output : OutputPaths) -> Array[(String, String)] {
   let candidates : Array[(String, String?)] = [
     ("-o", output.step),
+    ("--view", output.view),
     ("--assembly", output.assembly),
     ("--assembly-instanced", output.assembly_instanced),
     ("--blend", output.blend),
@@ -1710,6 +1936,10 @@ pub async fn write_output(
     Some(_) => design.write_step_file(stdout_path(output.step))
     None => ()
   }
+  match output.view {
+    Some(path) => write_view_artifact(design, path, output.json_errors)
+    None => ()
+  }
   match output.assembly {
     Some(_) =>
       @step_cad.write_text_file(
@@ -1871,7 +2101,7 @@ pub async fn write_output(
             part.part_number,
             part.meta.process,
           )
-          if design_has_boolean(part.design) {
+          if design_needs_kernel(part.design) {
             write_print_part(
               part.design,
               dir + "/" + rel,
@@ -1884,7 +2114,7 @@ pub async fn write_output(
         }
       }
       let asm_design = evaluate_difference_nodes(design)
-      if asm_design.nodes.length() > 1 && !design_has_boolean(asm_design) {
+      if asm_design.nodes.length() > 1 && !design_needs_kernel(asm_design) {
         @step_cad.write_text_file(
           asm_design.to_instanced_step_string(assembly_name=comp.display_name()),
           Some(dir + "/assembly.step"),
@@ -1941,7 +2171,7 @@ pub async fn write_output(
             build_step_documentation(comp, raw_exp.documentation),
           ),
         )
-        if exp_design.nodes.length() > 1 && !design_has_boolean(exp_design) {
+        if exp_design.nodes.length() > 1 && !design_needs_kernel(exp_design) {
           @step_cad.write_text_file(
             exp_design.to_instanced_step_string(
               assembly_name=comp.display_name() + " (Exploded)",

@@ -771,7 +771,12 @@ pub async fn run_gearbox_cli(defaults : GearboxConfig) -> Unit {
     if explode {
       match output.step {
         Some(path) => @step_cad.write_text_file(text, Some(path))
-        None => ()
+        None =>
+          match output.view {
+            Some(view_path) =>
+              write_view_artifact(exploded, view_path, json_errors_flag())
+            None => ()
+          }
       }
     }
     match output.build_package {

@@ -999,7 +999,16 @@ async fn main {
     if explode {
       match output.step {
         Some(path) => @step_cad.write_text_file(text, Some(path))
-        None => ()
+        None =>
+          match output.view {
+            Some(view_path) =>
+              @common.write_view_artifact(
+                exploded,
+                view_path,
+                output.json_errors,
+              )
+            None => ()
+          }
       }
     }
     match output.build_package {

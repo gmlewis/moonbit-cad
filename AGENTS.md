@@ -303,6 +303,13 @@ a README, add `--headless` first.
   allowed with every output (`-o`, `--gltf`, `--urdf`, `--blend`, `--bpy`,
   `--bundle`, `--package`), and it is refused with `--view`, which exists to
   open the GUI: `--headless --view` exits 1 before anything runs.
+- `--view` chooses its output from the design via `design_needs_kernel`: a
+  design with no boolean join/cut or edge trim writes a flat STEP and opens it
+  directly in SolidCraft; one that needs a kernel writes a SolidCraft JSON
+  command script plus STEP leaf pieces under `<base>.leaves/`, builds a native
+  `.sc` design with `solidcraft-cli run --save`, and opens that `.sc`. Never
+  route a design that needs a kernel to the flat STEP writer for a view;
+  agents still use `--headless` and never `--view`.
 - `AGENT-CHEATSHEET.md` is the agent quick reference for the builder API,
   `Component` compilers, mates and joints, shared CLI flags, and inspection
   commands. Humans typically do not read it.
