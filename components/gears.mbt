@@ -555,7 +555,7 @@ fn pgb_carrier_component(
         z_mm=thickness - hub_height / 2.0,
         ry_deg=90.0,
         density=@urdf.Density::steel_mild(),
-        color=@step_cad.Rgb::grey(),
+        color=@step_cad.Rgb::gray(),
       ).with_part(set_screw_part),
     )
     .with_part(part)
@@ -612,7 +612,7 @@ fn pgb_carrier_component(
           3.2,
           0.2,
           @urdf.Density::steel_mild(),
-          @step_cad.Rgb::grey(),
+          @step_cad.Rgb::gray(),
         )
         .transform_by(
           @cad.urdf_transform_from_mm_deg(
@@ -631,7 +631,7 @@ fn pgb_carrier_component(
         thickness + shaft_length,
         z_mm=(thickness + shaft_length) / 2.0,
         density=@urdf.Density::steel_mild(),
-        color=@step_cad.Rgb::grey(),
+        color=@step_cad.Rgb::gray(),
       ).with_part(shaft_part),
     )
   }
@@ -654,7 +654,7 @@ fn pgb_carrier_component(
           y_mm=-planet.z,
           z_mm=(pin_embed - layout.gear_length_mm - carrier_clearance) / 2.0,
           density=@urdf.Density::steel_mild(),
-          color=@step_cad.Rgb::grey(),
+          color=@step_cad.Rgb::gray(),
         ).with_part(pin_part),
       )
       .add_body(
@@ -667,7 +667,7 @@ fn pgb_carrier_component(
           y_mm=-planet.z,
           z_mm=-carrier_clearance / 2.0,
           density=@urdf.Density::steel_mild(),
-          color=@step_cad.Rgb::grey(),
+          color=@step_cad.Rgb::gray(),
         ).with_part(washer_part),
       )
       .add_mate_mm_deg(
@@ -737,6 +737,7 @@ fn pgb_build(
     )
     .add_mate_mm_deg("output_face", z=length)
     .add_mate_mm_deg("ring_outer_seat", axis=(1.0, 0.0, 0.0))
+    .with_param("tolerance_mm", params.tolerance_mm.to_string())
   if include_housing {
     let housing_part = fabricated_part(
       "PGB-HOUSING",
@@ -755,7 +756,7 @@ fn pgb_build(
         length + 2.0 * pgb_housing_overhang_mm,
         z_mm=length / 2.0,
         density=@urdf.Density::petg(),
-        color=@step_cad.Rgb::grey(),
+        color=@step_cad.Rgb::gray(),
       ).with_part(housing_part),
     )
   }
@@ -1026,6 +1027,7 @@ pub fn planetary_print_in_place(
     )
     .with_param("num_elbows", params.num_elbows.to_string())
     .with_param("print_in_place", "true")
+    .with_param("tolerance_mm", params.tolerance_mm.to_string())
   // Add an integral 1.0 mm internal bearing retaining shoulder at Z = 0..1.0 mm
   // inside each planet gear when sized for a planet bearing (e.g. 688-2RS in a
   // 16 mm bore). Prints 100% support-free on the build plate and prevents the

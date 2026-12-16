@@ -55,7 +55,7 @@ pub(all) struct OutputPaths {
   fdm : Bool
   /// Thread mode override: `none`, `cosmetic`, or `helical` (`--threads`); empty string keeps the default.
   threads : String
-  /// Print bed size `WxDxH` in millimetres used for the fit check (`--bedSize`, default `220x220x250`); empty string keeps the default.
+  /// Print bed size `WxDxH` in millimeters used for the fit check (`--bedSize`, default `220x220x250`); empty string keeps the default.
   bed_size : String
   /// True when `--check` was passed; print assembly/hardware warnings, and any
   /// declared tolerance stack-up, to stderr.
@@ -2050,7 +2050,7 @@ pub async fn write_output(
     }
   }
   // Derive a validated explode plan for every package from the declared
-  // canonical offsets, then honour `--check-explode` here. Examples that
+  // canonical offsets, then honor `--check-explode` here. Examples that
   // write their exploded STEP after this function returns re-derive with
   // the same helper.
   match output.build_package {

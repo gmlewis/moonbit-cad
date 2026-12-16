@@ -111,7 +111,7 @@ pub fn centered_cuboid_node(
   sy_mm : Double,
   sz_mm : Double,
   name~ : String = "cuboid",
-  color~ : @step_cad.Rgb = @step_cad.Rgb::grey(),
+  color~ : @step_cad.Rgb = @step_cad.Rgb::gray(),
 ) -> @step_cad.SceneNode {
   @step_cad.Cuboid::new(sx_mm, sy_mm, sz_mm)
   .with_name(name)
@@ -125,7 +125,7 @@ pub fn centered_cylinder_node(
   diameter_mm : Double,
   length_mm : Double,
   name~ : String = "cylinder",
-  color~ : @step_cad.Rgb = @step_cad.Rgb::grey(),
+  color~ : @step_cad.Rgb = @step_cad.Rgb::gray(),
 ) -> @step_cad.SceneNode {
   @step_cad.Cylinder::new(diameter_mm, length_mm)
   .with_name(name)
@@ -162,7 +162,7 @@ pub fn centered_tube_node(
   inner_diam_mm : Double,
   length_mm : Double,
   name~ : String = "tube",
-  color~ : @step_cad.Rgb = @step_cad.Rgb::grey(),
+  color~ : @step_cad.Rgb = @step_cad.Rgb::gray(),
 ) -> @step_cad.SceneNode {
   let outer = circle_arc_segments(outer_diam_mm)
   let shape = if inner_diam_mm > 0.0 {
@@ -184,7 +184,7 @@ pub fn centered_extruded_profile_node(
   height_mm : Double,
   holes~ : Array[Array[(Double, Double)]] = [],
   name~ : String = "extrusion",
-  color~ : @step_cad.Rgb = @step_cad.Rgb::grey(),
+  color~ : @step_cad.Rgb = @step_cad.Rgb::gray(),
 ) -> @step_cad.SceneNode {
   @step_cad.ExtrudedProfile::new(outer, height_mm, holes~)
   .with_name(name)

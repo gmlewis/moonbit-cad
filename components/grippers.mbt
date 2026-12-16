@@ -7,7 +7,7 @@
 ///
 /// The base is a solid block with a fixed finger on one side and a sliding
 /// finger on the other.  The moving finger is a child link on a prismatic
-/// joint; drive it with the `"<name>_jaw"` joint position (metres).
+/// joint; drive it with the `"<name>_jaw"` joint position (meters).
 ///
 /// Layout (local frame):
 /// - `mount` is on the rear face at `Z = 0`, normal `+Z`.
@@ -28,7 +28,7 @@ pub fn parallel_gripper(
   effort_n~ : Double = 20.0,
   velocity_mps~ : Double = 0.05,
   density~ : @urdf.Density = @urdf.Density::aluminum_6061(),
-  color~ : @step_cad.Rgb = @step_cad.Rgb::grey(),
+  color~ : @step_cad.Rgb = @step_cad.Rgb::gray(),
 ) -> @cad.Component {
   let half_open = opening_mm / 2.0
   let mm_per_m = 1000.0
@@ -198,7 +198,7 @@ pub fn lead_screw_gripper(
   detail~ : @step_common.DetailLevel = @step_common.DetailLevel::Simplified,
   threads? : @step_common.ThreadRepresentation,
   density~ : @urdf.Density = @urdf.Density::aluminum_6061(),
-  color~ : @step_cad.Rgb = @step_cad.Rgb::grey(),
+  color~ : @step_cad.Rgb = @step_cad.Rgb::gray(),
 ) -> @cad.Component {
   // Units and layout constants.
   let mm_per_m = 1000.0

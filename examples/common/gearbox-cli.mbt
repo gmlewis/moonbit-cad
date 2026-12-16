@@ -22,21 +22,21 @@ pub(all) struct GearboxConfig {
   cycloid_lobes : String
   /// Comma-separated phased cycloidal disk counts per cycloidal stage (1, 2 at 180 deg, or 3 at 120 deg).
   cycloid_disks : String
-  /// Comma-separated cycloidal ring pin-circle radii per stage, in millimetres.
+  /// Comma-separated cycloidal ring pin-circle radii per stage, in millimeters.
   cycloid_radius : String
-  /// Comma-separated cycloidal eccentricities per stage, in millimetres.
+  /// Comma-separated cycloidal eccentricities per stage, in millimeters.
   cycloid_eccentricity : String
   /// Comma-separated harmonic flexspline tooth counts per stage (even, >= 30).
   harmonic_teeth : String
-  /// Comma-separated harmonic gear modules per stage, in millimetres.
+  /// Comma-separated harmonic gear modules per stage, in millimeters.
   harmonic_module : String
-  /// Comma-separated harmonic flexspline cup lengths per stage, in millimetres.
+  /// Comma-separated harmonic flexspline cup lengths per stage, in millimeters.
   harmonic_cup_length : String
   /// BLDC preset name (`5010_360kv`, `5008_335kv`, `5208_180kv`, `5065_270kv`, `6354_190kv`); empty means use the configured motor source.
   preset : String
   /// Motor geometry source: `a12` (measured A12 8318 100KV + housing), `preset` (compact preset), or `brushless`.
   motor_source : String
-  /// Comma-separated gear modules per stage, in millimetres.
+  /// Comma-separated gear modules per stage, in millimeters.
   modules : String
   /// Comma-separated sun gear tooth counts per stage.
   sun_teeth : String
@@ -44,31 +44,31 @@ pub(all) struct GearboxConfig {
   planet_teeth : String
   /// Comma-separated planet gear counts per stage.
   num_planets : String
-  /// Comma-separated gear face widths per stage, in millimetres.
+  /// Comma-separated gear face widths per stage, in millimeters.
   gear_lengths : String
   /// Comma-separated herringbone elbow (helix reversal) counts per stage; 0 means straight gears.
   num_elbows : String
-  /// Gear mesh tolerance (radial/flank printing clearance) in millimetres.
+  /// Gear mesh tolerance (radial/flank printing clearance) in millimeters.
   tolerance_mm : Double
   /// Comma-separated planet bearing designations per stage (e.g. `FR8-2RS`).
   planet_bearings : String
-  /// Minimum radial wall thickness of the casing at the integrated ring gear, in millimetres.
+  /// Minimum radial wall thickness of the casing at the integrated ring gear, in millimeters.
   casing_wall_mm : Double
-  /// Axial thickness of the bolted casing flanges, in millimetres.
+  /// Axial thickness of the bolted casing flanges, in millimeters.
   flange_thickness_mm : Double
-  /// Radial protrusion of the bolted casing flanges beyond the barrel, in millimetres.
+  /// Radial protrusion of the bolted casing flanges beyond the barrel, in millimeters.
   flange_extra_mm : Double
-  /// Planet carrier plate thickness, in millimetres.
+  /// Planet carrier plate thickness, in millimeters.
   carrier_thickness_mm : Double
-  /// Intermediate carrier/sun coupling shaft diameter, in millimetres.
+  /// Intermediate carrier/sun coupling shaft diameter, in millimeters.
   coupling_shaft_mm : Double
   /// Output bearing designation (e.g. `FR8-2RS`).
   output_bearing : String
-  /// Exposed output shaft length beyond the output hub, in millimetres (forced to 0 when the tire is fitted).
+  /// Exposed output shaft length beyond the output hub, in millimeters (forced to 0 when the tire is fitted).
   output_free_length_mm : Double
-  /// Shaft collar width, in millimetres.
+  /// Shaft collar width, in millimeters.
   collar_width_mm : Double
-  /// Shaft collar outside diameter, in millimetres.
+  /// Shaft collar outside diameter, in millimeters.
   collar_outer_mm : Double
   /// When true, omit the output bolt-circle hub.
   no_output_hub : Bool

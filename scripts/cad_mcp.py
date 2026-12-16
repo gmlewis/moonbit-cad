@@ -87,7 +87,7 @@ TOOLS = [
     {
         "name": "measure",
         "description": (
-            "Measure a STEP file's overall bounding box in millimetres with "
+            "Measure a STEP file's overall bounding box in millimeters with "
             "SolidCraft. Returns gmlewis/cad/measure@1 JSON; degrades to a tool "
             "error when SolidCraft is absent."
         ),

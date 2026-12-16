@@ -222,7 +222,7 @@ pub fn output_flange_hub(
             z_mm=mid_z,
             ry_deg=rot,
             density=@urdf.Density::steel_mild(),
-            color=@step_cad.Rgb::grey(),
+            color=@step_cad.Rgb::gray(),
           ).with_part(set_screw_part),
         )
     }

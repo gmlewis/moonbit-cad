@@ -560,7 +560,7 @@ pub fn BodyPart::imported_step(
   step_text : String,
   source~ : String = "",
   density~ : @urdf.Density = @urdf.Density::g_per_cm3(1.85),
-  color~ : @step_cad.Rgb = @step_cad.Rgb::grey(),
+  color~ : @step_cad.Rgb = @step_cad.Rgb::gray(),
   part~ : PartMeta? = None,
   x_mm~ : Double = 0.0,
   y_mm~ : Double = 0.0,

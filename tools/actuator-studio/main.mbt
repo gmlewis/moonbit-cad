@@ -2703,14 +2703,14 @@ fn main {
           @gpui.after(16UL, ANIM_TIMER_ID)
         }
       } else if event.type_ == "newPath" && event.request_id == SAVE_MBT_ID {
-        if event.cancelled || event.path == "" {
+        if event.path == "" {
           state.status = "Export canceled"
         } else {
           start_export_job(state, exe_path, "MBT", "mbt", event.path)
         }
       } else if event.type_ == "newPath" &&
         event.request_id == SAVE_CARTRIDGE_ID {
-        if event.cancelled || event.path == "" {
+        if event.path == "" {
           state.status = "Export canceled"
         } else {
           start_export_job(
@@ -2727,7 +2727,7 @@ fn main {
           event.request_id == SAVE_EXPLODED_ID ||
           event.request_id == SAVE_GEARBOX_ID
         ) {
-        if event.cancelled || event.path == "" {
+        if event.path == "" {
           state.status = "Export canceled"
         } else {
           let export_kind = if event.request_id == SAVE_GEARBOX_ID {

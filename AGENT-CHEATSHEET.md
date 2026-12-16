@@ -12,7 +12,7 @@ workspace. The three sibling repos are linked by `moon.work`:
 ## Conventions
 
 - Units: **millimeters and degrees** at the CAD boundary; URDF and glTF are
-  metres/radians (the compilers convert). Masses are kg, torques N·m.
+  meters/radians (the compilers convert). Masses are kg, torques N·m.
 - Axes: **+X forward, +Y left, +Z up**. STEP preserves Z-up; glTF viewers
   rotate the model −90° about X.
 - STEP files are authored in the flat/nominal writer. Trimming, fillets, and
@@ -36,6 +36,18 @@ workspace. The three sibling repos are linked by `moon.work`:
   .add_body(@cad.BodyPart::extruded_profile_mm("plate", points, 5.0))
   .add_body(@cad.BodyPart::imported_step("vendor_part", step_text))
   .with_part(@cad.PartMeta::new("PLATE-1", process="print", material="PLA"))
+```
+
+Imported STEP bodies query and edit their parsed repository:
+
+```moonbit
+let summary = part.imported_step_summary()          // StepSummary?
+let products = part.imported_step_products()        // PRODUCT records
+let faces = part.imported_step_planar_faces()       // FaceSet?
+let text = part.imported_step_text()                // current STEP text
+let edited = part.edit_imported_step(
+  @cad.ImportedStepEdit::SetProductName(product_id, "renamed"),
+)                                                    // Result[BodyPart, String]
 ```
 
 Mates and joints:

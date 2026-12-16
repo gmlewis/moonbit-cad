@@ -360,7 +360,7 @@ async function init() {
       usedSpecs.set(key, used);
     }
     // Match duplicate-named instances to their explode.json entry by local
-    // (STEP Z-up metres) bounding-box center, independent of traversal order.
+    // (STEP Z-up meters) bounding-box center, independent of traversal order.
     let specIdx = -1;
     if (list.length > 1 && list[0].center) {
       model.updateMatrixWorld(true);

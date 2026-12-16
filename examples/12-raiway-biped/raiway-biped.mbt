@@ -43,7 +43,7 @@ fn frame_charcoal() -> @step_cad.Rgb {
 }
 
 ///|
-fn steel_grey() -> @step_cad.Rgb {
+fn steel_gray() -> @step_cad.Rgb {
   @step_cad.Rgb::new(0.72, 0.75, 0.79)
 }
 
@@ -104,35 +104,35 @@ fn raiway_purchased(
 ///|
 /// Master parameter bundle for the RAIWAY large-wheeled bipedal robot.
 pub(all) struct RaiwayParams {
-  /// Overall standing height of the robot (wheel contact to top of torso), in millimetres.
+  /// Overall standing height of the robot (wheel contact to top of torso), in millimeters.
   total_height_mm : Double
-  /// Height of the vertical torso electronics box, in millimetres.
+  /// Height of the vertical torso electronics box, in millimeters.
   torso_height_mm : Double
-  /// Width of the torso electronics box across X, in millimetres.
+  /// Width of the torso electronics box across X, in millimeters.
   torso_width_mm : Double
-  /// Depth of the torso electronics box along Y, in millimetres.
+  /// Depth of the torso electronics box along Y, in millimeters.
   torso_depth_mm : Double
-  /// Thigh (upper leg) segment length, in millimetres.
+  /// Thigh (upper leg) segment length, in millimeters.
   thigh_len_mm : Double
-  /// Shin (lower leg) segment length, in millimetres.
+  /// Shin (lower leg) segment length, in millimeters.
   shin_len_mm : Double
-  /// Wheel radius, in millimetres.
+  /// Wheel radius, in millimeters.
   wheel_radius_mm : Double
-  /// Wheel width (tire width), in millimetres.
+  /// Wheel width (tire width), in millimeters.
   wheel_width_mm : Double
-  /// Track width between the outer faces of the left and right wheels, in millimetres.
+  /// Track width between the outer faces of the left and right wheels, in millimeters.
   track_width_mm : Double
-  /// Gear module (tooth size) of the hip/knee actuator planetary gears, in millimetres.
+  /// Gear module (tooth size) of the hip/knee actuator planetary gears, in millimeters.
   hip_gear_module_mm : Double
-  /// Gear face width (axial thickness) of the hip/knee actuator gears, in millimetres.
+  /// Gear face width (axial thickness) of the hip/knee actuator gears, in millimeters.
   hip_gear_length_mm : Double
-  /// Gear module (tooth size) of the wheel actuator planetary gears, in millimetres.
+  /// Gear module (tooth size) of the wheel actuator planetary gears, in millimeters.
   wheel_gear_module_mm : Double
-  /// Gear face width (axial thickness) of the wheel actuator gears, in millimetres.
+  /// Gear face width (axial thickness) of the wheel actuator gears, in millimeters.
   wheel_gear_length_mm : Double
   /// Number of herringbone "elbows" (helix reversals) in the print-in-place gear cartridges.
   num_elbows : Int32
-  /// Gear mesh tolerance for the print-in-place herringbone planetary gears, in millimetres.
+  /// Gear mesh tolerance for the print-in-place herringbone planetary gears, in millimeters.
   tolerance_mm : Double
   /// Level of detail used when compiling gear and actuator geometry.
   detail : @step_common.DetailLevel
@@ -236,9 +236,9 @@ pub(all) struct LegIK {
   hip_rad : Double
   /// Knee joint angle in radians; negative folds the shin forward (+X) relative to the thigh.
   knee_rad : Double
-  /// Vertical drop from the hip pivot to the wheel axle, in millimetres.
+  /// Vertical drop from the hip pivot to the wheel axle, in millimeters.
   vertical_drop_mm : Double
-  /// Horizontal offset of the knee joint from the hip pivot along X, in millimetres (negative = rearward).
+  /// Horizontal offset of the knee joint from the hip pivot along X, in millimeters (negative = rearward).
   knee_offset_x_mm : Double
 }
 
@@ -827,7 +827,7 @@ fn build_large_wheel(params : RaiwayParams, side : String) -> @cad.Component {
         3.6,
         spoke_len,
         density=@urdf.Density::steel(),
-        color=steel_grey(),
+        color=steel_gray(),
         x_mm=spoke_mid_r * @math.sin(ang_rad),
         y_mm=y_off,
         z_mm=spoke_mid_r * @math.cos(ang_rad),

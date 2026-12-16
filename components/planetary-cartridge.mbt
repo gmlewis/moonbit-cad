@@ -126,7 +126,7 @@ fn motorized_carrier(
         shaft_total,
         z_mm=shaft_total / 2.0,
         density=@urdf.Density::steel_mild(),
-        color=@step_cad.Rgb::grey(),
+        color=@step_cad.Rgb::gray(),
       ).with_part(shaft_part),
     )
   comp = comp.attach(
@@ -153,7 +153,7 @@ fn motorized_carrier(
         y_mm=-planet.z,
         z_mm=(thickness - layout.gear_length_mm - clearance) / 2.0,
         density=@urdf.Density::steel_mild(),
-        color=@step_cad.Rgb::grey(),
+        color=@step_cad.Rgb::gray(),
       ).with_part(pin_part),
     )
     comp = comp.add_mate_mm_deg(
@@ -243,7 +243,7 @@ fn motorized_sun(
           z_mm=-hub_length / 2.0,
           ry_deg=90.0,
           density=@urdf.Density::steel_mild(),
-          color=@step_cad.Rgb::grey(),
+          color=@step_cad.Rgb::gray(),
         ).with_part(set_screw_part),
       )
       .add_fastener(
@@ -801,7 +801,8 @@ pub fn motorized_stage_cartridge(
   }
 
   //
-  comp
+
+  comp.with_param("tolerance_mm", tolerance_mm.to_string())
 }
 
 ///|
@@ -855,7 +856,7 @@ fn flanged_bearing_component(
         spec.flange_thickness_mm,
         z_mm=-spec.flange_thickness_mm / 2.0,
         density=@urdf.Density::steel_mild(),
-        color=@step_cad.Rgb::grey(),
+        color=@step_cad.Rgb::gray(),
       ).with_part(part),
     )
   }
@@ -937,7 +938,7 @@ fn build_stage_sun_coupler(
         z_mm=coupler_height / 2.0,
         rx_deg=90.0,
         density=@urdf.Density::steel_mild(),
-        color=@step_cad.Rgb::grey(),
+        color=@step_cad.Rgb::gray(),
       ).with_part(set_screw_part),
     )
     .add_fastener(
@@ -968,7 +969,7 @@ fn build_stage_sun_coupler(
           12.0,
           z_mm=6.0,
           density=@urdf.Density::steel_mild(),
-          color=@step_cad.Rgb::grey(),
+          color=@step_cad.Rgb::gray(),
         ).with_part(pin_part),
       )
       .add_mate_mm_deg("base")

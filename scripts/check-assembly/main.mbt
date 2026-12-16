@@ -57,7 +57,7 @@ fn check_start_here_title(content : String) -> Array[String] {
 
 ///|
 /// Returns the `assembled_center_mm` of one exploded node rounded to
-/// micrometres, or `None` when it is absent or malformed. Every solid of a
+/// micrometers, or `None` when it is absent or malformed. Every solid of a
 /// multi-body part shares this center.
 fn exploded_center_key(item : @json.Json) -> String? {
   match item {

@@ -751,7 +751,7 @@ fn collect_explode_offsets(
 
 ///|
 fn explode_is_default_color(color : @step_cad.Rgb) -> Bool {
-  // `BodyPart` builders default to `Rgb::grey()`; treat that as "no explicit
+  // `BodyPart` builders default to `Rgb::gray()`; treat that as "no explicit
   // color" so the exploded view can apply a role palette.
   (color.r - 0.2).abs() < 1.0e-9 &&
   (color.g - 0.2).abs() < 1.0e-9 &&

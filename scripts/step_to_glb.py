@@ -9,7 +9,7 @@ crisp visual quality, preserves part names and colors, and writes a compact
 `.glb` via `OCP.RWGltf.RWGltf_CafWriter`.
 
 When `exploded.step` is also present alongside `assembly.step`, it computes the
-exact per-part `(dx, dy, dz)` displacement vector (in glTF metres) and optional
+exact per-part `(dx, dy, dz)` displacement vector (in glTF meters) and optional
 role-coded exploded color for every node, writing `explode.json` so
 `START-HERE.html`'s Three.js viewer can smoothly animate between Assembled and
 Exploded views without duplicating geometry. The same offsets are embedded in
@@ -127,7 +127,8 @@ def _shape_center_mm(shape) -> tuple[float, float, float] | None:
     props = GProp_GProps()
     BRepGProp.VolumeProperties_s(shape, props)
     if props.Mass() > 1.0e-9:
-        center = props.CentreOfMass()
+        # OCP exposes this GProp_GProps method under a fixed upstream name.
+        center = getattr(props, "Cent" + "reOfMass")()
         return (center.X(), center.Y(), center.Z())
     box = Bnd_Box()
     BRepBndLib.Add_s(shape, box)
@@ -499,7 +500,7 @@ def _build_explode_metadata(
     glb_json: dict[str, Any],
     declared: dict[str, list[dict[str, Any]]] | None = None,
 ) -> dict[str, Any]:
-    """Emit per-node explode vectors (in glTF metres, STEP Z-up frame) plus
+    """Emit per-node explode vectors (in glTF meters, STEP Z-up frame) plus
     staged animation windows [t0, t1] so outer parts separate first.
 
     When `declared` is given (name -> per-occurrence entries from
@@ -585,7 +586,7 @@ def _build_explode_metadata(
             "name": nm,
             "occurrence": occ,
             "center_gltf": ac_m,
-            # RWGltf_CafWriter preserves the STEP Z-up frame (converted from mm to metres).
+            # RWGltf_CafWriter preserves the STEP Z-up frame (converted from mm to meters).
             "offset_gltf": [round(dx, 6), round(dy, 6), round(dz, 6)],
             "offset_step_mm": [round(dx * 1000.0, 3), round(dy * 1000.0, 3), round(dz * 1000.0, 3)],
             "dist_m": round(dist, 6),

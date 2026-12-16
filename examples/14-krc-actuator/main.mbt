@@ -617,7 +617,7 @@ fn eccentric_shaft_body(
 ///|
 /// The six shoulder-bolt / output-pin centers on the 20.5 mm circle at the
 /// measured 19.1301 degree phase.
-fn output_pin_centres() -> Array[(Double, Double)] {
+fn output_pin_centers() -> Array[(Double, Double)] {
   let out : Array[(Double, Double)] = []
   for i in 0..<6 {
     let a = (19.1301 + 60.0 * i.to_double()) * @math.PI / 180.0
@@ -1205,7 +1205,7 @@ fn krc_housing_front_node() -> @step_cad.SceneNode {
     )
   }
   cavity.push(
-    cylinder_cutter("housing_front_centre", 37.33, 75.5, 88.5, 0.0, 0.0),
+    cylinder_cutter("housing_front_center", 37.33, 75.5, 88.5, 0.0, 0.0),
   )
   for i in 0..<10 {
     let adeg = 36.0 * i.to_double()
@@ -2105,9 +2105,9 @@ pub(all) struct ScrewGroup {
   through : String
   /// Number of screws in the group.
   quantity : Int32
-  /// Screw length under the head, in millimetres.
+  /// Screw length under the head, in millimeters.
   length_mm : Double
-  /// Recommended tightening torque, in newton-metres.
+  /// Recommended tightening torque, in newton-meters.
   torque_nm : Double
   /// Purchase price per screw, in US dollars.
   unit_cost_usd : Double
@@ -2938,7 +2938,7 @@ async fn main {
     notes="Print upside down with the 54 mm flange on the bed: zero supports.",
     print_bed_orient=@cad.PrintBedOrient::RotateDeg(180.0, 0.0, 0.0),
   )
-  let shoulder_seats = output_pin_centres()
+  let shoulder_seats = output_pin_centers()
   let output_bottom_cutters : Array[@step_cad.SceneNode] = []
   let output_top_cutters : Array[@step_cad.SceneNode] = []
   for i in 0..<6 {

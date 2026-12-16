@@ -585,7 +585,7 @@ async fn main {
             y_mm=sy,
             z_mm=(rear_plate_z + board_pcb_top_z) / 2.0,
             density=@urdf.Density::g_per_cm3(8.5),
-            color=@step_cad.Rgb::grey(),
+            color=@step_cad.Rgb::gray(),
           ).with_part(standoff_part),
         )
         .add_mate_mm_deg("moteus_insert_mate_\{i}", x=sx, y=sy, z=rear_plate_z)

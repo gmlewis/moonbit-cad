@@ -70,8 +70,14 @@ The `cad` package follows an **intent-based architecture**. Do not revert to eag
      is not applied twice; multiple imported STEP files per design are
      supported (the compiler merges them with disjoint entity ids). URDF,
      collision checks, and the glTF fallback use the imported solid's bounding
-     box. This
-     is placement, not a kernel: do not expect trimming or repair of imported
+     box. The imported repository also has a query/edit layer:
+     `BodyPart::imported_step_summary/products/colors/planar_faces/...` inspect
+     the entity graph, and `BodyPart::edit_imported_step` (or
+     `Component::edit_imported_step`) applies entity-level edits such as a
+     product rename, color change, point/direction update, or removal of an
+     unreferenced entity, rebuilding the body's bounding box, inertial, and
+     collision primitive. This is repository editing, not a kernel: do not
+     expect trimming, repair, healing, or topology re-authoring of imported
      geometry.
    - **Library STEP output stays kernel-free; tools may evaluate it:** the
      library's STEP writers must not invoke OCCT (`to_step_evaluated()`,

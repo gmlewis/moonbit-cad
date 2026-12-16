@@ -69,7 +69,7 @@ test "check_plan allows a compact exploded gap" {
 ///|
 test "check_plan rejects a runaway exploded gap" {
   // A one-stage gearbox that kept the two-stage output tier leaves a hundreds
-  // of millimetres empty band between the carrier and the output bearing.
+  // of millimeters empty band between the carrier and the output bearing.
   let raw =
     #|{
     #|  "schema": "gmlewis/cad/explode-plan@1",

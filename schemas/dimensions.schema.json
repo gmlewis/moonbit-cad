@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/gmlewis/moonbit-cad/schemas/dimensions.schema.json",
   "title": "gmlewis/cad dimensions document",
-  "description": "Nominal overall extents and top-view circular hole callouts measured from STEP files by `scripts/make-drawings`, written to `dimensions.json` beside the drawing sheets. The `schema` key is always first so a consumer can version-check before reading anything else. Dimensions are nominal measurements of the exported solid; geometric dimensioning and tolerancing (GD&T) remains the job of the CAD engine, not this document.",
+  "description": "Nominal overall extents and top-view circular hole callouts measured from STEP files by `scripts/make-drawings`, written to `dimensions.json` beside the drawing sheets. The `schema` key is always first so a consumer can version-check before reading anything else. Dimensions are nominal measurements of the exported solid, including any modeled print-in-place clearances baked into the geometry; those clearances are listed under `parameters` as design/process values. Geometric dimensioning and tolerancing (GD&T) remains the job of the CAD engine, not this document.",
   "type": "object",
   "additionalProperties": false,
   "required": ["schema", "units", "note", "sheets"],
@@ -19,7 +19,12 @@
     },
     "note": {
       "type": "string",
-      "description": "Human-readable scope note: nominal measurements only, no GD&T."
+      "description": "Human-readable scope note: nominal measurements including modeled print clearances, no GD&T."
+    },
+    "parameters": {
+      "type": "object",
+      "description": "Component design and build parameters from the package provenance, including modeled print-in-place gear clearances such as `tolerance_mm`; values are recorded as strings, and these are not GD&T tolerances.",
+      "additionalProperties": { "type": "string" }
     },
     "sheets": {
       "type": "array",
@@ -40,7 +45,7 @@
           },
           "overall_mm": {
             "type": "object",
-            "description": "Overall bounding-box extents of the measured STEP part, in millimetres.",
+            "description": "Overall bounding-box extents of the measured STEP part, in millimeters.",
             "additionalProperties": false,
             "required": ["x", "y", "z"],
             "properties": {
@@ -60,7 +65,7 @@
                 "diameter_mm": { "type": "number", "minimum": 0 },
                 "center_mm": {
                   "type": "array",
-                  "description": "Hole center in the top view (model X and Y), in millimetres.",
+                  "description": "Hole center in the top view (model X and Y), in millimeters.",
                   "minItems": 2,
                   "maxItems": 2,
                   "items": { "type": "number" }

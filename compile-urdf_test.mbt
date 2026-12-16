@@ -112,7 +112,7 @@ test "urdf bundle contains gltf meshes and step parts" {
 }
 
 ///|
-test "component loop constraints reach the robot in metres" {
+test "component loop constraints reach the robot in meters" {
   let comp = @cad.Component::new("base")
     .add_body(@cad.BodyPart::box_mm("base_body", 10.0, 10.0, 10.0))
     .add_loop_constraint(

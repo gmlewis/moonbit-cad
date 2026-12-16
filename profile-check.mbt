@@ -8,18 +8,18 @@ pub(all) struct HoleInfo {
   body : String
   /// Zero-based position of the hole in the profile's hole list.
   index : Int32
-  /// Center of the hole where it enters the profile, in millimetres.
+  /// Center of the hole where it enters the profile, in millimeters.
   from : (Double, Double, Double)
-  /// Center of the hole where it leaves the profile, in millimetres.
+  /// Center of the hole where it leaves the profile, in millimeters.
   to : (Double, Double, Double)
-  /// Narrowest opening of the hole, in millimetres (the bore diameter for a
+  /// Narrowest opening of the hole, in millimeters (the bore diameter for a
   /// round hole, the slot width for a slot).
   width_mm : Double
-  /// Longest opening of the hole through its center, in millimetres (equal to
+  /// Longest opening of the hole through its center, in millimeters (equal to
   /// `width_mm` for a round hole).
   length_mm : Double
   /// Thinnest wall between the hole and the profile's outer boundary, in
-  /// millimetres.
+  /// millimeters.
   wall_mm : Double
 }
 

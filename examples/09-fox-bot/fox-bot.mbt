@@ -19,31 +19,31 @@
 pub(all) struct FoxBotParams {
   /// Uniform dimension scale factor applied to the default chassis/leg sizes (unitless, clamped to >= 0.75).
   scale : Double
-  /// Chassis rail length along X in millimetres.
+  /// Chassis rail length along X in millimeters.
   chassis_len_mm : Double
-  /// Inner width between the 20x20 aluminium extrusion rails, in millimetres.
+  /// Inner width between the 20x20 aluminum extrusion rails, in millimeters.
   inner_width_mm : Double
-  /// Height of the chassis rails above the ground plane, in millimetres.
+  /// Height of the chassis rails above the ground plane, in millimeters.
   rail_z_mm : Double
-  /// Longitudinal offset of each hip axis from the chassis centre, in millimetres.
+  /// Longitudinal offset of each hip axis from the chassis center, in millimeters.
   hip_x_mm : Double
-  /// Crank arm length of the 4-bar pantograph suspension, in millimetres.
+  /// Crank arm length of the 4-bar pantograph suspension, in millimeters.
   crank_len_mm : Double
-  /// Coupler link length of the 4-bar suspension, in millimetres.
+  /// Coupler link length of the 4-bar suspension, in millimeters.
   coupler_len_mm : Double
-  /// Guide link length of the 4-bar suspension, in millimetres.
+  /// Guide link length of the 4-bar suspension, in millimeters.
   guide_len_mm : Double
-  /// Calf (lower leg) segment length in millimetres.
+  /// Calf (lower leg) segment length in millimeters.
   calf_len_mm : Double
   /// Calf link rest angle in degrees (static design angle of the lower link).
   calf_beta_deg : Double
-  /// Gear module (tooth size) of the herringbone planetary gears, in millimetres.
+  /// Gear module (tooth size) of the herringbone planetary gears, in millimeters.
   gear_module_mm : Double
-  /// Gear face width (axial thickness) of the planetary gears, in millimetres.
+  /// Gear face width (axial thickness) of the planetary gears, in millimeters.
   gear_length_mm : Double
   /// Number of herringbone "elbows" (helix reversals) in the print-in-place gear cartridge.
   num_elbows : Int32
-  /// Gear mesh tolerance for the print-in-place herringbone planetary gears, in millimetres.
+  /// Gear mesh tolerance for the print-in-place herringbone planetary gears, in millimeters.
   tolerance_mm : Double
   /// Preset stance name: `mid` (default), `crouched`, `tall`, `roll`, `pitch`, `pounce`, or `ref` (calibration pose).
   pose : String

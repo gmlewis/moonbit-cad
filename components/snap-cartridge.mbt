@@ -261,7 +261,7 @@ pub fn stepped_snap_cartridge(
     stage_comp,
     "ring-sleeve",
     name + "_bottom_ring_sleeve",
-    @step_cad.Rgb::grey(),
+    @step_cad.Rgb::gray(),
   )
   let sleeve_female = housing_snap_bot.cut_female_from(
     raw_sleeve,
@@ -478,7 +478,7 @@ pub fn wolfrom_snap_cartridge(
     stage_comp,
     "ring-fixed",
     name + "_ring_fixed",
-    @step_cad.Rgb::grey(),
+    @step_cad.Rgb::gray(),
   )
   let sun_node = snap_layer_node(
     stage_comp,

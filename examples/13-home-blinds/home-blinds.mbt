@@ -96,7 +96,7 @@ fn retainer_teal() -> @step_cad.Rgb {
 }
 
 ///|
-fn soft_grey() -> @step_cad.Rgb {
+fn soft_gray() -> @step_cad.Rgb {
   @step_cad.Rgb::new(0.76, 0.78, 0.80)
 }
 
@@ -106,7 +106,7 @@ fn alu_silver() -> @step_cad.Rgb {
 }
 
 ///|
-fn steel_grey() -> @step_cad.Rgb {
+fn steel_gray() -> @step_cad.Rgb {
   @step_cad.Rgb::new(0.58, 0.61, 0.65)
 }
 
@@ -737,7 +737,7 @@ const WHEEL_HUB_FISSURE_RADIUS_MM : Double = 5.0
 const POD_TOP_Z_MM : Double = 30.0
 
 ///|
-/// Example-local heat-set insert standard. These are modelled as plain brass
+/// Example-local heat-set insert standard. These are modeled as plain brass
 /// tubes so the example needs no library changes; the printed bosses use the
 /// matching hole diameters.
 const M3_INSERT_OD_MM : Double = 4.6
@@ -839,18 +839,18 @@ const IDLER_ARM_PLATE_BACK_X_MM : Double = -5.5
 pub(all) struct BlindsParams {
   /// Which on-hand brushless motor drives the tilter (selects the gearbox).
   motor : BlindMotorKind
-  /// Pitch diameter of the central O-ring-tired drive wheel, in millimetres.
+  /// Pitch diameter of the central O-ring-tired drive wheel, in millimeters.
   capstan_pitch_diam_mm : Double
-  /// Axial width of the drive wheel, in millimetres.
+  /// Axial width of the drive wheel, in millimeters.
   capstan_width_mm : Double
-  /// Diameter of the blind tilt cord, in millimetres.
+  /// Diameter of the blind tilt cord, in millimeters.
   cord_diam_mm : Double
   /// Total linear travel of each cord leg from one extreme of tilt to the other.
   cord_travel_mm : Double
   /// Center-to-center spacing between the two vertical cord runs in the pod,
-  /// in millimetres (defaults to `capstan_pitch_diam_mm + cord_diam_mm = 27.8`).
+  /// in millimeters (defaults to `capstan_pitch_diam_mm + cord_diam_mm = 27.8`).
   cord_leg_spacing_mm : Double
-  /// Wall thickness of the 3D-printed housing, in millimetres.
+  /// Wall thickness of the 3D-printed housing, in millimeters.
   wall_thickness_mm : Double
   /// When true, also attach a reference flat wall + 2-inch blind headrail/slat
   /// assembly with intact cords and tassels (context geometry, not in BOM).
@@ -926,7 +926,7 @@ pub fn BlindsParams::motor_od_mm(self : BlindsParams) -> Double {
 }
 
 ///|
-/// Motor output-shaft diameter in millimetres.
+/// Motor output-shaft diameter in millimeters.
 pub fn BlindsParams::motor_shaft_diam_mm(self : BlindsParams) -> Double {
   match self.motor {
     Micro3Ph => 3.0
@@ -936,7 +936,7 @@ pub fn BlindsParams::motor_shaft_diam_mm(self : BlindsParams) -> Double {
 }
 
 ///|
-/// Width of the printed pod across Y (along the wall), in millimetres.
+/// Width of the printed pod across Y (along the wall), in millimeters.
 /// Wide enough (`68.0 mm`, `Y ∈ [-34, +34]`) to house the central `Ø26 mm`
 /// drive wheel (`Y ∈ [-13, +13]`) and both `688-2RS` pinch idler rollers
 /// (`Ø16 mm` centered at `Y = ±22.5 mm`) cleanly inside the 3 mm side walls.
@@ -1064,7 +1064,7 @@ fn motor_component_name(kind : BlindMotorKind) -> String {
 }
 
 ///|
-/// Clearance between consecutive exploded-view stations, in millimetres.
+/// Clearance between consecutive exploded-view stations, in millimeters.
 let explode_gap_mm : Double = 8.0
 
 ///|
@@ -1189,7 +1189,7 @@ fn blinds_explode_offsets(p : BlindsParams) -> Map[String, Double] {
 
 ///|
 /// Places one group's stations along +X so each clears the station before it,
-/// and returns the group's exploded front face in millimetres.
+/// and returns the group's exploded front face in millimeters.
 fn lay_explode_station(
   stations : Array[(Array[String], Double, Double)],
   first_start : Double,
@@ -1686,7 +1686,7 @@ fn build_idler_spring(
       3.6,
       4.5,
       density=@urdf.Density::steel(),
-      color=steel_grey(),
+      color=steel_gray(),
       rx_deg=90.0,
     ),
   )
@@ -4715,7 +4715,7 @@ fn build_m3_hex_nut(name : String) -> @cad.Component {
       2.4,
       [circle_segments_at(3.0, 0.0, 0.0)],
       @urdf.Density::steel(),
-      steel_grey(),
+      steel_gray(),
       Some(nut_part),
     )
     |> with_translation(z=-1.2)
@@ -4951,7 +4951,7 @@ fn build_sun_clamp_hub(p : BlindsParams) -> @cad.Component {
 }
 
 ///|
-/// Adds the four modelled motor mounting screws to a motor component.
+/// Adds the four modeled motor mounting screws to a motor component.
 /// - Geared (`micro3ph`/`a2212`): M3x8 SHCS heads sit on the stator flange's
 ///   front face (`+X`) and shanks run `-X` into the chassis standoff inserts.
 /// - Direct-drive (`5010`): flush countersunk M3x12 screws enter from the
@@ -5081,7 +5081,7 @@ fn build_motor(p : BlindsParams) -> @cad.Component {
             23.5,
             12.0,
             density=@urdf.Density::steel(),
-            color=soft_grey(),
+            color=soft_gray(),
             x_mm=8.0,
             ry_deg=90.0,
           ),
@@ -5092,7 +5092,7 @@ fn build_motor(p : BlindsParams) -> @cad.Component {
             28.0,
             1.5,
             density=@urdf.Density::steel(),
-            color=soft_grey(),
+            color=soft_gray(),
             x_mm=13.25,
             ry_deg=90.0,
           ),
@@ -5104,7 +5104,7 @@ fn build_motor(p : BlindsParams) -> @cad.Component {
             3.0,
             shaft.length_mm,
             density=@urdf.Density::steel(),
-            color=steel_grey(),
+            color=steel_gray(),
             x_mm=shaft.tip_mm - shaft.length_mm / 2.0,
             ry_deg=90.0,
           ),
@@ -5202,7 +5202,7 @@ fn build_motor(p : BlindsParams) -> @cad.Component {
             3.17,
             shaft.length_mm,
             density=@urdf.Density::steel(),
-            color=steel_grey(),
+            color=steel_gray(),
             x_mm=shaft.tip_mm - shaft.length_mm / 2.0,
             ry_deg=90.0,
           ),
@@ -5299,7 +5299,7 @@ fn build_motor(p : BlindsParams) -> @cad.Component {
             4.0,
             shaft.length_mm,
             density=@urdf.Density::steel(),
-            color=steel_grey(),
+            color=steel_gray(),
             x_mm=shaft.tip_mm - shaft.length_mm / 2.0,
             ry_deg=90.0,
           ),
@@ -6249,7 +6249,7 @@ fn build_blinds_context(p : BlindsParams) -> @cad.Component {
         178.0,
         38.0,
         density=@urdf.Density::steel(),
-        color=soft_grey(),
+        color=soft_gray(),
         x_mm=ctx_x,
         y_mm=131.0,
         z_mm=131.0,

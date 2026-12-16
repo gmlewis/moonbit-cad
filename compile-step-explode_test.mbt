@@ -62,7 +62,7 @@ test "explode_offsets emits one explicit entry per node" {
 }
 
 ///|
-test "explode_offsets honours scale" {
+test "explode_offsets honors scale" {
   let comp = two_spec_assembly(
     @cad.ExplodeSpec::along_mate(distance_mm=10.0),
     @cad.ExplodeSpec::along_mate(distance_mm=20.0),

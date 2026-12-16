@@ -416,7 +416,7 @@ pub fn hub_motor_assembly(
         stator_diam_mm,
         stator_width_mm,
         density=@urdf.Density::aluminum_6061(),
-        color=@step_cad.Rgb::grey(),
+        color=@step_cad.Rgb::gray(),
       ),
     )
     .add_mate_mm_deg("axle")
@@ -427,7 +427,7 @@ pub fn hub_motor_assembly(
       @step_motion.shaft(
         stator_diam_mm * 0.3,
         stator_width_mm * 1.25,
-        color=@step_cad.Rgb::grey(),
+        color=@step_cad.Rgb::gray(),
       ),
     )
     hub = hub.add_bodies(
@@ -461,7 +461,7 @@ pub fn hub_motor_assembly(
         stator_diam_mm + 2.0,
         tire_width_mm,
         density=@urdf.Density::aluminum_6061(),
-        color=@step_cad.Rgb::grey(),
+        color=@step_cad.Rgb::gray(),
       ),
     )
     .add_body(
@@ -804,7 +804,7 @@ pub fn low_kv_bldc_motor(
         4.0,
         z_mm=-p.body_length_mm - 2.0,
         density=@urdf.Density::aluminum_6061(),
-        color=@step_cad.Rgb::grey(),
+        color=@step_cad.Rgb::gray(),
       ).with_part(stator_part),
     )
     // An on-axis rotor sensor board (for example a moteus C1 r1.2) attaches
@@ -845,7 +845,7 @@ pub fn low_kv_bldc_motor(
           z_mm=-p.body_length_mm + endbell_thickness / 2.0,
           rz_deg=theta * 180.0 / @math.PI,
           density=@urdf.Density::aluminum_6061(),
-          color=@step_cad.Rgb::grey(),
+          color=@step_cad.Rgb::gray(),
         ).with_part(stator_part),
       )
     }
@@ -965,7 +965,7 @@ pub fn low_kv_bldc_motor(
         shaft_total_len,
         z_mm=(p.shaft_length_mm - p.body_length_mm) / 2.0,
         density=@urdf.Density::steel_mild(),
-        color=@step_cad.Rgb::grey(),
+        color=@step_cad.Rgb::gray(),
       ).with_part(rotor_part),
     )
   }
@@ -992,7 +992,7 @@ pub fn low_kv_bldc_motor(
           p.body_length_mm - 9.0,
           z_mm=-p.body_length_mm / 2.0 - 2.0,
           density=@urdf.Density::steel_mild(),
-          color=@step_cad.Rgb::grey(),
+          color=@step_cad.Rgb::gray(),
         ).with_part(rotor_part),
       )
   }
@@ -1304,7 +1304,7 @@ pub fn sun_clamp_hub(
         z_mm=-length_mm / 2.0,
         ry_deg=90.0,
         density=@urdf.Density::steel_mild(),
-        color=@step_cad.Rgb::grey(),
+        color=@step_cad.Rgb::gray(),
       ).with_part(screw_part),
     )
     .add_mate_mm_deg("top")
@@ -1928,7 +1928,7 @@ pub fn planetary_bldc_actuator(
         z_mm=gear_length_mm / 2.0,
         rz_deg=ang_deg,
         density=@urdf.Density::petg(),
-        color=@step_cad.Rgb::grey(),
+        color=@step_cad.Rgb::gray(),
       ),
       node: lug_node,
     }
@@ -2985,7 +2985,7 @@ pub fn planetary_bldc_actuator(
         z_mm=gear_length_mm / 2.0,
         rz_deg=ang_deg,
         density=@urdf.Density::petg(),
-        color=@step_cad.Rgb::grey(),
+        color=@step_cad.Rgb::gray(),
       )
       let lug_assigned : @cad.BodyPart = match s2_ring_part {
         Some(pm) => lug.with_part(pm)
@@ -3313,7 +3313,7 @@ pub fn planetary_actuator_cartridge(
         z_mm=gear_length_mm / 2.0,
         rz_deg=ang_deg,
         density=@urdf.Density::petg(),
-        color=@step_cad.Rgb::grey(),
+        color=@step_cad.Rgb::gray(),
       ),
       node: lug_node,
     }
@@ -3461,7 +3461,7 @@ fn ramped_ring_key_node(
   //
   prof
   .with_name(name)
-  .with_color(@step_cad.Rgb::grey())
+  .with_color(@step_cad.Rgb::gray())
   .rotate_x(90.0)
   .rotate_z(ang_deg)
   .translate(x=-half_w * @math.sin(rad), y=half_w * @math.cos(rad))

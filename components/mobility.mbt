@@ -76,7 +76,7 @@ pub fn box_tube_strut(
   length_mm~ : Double,
   wall_mm~ : Double = 3.0,
   density~ : @urdf.Density = @urdf.Density::aluminum_6061(),
-  color~ : @step_cad.Rgb = @step_cad.Rgb::grey(),
+  color~ : @step_cad.Rgb = @step_cad.Rgb::gray(),
 ) -> @cad.Component {
   let outer = @step_cad.Profile2D::centered_rect(width_mm, height_mm)
   let inner = @step_cad.Profile2D::centered_rect(
@@ -126,7 +126,7 @@ pub fn robot_leg_segment(
   distal_cup_offset_mm~ : Double = 0.0,
   detail~ : @step_common.DetailLevel = @step_common.DetailLevel::Simplified,
   density~ : @urdf.Density = @urdf.Density::carbon_fiber(),
-  color~ : @step_cad.Rgb = @step_cad.Rgb::grey(),
+  color~ : @step_cad.Rgb = @step_cad.Rgb::gray(),
 ) -> @cad.Component {
   let part = fabricated_part(
     "LEG-\{length_mm}",
@@ -910,7 +910,7 @@ pub fn suspension_fork_module(
         18.0,
         z_mm=fork_length_mm,
         density~,
-        color=@step_cad.Rgb::grey(),
+        color=@step_cad.Rgb::gray(),
       ).with_part(crown_part),
     )
     .add_body(
@@ -921,7 +921,7 @@ pub fn suspension_fork_module(
         y_mm=-half_span,
         z_mm=fork_length_mm / 2.0,
         density~,
-        color=@step_cad.Rgb::grey(),
+        color=@step_cad.Rgb::gray(),
       ).with_part(
         @cad.PartMeta::new(
           "FORK-LEG",
@@ -941,7 +941,7 @@ pub fn suspension_fork_module(
         y_mm=half_span,
         z_mm=fork_length_mm / 2.0,
         density~,
-        color=@step_cad.Rgb::grey(),
+        color=@step_cad.Rgb::gray(),
       ).with_part(
         @cad.PartMeta::new(
           "FORK-LEG",
@@ -999,7 +999,7 @@ pub fn suspension_fork_module(
         y_mm=-half_span,
         z_mm=12.0,
         density~,
-        color=@step_cad.Rgb::grey(),
+        color=@step_cad.Rgb::gray(),
       ).with_part(dropout_part),
     )
     .add_body(
@@ -1011,7 +1011,7 @@ pub fn suspension_fork_module(
         y_mm=half_span,
         z_mm=12.0,
         density~,
-        color=@step_cad.Rgb::grey(),
+        color=@step_cad.Rgb::gray(),
       ).with_part(dropout_part),
     )
   fork = fork.attach(
@@ -1183,7 +1183,7 @@ pub fn actuator_pod_geometry(
         gear_length_mm + 12.0,
         z_mm=gear_length_mm / 2.0,
         density=@urdf.Density::carbon_fiber(),
-        color=@step_cad.Rgb::grey(),
+        color=@step_cad.Rgb::gray(),
       ).with_part(housing_part),
     )
     .add_body(
@@ -1338,7 +1338,7 @@ pub fn caster_fork_assembly(
         z_mm=fork_length_mm / 2.0,
         centered=true,
         density=@urdf.Density::aluminum_6061(),
-        color=@step_cad.Rgb::grey(),
+        color=@step_cad.Rgb::gray(),
       ).with_part(plate_part),
     )
     .add_body(
@@ -1351,7 +1351,7 @@ pub fn caster_fork_assembly(
         z_mm=fork_length_mm / 2.0,
         centered=true,
         density=@urdf.Density::aluminum_6061(),
-        color=@step_cad.Rgb::grey(),
+        color=@step_cad.Rgb::gray(),
       ).with_part(plate_part),
     )
     .add_body(
@@ -1363,7 +1363,7 @@ pub fn caster_fork_assembly(
         z_mm=fork_length_mm + 24.0,
         centered=true,
         density=@urdf.Density::aluminum_6061(),
-        color=@step_cad.Rgb::grey(),
+        color=@step_cad.Rgb::gray(),
       ).with_part(plate_part),
     )
     .add_mate_mm_deg("steering_axis", z=fork_length_mm + 16.0)

@@ -31,7 +31,7 @@ fn add_scooter_printable_bodies(
       z_mm=frame_z + 25.0,
       centered=true,
       density=@urdf.Density::petg(),
-      color=@step_cad.Rgb::grey(),
+      color=@step_cad.Rgb::gray(),
     ).with_part(mobility_fab("WC-DECK", "Foot deck", "PETG", 18.0)),
   )
   out = out.add_body(
@@ -266,7 +266,7 @@ async fn main {
       "joystick_mount",
       x=wheelbase * 0.20,
       y=-150.0,
-      // The left armrest top is 20 mm above its centreline.
+      // The left armrest top is 20 mm above its centerline.
       z=seat_height + 140.0,
     )
     .attach(

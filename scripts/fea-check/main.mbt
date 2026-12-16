@@ -7,7 +7,7 @@
 /// - force: newtons (N)
 /// - stress: megapascals (MPa == N/mm^2)
 /// - density: tonnes per cubic millimeter (1 kg/m^3 == 1e-12 tonne/mm^3)
-/// - torque: newton-metres (N*m) in JSON input, converted to N*mm (* 1000)
+/// - torque: newton-meters (N*m) in JSON input, converted to N*mm (* 1000)
 ///
 /// Usage:
 ///   moon run scripts/fea-check -- <package-dir-or-load-cases.json> \

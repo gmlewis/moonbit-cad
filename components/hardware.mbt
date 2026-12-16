@@ -734,7 +734,7 @@ pub fn flange_plate(
   bolt_circle_mm~ : Double = 44.0,
   bolt_diam_mm~ : Double = 4.2,
   density~ : @urdf.Density = @urdf.Density::aluminum_6061(),
-  color~ : @step_cad.Rgb = @step_cad.Rgb::grey(),
+  color~ : @step_cad.Rgb = @step_cad.Rgb::gray(),
 ) -> @cad.Component {
   // Exact line/arc loops: the rim and every hole are true cylindrical
   // surfaces, not 48- or 64-sided polygon approximations.
@@ -805,7 +805,7 @@ pub fn l_bracket(
   hole_diam_mm~ : Double = 5.0,
   wall_hole_diam_mm~ : Double = 22.5,
   density~ : @urdf.Density = @urdf.Density::aluminum_6061(),
-  color~ : @step_cad.Rgb = @step_cad.Rgb::grey(),
+  color~ : @step_cad.Rgb = @step_cad.Rgb::gray(),
 ) -> @cad.Component {
   let wall_z = leg_b_mm * 0.6
   let upright_center_z = (thickness_mm + leg_b_mm) / 2.0
@@ -897,7 +897,7 @@ pub fn u_bracket(
   width_mm~ : Double = 36.0,
   thickness_mm~ : Double = 5.0,
   density~ : @urdf.Density = @urdf.Density::aluminum_6061(),
-  color~ : @step_cad.Rgb = @step_cad.Rgb::grey(),
+  color~ : @step_cad.Rgb = @step_cad.Rgb::gray(),
 ) -> @cad.Component {
   let half_span = (inner_span_mm + thickness_mm) / 2.0
   let part = fabricated_part(
@@ -1143,7 +1143,7 @@ pub fn shaft_collar(
   style~ : String = "clamp",
   thread_size~ : @step_standards.MetricSize = @step_standards.M3,
 ) -> @cad.Component {
-  let color = @step_cad.Rgb::grey()
+  let color = @step_cad.Rgb::gray()
   let step_comp = if style == "set_screw" {
     expect_step(
       "set-screw shaft collar",

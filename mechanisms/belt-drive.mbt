@@ -63,7 +63,7 @@ pub fn belt_drive(
     driven_geom.pitch_diameter_mm,
     center_distance_mm,
   )
-  // Standard closed GT2 loops come in even millimetre lengths.
+  // Standard closed GT2 loops come in even millimeter lengths.
   let belt_len = (pitch_length / 2.0).round() * 2.0
   let belt_pn = "GT2-" +
     belt_len.to_int().to_string() +

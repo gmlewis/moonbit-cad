@@ -784,7 +784,7 @@ pub fn Component::control_params_header(
   // robot_joint_constants layout and all symbols above are unchanged.
   let poses = self.lqr_poses(joint_positions~)
   out = out +
-    "\n/* Height-scheduled LQR operating points (com heights above ground, metres). */\n"
+    "\n/* Height-scheduled LQR operating points (com heights above ground, meters). */\n"
   out = out +
     "#define ROBOT_LQR_POSE_COUNT " +
     poses.length().to_string() +

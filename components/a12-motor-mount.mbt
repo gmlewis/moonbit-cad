@@ -395,7 +395,7 @@ fn build_a12_rotor_adapter(
           12.0,
           z_mm=6.0,
           density=@urdf.Density::steel_mild(),
-          color=@step_cad.Rgb::grey(),
+          color=@step_cad.Rgb::gray(),
         ).with_part(pin_part),
       )
       .add_mate_mm_deg("base")

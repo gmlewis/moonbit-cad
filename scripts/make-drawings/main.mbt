@@ -7,7 +7,8 @@
 ///   (near-orthographic cameras at a large distance),
 /// * composes an A3 drawing sheet as SVG with a title block, part data,
 ///   print settings, nominal overall dimensions, and top-view hole callouts,
-/// * writes the measured extents and hole callouts to `dimensions.json`
+/// * writes the measured extents, hole callouts, and component parameters
+///   (such as modeled print-in-place gear clearance) to `dimensions.json`
 ///   (`gmlewis/cad/dimensions@1`; GD&T remains with the CAD engine), and
 /// * converts the sheet to PDF when VectorCraft or Inkscape is available.
 ///
@@ -212,6 +213,30 @@ async fn read_csv(path : String) -> Array[Map[String, String]] {
   }
   let text = @fs.read_file(path).text() catch { _ => return [] }
   parse_csv_rows(text)
+}
+
+///|
+/// Component parameters recorded in the package's `provenance.json`, such as
+/// the modeled print-in-place gear clearance `tolerance_mm`.
+async fn read_parameters(package_dir : String) -> Map[String, String] {
+  let params : Map[String, String] = Map([])
+  let path = package_dir + "/provenance.json"
+  if !is_regular_file(path) {
+    return params
+  }
+  let text = @fs.read_file(path).text() catch { _ => return params }
+  let data = @json.parse(text) catch { _ => return params }
+  match json_field(Some(data), "parameters") {
+    Some(Object(obj)) =>
+      obj.each(fn(k, v) {
+        match v {
+          String(s) => params.set(k, s)
+          _ => ()
+        }
+      })
+    _ => ()
+  }
+  params
 }
 
 ///|
@@ -712,6 +737,7 @@ fn sheet_svg(
   settings : Map[String, String]?,
   views : Map[String, Array[Array[(Double, Double)]]],
   dimensions~ : SheetDimensions? = None,
+  parameters~ : Map[String, String] = Map([]),
 ) -> String {
   let view_defs : Array[(String, String, (Double, Double, Double, Double))] = [
     ("front", "FRONT (XZ)", (16.0, 16.0, 188.0, 104.0)),
@@ -883,6 +909,13 @@ fn sheet_svg(
     }
     None => ()
   }
+  match parameters.get("tolerance_mm") {
+    Some(v) =>
+      notes.push(
+        "Modeled print-in-place gear clearance (tolerance_mm): \{v} mm; baked into nominal geometry, not GD&T.",
+      )
+    None => ()
+  }
   match dimensions {
     Some(dim) => {
       notes.push(
@@ -1021,6 +1054,7 @@ async fn main {
     }
   }
 
+  let parameters = read_parameters(package_dir)
   let bom : Map[String, Map[String, String]] = Map([])
   for row in read_csv(package_dir + "/bom.csv") {
     match row.get("part_number") {
@@ -1182,6 +1216,7 @@ async fn main {
       settings,
       views,
       dimensions=Some(sheet_dimensions),
+      parameters~,
     )
     let svg_name = link + ".svg"
     let svg_path = out_dir + "/" + svg_name
@@ -1244,7 +1279,7 @@ async fn main {
   }
   index.push("")
   index.push(
-    "Orthographic views are exported from the STEP model; sheets are A3, units mm, not to scale.  Nominal overall dimensions and top-view hole callouts are in `dimensions.json`; GD&T tolerances remain with the CAD engine.  The four DXF views for each sheet are in `dxf/`.",
+    "Orthographic views are exported from the STEP model; sheets are A3, units mm, not to scale.  Nominal overall dimensions, top-view hole callouts, and component parameters such as modeled print-in-place clearances are in `dimensions.json`; GD&T tolerances remain with the CAD engine.  The four DXF views for each sheet are in `dxf/`.",
   )
   @fs.write_file(
     out_dir + "/index.md",
@@ -1259,7 +1294,7 @@ async fn main {
   }
   @fs.write_file(
     out_dir + "/dimensions.json",
-    dimensions_json(rows),
+    dimensions_json(rows, parameters~),
     create_mode=CreateOrTruncate,
   ) catch {
     err => {
@@ -1474,14 +1509,33 @@ fn holes_from_circles(
 
 ///|
 /// The package-level `dimensions.json` document, schema-tagged first.
-fn dimensions_json(rows : Array[SheetRow]) -> String {
+fn dimensions_json(
+  rows : Array[SheetRow],
+  parameters~ : Map[String, String] = Map([]),
+) -> String {
   let sb = StringBuilder()
   sb.write_string("{\n")
   sb.write_string("  \"schema\": \"gmlewis/cad/dimensions@1\",\n")
   sb.write_string("  \"units\": \"mm\",\n")
   sb.write_string(
-    "  \"note\": \"Nominal overall extents and top-view circular hole callouts measured from the STEP model; GD&T tolerances remain with the CAD engine.\",\n",
+    "  \"note\": \"Nominal overall extents and top-view circular hole callouts measured from the STEP model, including modeled print-in-place clearances baked into nominal geometry; GD&T tolerances remain with the CAD engine.\",\n",
   )
+  if !parameters.is_empty() {
+    let keys : Array[String] = []
+    parameters.each(fn(k, _) { keys.push(k) })
+    keys.sort()
+    sb.write_string("  \"parameters\": {\n")
+    for idx in 0..<keys.length() {
+      let k = keys[idx]
+      let v = parameters.get(k).unwrap_or("")
+      sb.write_string("    \"\{json_escape(k)}\": \"\{json_escape(v)}\"")
+      if idx + 1 < keys.length() {
+        sb.write_string(",")
+      }
+      sb.write_string("\n")
+    }
+    sb.write_string("  },\n")
+  }
   sb.write_string("  \"sheets\": [")
   if rows.is_empty() {
     sb.write_string("]\n}\n")

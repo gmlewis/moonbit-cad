@@ -47,7 +47,7 @@ fn dark_matte() -> @step_cad.Rgb {
 }
 
 ///|
-fn steel_grey() -> @step_cad.Rgb {
+fn steel_gray() -> @step_cad.Rgb {
   @step_cad.Rgb::new(0.74, 0.76, 0.79)
 }
 
@@ -100,27 +100,27 @@ fn wbr_purchased(
 pub(all) struct WbrParams {
   /// Uniform dimension scale factor applied to the default body/link sizes (clamped to 0.65-2.0; unitless).
   scale : Double
-  /// Main chassis body length along X in millimetres.
+  /// Main chassis body length along X in millimeters.
   body_len_mm : Double
-  /// Main chassis body width along Y in millimetres.
+  /// Main chassis body width along Y in millimeters.
   body_width_mm : Double
-  /// Main chassis body height along Z in millimetres.
+  /// Main chassis body height along Z in millimeters.
   body_height_mm : Double
-  /// Crank arm length of the 4-bar leg linkage, in millimetres.
+  /// Crank arm length of the 4-bar leg linkage, in millimeters.
   crank_len_mm : Double
-  /// Coupler link length of the 4-bar leg linkage, in millimetres.
+  /// Coupler link length of the 4-bar leg linkage, in millimeters.
   coupler_len_mm : Double
-  /// Guide link length of the 4-bar leg linkage, in millimetres.
+  /// Guide link length of the 4-bar leg linkage, in millimeters.
   guide_len_mm : Double
-  /// Calf (lower leg) segment length in millimetres.
+  /// Calf (lower leg) segment length in millimeters.
   calf_len_mm : Double
-  /// Wheel diameter in millimetres.
+  /// Wheel diameter in millimeters.
   wheel_diam_mm : Double
-  /// Wheel width (tire width) in millimetres.
+  /// Wheel width (tire width) in millimeters.
   wheel_width_mm : Double
-  /// Gear module (tooth size) of the herringbone planetary gears, in millimetres.
+  /// Gear module (tooth size) of the herringbone planetary gears, in millimeters.
   gear_module_mm : Double
-  /// Gear face width (axial thickness) of the planetary gears, in millimetres.
+  /// Gear face width (axial thickness) of the planetary gears, in millimeters.
   gear_length_mm : Double
   /// Number of teeth on the sun gear.
   sun_teeth : Int32
@@ -130,7 +130,7 @@ pub(all) struct WbrParams {
   planet_count : Int32
   /// Number of herringbone "elbows" (helix reversals) in the print-in-place gear cartridge.
   num_elbows : Int32
-  /// Gear mesh tolerance for the print-in-place herringbone planetary gears, in millimetres.
+  /// Gear mesh tolerance for the print-in-place herringbone planetary gears, in millimeters.
   tolerance_mm : Double
   /// Level of detail used when tessellating/compiling gear features.
   detail : @step_common.DetailLevel
@@ -879,7 +879,7 @@ fn build_a12_planetary_actuator(
         bearing.width_mm,
         z_mm=dims.cap_z0 + 5.0,
         density=@urdf.Density::steel_mild(),
-        color=steel_grey(),
+        color=steel_gray(),
       ).with_part(bearing_part),
     )
     // Output steel shaft (carrier -> through structural wall/calf -> output hub)
@@ -890,7 +890,7 @@ fn build_a12_planetary_actuator(
         26.0 + hub_offset_mm,
         z_mm=dims.carrier_z0 + (26.0 + hub_offset_mm) / 2.0,
         density=@urdf.Density::steel_mild(),
-        color=steel_grey(),
+        color=steel_gray(),
       ).with_part(shaft_part),
     )
     // Output flange hub seated cleanly outboard of wall/calf plate
@@ -947,7 +947,7 @@ fn build_a12_planetary_actuator(
           y_mm=py,
           z_mm=dims.gear_z0 + params.gear_length_mm / 2.0,
           density=@urdf.Density::steel_mild(),
-          color=steel_grey(),
+          color=steel_gray(),
         ).with_part(bearing_part),
       )
       .add_body(
@@ -959,7 +959,7 @@ fn build_a12_planetary_actuator(
           y_mm=py,
           z_mm=dims.gear_z0 + (params.gear_length_mm + 9.0) / 2.0,
           density=@urdf.Density::steel_mild(),
-          color=steel_grey(),
+          color=steel_gray(),
         ).with_part(pin_part),
       )
   }
@@ -992,7 +992,7 @@ fn build_a12_planetary_actuator(
           y_mm=bolt_r * @math.sin(a),
           z_mm=dims.total_len_mm + 2.0,
           density=@urdf.Density::steel_mild(),
-          color=steel_grey(),
+          color=steel_gray(),
         ).with_part(screw_part),
       )
     }
@@ -1470,7 +1470,7 @@ pub fn build_wbr(
           z_mm=cz,
           rx_deg=90.0,
           density=@urdf.Density::steel_mild(),
-          color=steel_grey(),
+          color=steel_gray(),
         ).with_part(bearing_part),
       )
       .add_body(
@@ -1483,7 +1483,7 @@ pub fn build_wbr(
           z_mm=cz,
           rx_deg=90.0,
           density=@urdf.Density::steel_mild(),
-          color=steel_grey(),
+          color=steel_gray(),
         ).with_part(pin_part),
       )
 
@@ -1530,7 +1530,7 @@ pub fn build_wbr(
           x_mm=-params.crank_len_mm,
           rx_deg=90.0,
           density=@urdf.Density::steel_mild(),
-          color=steel_grey(),
+          color=steel_gray(),
         ).with_part(bearing_part),
       )
       .add_body(
@@ -1542,7 +1542,7 @@ pub fn build_wbr(
           y_mm=sign * ((calf_t + 3.0) / 2.0),
           rx_deg=90.0,
           density=@urdf.Density::steel_mild(),
-          color=steel_grey(),
+          color=steel_gray(),
         ).with_part(pin_part),
       )
       .add_mate_mm_deg("hip_pivot", axis=(0.0, 1.0, 0.0))
@@ -1610,7 +1610,7 @@ pub fn build_wbr(
           y_mm=-sign * ((link_t + 3.0) / 2.0),
           rx_deg=90.0,
           density=@urdf.Density::steel_mild(),
-          color=steel_grey(),
+          color=steel_gray(),
         ).with_part(pin_part),
       )
       .add_mate_mm_deg("knee_pivot", axis=(0.0, 1.0, 0.0))
@@ -1704,7 +1704,7 @@ pub fn build_wbr(
           x_mm=params.guide_len_mm,
           rx_deg=90.0,
           density=@urdf.Density::steel_mild(),
-          color=steel_grey(),
+          color=steel_gray(),
         ).with_part(bearing_part),
       )
       .add_mate_mm_deg("guide_pivot_c", axis=(0.0, 1.0, 0.0))

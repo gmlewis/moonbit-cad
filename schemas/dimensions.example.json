@@ -1,7 +1,10 @@
 {
   "schema": "gmlewis/cad/dimensions@1",
   "units": "mm",
-  "note": "Nominal overall extents and top-view circular hole callouts measured from the STEP model; GD&T tolerances remain with the CAD engine.",
+  "note": "Nominal overall extents and top-view circular hole callouts measured from the STEP model, including modeled print-in-place clearances baked into nominal geometry; GD&T tolerances remain with the CAD engine.",
+  "parameters": {
+    "tolerance_mm": "0.002"
+  },
   "sheets": [
     {
       "link": "base_flange",

@@ -121,6 +121,16 @@ B-Rep file that any STEP viewer or CAD tool opens. Replace the body with
 `cylinder_mm`, `extruded_sketch_mm`, `imported_step`, or a component from
 `gmlewis/cad/components`, and attach parts under named mates to grow the model.
 
+Imported vendor STEP bodies also expose a query/edit layer over their parsed
+repository: `imported_step_summary`, `imported_step_products`,
+`imported_step_colors`, `imported_step_planar_faces`, and
+`imported_step_text` inspect the entities, while `edit_imported_step` (on a
+`BodyPart`, or named on a `Component`) renames a product, changes a color or
+point/direction, or removes an unreferenced entity and recomputes the body's
+bounding box, mass properties, and collision primitive. These are
+repository-level edits; trimming, healing, and topology repair remain CAD
+engine work.
+
 Rather not type it out? Copy the [starter project](templates/starter/): the same
 registry dependency, a small project of its own with `--help`, `-o` and
 `--inspect-json`, and one file to edit.
@@ -237,11 +247,11 @@ plus inertia), named mates, child attachments and joints, and purchasing
 metadata (`PartMeta`, fasteners, fits, ports, actuator/sensor/PCB specs,
 wiring and control bindings). `JointSpec::merge_rigid()` folds a child's bodies
 into the parent link; the other joint types emit kinematic URDF joints. A
-`BodyPart` keeps the millimeter/degree CAD solid and the metre/radian inertia
+`BodyPart` keeps the millimeter/degree CAD solid and the meter/radian inertia
 together so they cannot drift.
 
 - CAD (`@step_cad`): millimeters, degrees (`R = Rz * Ry * Rx`).
-- URDF (`@urdf`): metres, radians, inertia in `kg·m²`.
+- URDF (`@urdf`): meters, radians, inertia in `kg·m²`.
 - URDF primitives are centered on their frame; the `centered_*` bridges keep the
   CAD primitives centered too.
 
@@ -266,7 +276,7 @@ the layer boundaries.
 | `moon run scripts/validate-step -- --no-mesh <file.step>` | STEP topology and OCCT `checkshape`; omit `--no-mesh` for tessellation. |
 | `moon run scripts/validate-urdf -- --check-meshes <file.urdf>` | URDF structural and mesh checks. |
 | `scripts/check_interferences.py --parts-dir <dir>` | OCCT solid-solid interference. |
-| `moon run scripts/make-drawings -- build/<n>` | A3 drawing sheets with nominal dimensions, top-view hole callouts, and `dimensions.json`; GD&T stays with the CAD engine. |
+| `moon run scripts/make-drawings -- build/<n>` | A3 drawing sheets with nominal dimensions, top-view hole callouts, and `dimensions.json` including modeled print clearances and component parameters; GD&T stays with the CAD engine. |
 | `python3 scripts/cad_mcp.py` | Stdio MCP server exposing `inspect`, `export_step`, `measure`, `validate`, and `snapshot` over the CLI; missing OCCT or SolidCraft returns a tool error. |
 | `moon run scripts/fea-check -- build/<n>` | Optional gmsh/CalculiX structural check. |
 | `./view-md.sh <file.md>` | Render Markdown to a self-contained HTML page. |

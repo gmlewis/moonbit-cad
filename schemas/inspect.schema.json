@@ -60,7 +60,7 @@
     "total_mass_kg": { "type": "number" },
     "com_m": {
       "type": "array",
-      "description": "Center of mass in metres, in the default pose: [x, y, z].",
+      "description": "Center of mass in meters, in the default pose: [x, y, z].",
       "items": { "type": "number" },
       "minItems": 3,
       "maxItems": 3
@@ -76,7 +76,7 @@
       }
     },
     "world_bbox_mm": {
-      "description": "World bounding box in millimetres as [xmin, ymin, zmin, xmax, ymax, zmax]; null when the design is empty.",
+      "description": "World bounding box in millimeters as [xmin, ymin, zmin, xmax, ymax, zmax]; null when the design is empty.",
       "oneOf": [
         {
           "type": "array",
@@ -124,7 +124,7 @@
           "parent": { "type": "string" },
           "child": { "type": "string" },
           "lower": {
-            "description": "Lower limit in the joint's own units (radians or millimetres); null when the joint is unbounded or fixed.",
+            "description": "Lower limit in the joint's own units (radians or millimeters); null when the joint is unbounded or fixed.",
             "type": ["number", "null"]
           },
           "upper": {
@@ -182,7 +182,7 @@
             "description": "Manufacturing process recorded for the part, e.g. print or cnc."
           },
           "bbox_mm": {
-            "description": "Part bounding box in millimetres as [x, y, z]; null when the part has no measurable solid.",
+            "description": "Part bounding box in millimeters as [x, y, z]; null when the part has no measurable solid.",
             "oneOf": [
               {
                 "type": "array",

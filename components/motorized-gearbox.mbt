@@ -917,6 +917,7 @@ pub fn motorized_gearbox(
     )
     .with_param("preset", p.name)
     .with_param("stages", stage_count.to_string())
+    .with_param("tolerance_mm", tolerance_mm.to_string())
     .with_param("casing_outer_diam_mm", (casing_outer * 2.0).to_string())
     .with_param("flange_outer_diam_mm", (flange_outer_radius * 2.0).to_string())
     .with_param("casing_bolt_circle_mm", (casing_bolt_radius * 2.0).to_string())

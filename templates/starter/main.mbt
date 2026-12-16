@@ -2,8 +2,7 @@
 /// cad-starter: the smallest standalone project on `gmlewis/cad`, from the
 /// registry. It builds a chamfered plate with four bolt holes and one central
 /// bore, plus a spacer on that bore through a named mate; edit
-/// `plate_and_spacer` first. Every model here is a theoretical design: nothing
-/// has been fabricated, assembled, or physically validated.
+/// `plate_and_spacer` first.
 
 ///|
 /// What `--help` prints; the parser and the help text live side by side.
@@ -20,7 +19,7 @@ let help_text : String =
   #|  -h, --help        print this help
 
 ///|
-/// A circle as a closed polygon of `segs` points, in millimetres.
+/// A circle as a closed polygon of `segs` points, in millimeters.
 fn circle_mm(
   cx : Double,
   cy : Double,

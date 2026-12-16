@@ -189,3 +189,35 @@ test "sheet_svg renders views, title block, and notes" {
   assert_true(svg.contains("Print orientation: flat on Z=0."))
   assert_true(svg.contains("Layer height: 0.20 mm.  Infill: 25%."))
 }
+
+///|
+test "dimensions_json records component parameters including tolerance_mm" {
+  let row : SheetRow = {
+    sheet: 1,
+    link: "gearbox",
+    numbers: ["P-1"],
+    settings: None,
+    dimensions: { width_mm: 40.0, depth_mm: 20.0, height_mm: 10.0, holes: [], },
+    svg_name: "gearbox.svg",
+    svg_stem: "gearbox",
+    has_pdf: false,
+    dxf_names: [],
+  }
+  let params : Map[String, String] = Map([("tolerance_mm", "0.002")])
+  let json = dimensions_json([row], parameters=params)
+  assert_true(json.has_prefix("{\n  \"schema\": \"gmlewis/cad/dimensions@1\""))
+  assert_true(json.contains("\"parameters\""))
+  assert_true(json.contains("\"tolerance_mm\": \"0.002\""))
+}
+
+///|
+test "sheet_svg notes the modeled print-in-place clearance" {
+  let views : Map[String, Array[Array[(Double, Double)]]] = Map([])
+  let parameters : Map[String, String] = Map([("tolerance_mm", "0.002")])
+  let svg = sheet_svg("gearbox", 1, [], None, views, parameters~)
+  assert_true(
+    svg.contains(
+      "Modeled print-in-place gear clearance (tolerance_mm): 0.002 mm",
+    ),
+  )
+}

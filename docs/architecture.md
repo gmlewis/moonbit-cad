@@ -27,7 +27,7 @@ living document: add to it as the layers below gain content.
 | Sensing | Limit switches, encoders, IMUs, cameras, force sensors | `gmlewis/cad` (`electronics.mbt`) + `components/sensors` |
 | Electronics | PCB envelopes, connectors, keepouts, wiring/harness | `gmlewis/cad` (`electronics.mbt`); KiCad import future |
 | Assembly | BOM, fastener schedules, fits/clearances, assembly steps, part numbers | `gmlewis/cad` (`assembly.mbt`; steps future) |
-| Export | STEP/URDF/SDF/glTF, `ros2_control`, firmware pin maps, BOM, build package, dimensioned drawings (`dimensions.json`) | `gmlewis/cad` (`control.mbt`, `assembly.mbt`, `electronics.mbt`, `build.mbt`) + `moon run scripts/make-drawings` |
+| Export | STEP/URDF/SDF/glTF, `ros2_control`, firmware pin maps, BOM, build package, dimensioned drawings (`dimensions.json` with component parameters) | `gmlewis/cad` (`control.mbt`, `assembly.mbt`, `electronics.mbt`, `build.mbt`) + `moon run scripts/make-drawings` |
 
 Create a future package only when it has real content; do not add empty
 placeholder packages.
@@ -95,7 +95,11 @@ Run these in order; each layer has a check:
 ## Import/export boundaries
 
 - **Import:** STEP/IGES for purchased parts and PCB envelopes (KiCad export);
-  glTF for vendor assets. Do not re-model bought electronics in B-rep.
+  glTF for vendor assets. Do not re-model bought electronics in B-rep. Imported
+  STEP bodies expose repository-level queries and guarded entity edits
+  (`BodyPart::imported_step_*`, `BodyPart::edit_imported_step`,
+  `Component::edit_imported_step`); trimming, healing, and topology repair
+  remain with the CAD engine.
 - **Export:** STEP (mechanical), URDF/SDF (kinematics + inertials), glTF
   (visualization), `ros2_control` (control), BOM (CSV/JSON), firmware pin maps,
   drawings (PDF/DXF), assembly steps.

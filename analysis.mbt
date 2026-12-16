@@ -22,7 +22,7 @@ pub(all) struct JointTorque {
 pub(all) struct ContactAlignment {
   /// Name of the contact link.
   name : String
-  /// Lowest world-frame Z of the link's bodies, in metres.
+  /// Lowest world-frame Z of the link's bodies, in meters.
   min_z_m : Double
 }
 
@@ -34,7 +34,7 @@ pub(all) struct PoseAnalysis {
   name : String
   /// Combined mass of all links, in kilograms.
   total_mass_kg : Double
-  /// World-frame center of mass `(x, y, z)` in metres.
+  /// World-frame center of mass `(x, y, z)` in meters.
   com_m : (Double, Double, Double)
   /// Combined rotational inertia of the whole robot about the combined center of mass.
   inertia : @urdf.Inertia
@@ -42,7 +42,7 @@ pub(all) struct PoseAnalysis {
   joints : Array[JointTorque]
   /// Per-wheel/foot contact-link minimum heights.
   contacts : Array[ContactAlignment]
-  /// Largest left/right contact-link Z difference in metres.
+  /// Largest left/right contact-link Z difference in meters.
   contact_misalignment_m : Double
 }
 
@@ -63,7 +63,7 @@ pub(all) struct RobotAnalysis {
 ///
 /// The heavy lifting lives in `gmlewis/step/components/collision`: an AABB
 /// broad phase followed by an oriented-box separating-axis test. This file
-/// materialises each CAD body in its link's world frame so assemblies built
+/// materializes each CAD body in its link's world frame so assemblies built
 /// from `Component` can be checked for unintended positive-volume overlaps.
 
 ///|
@@ -243,7 +243,7 @@ fn contact_group_key(name : String) -> String {
 }
 
 ///|
-/// Minimum world Z of a contact link's bodies, in metres.
+/// Minimum world Z of a contact link's bodies, in meters.
 fn contact_link_min_z(
   links : Array[CompiledLink],
   fk : Map[String, @urdf.Transform],
@@ -453,17 +453,17 @@ pub fn analyze_robot(
   } else {
     poses
   }
-  let pose_analyses : Array[PoseAnalysis] = []
+  let pose_analyzes : Array[PoseAnalysis] = []
   for entry in requested {
-    pose_analyses.push(analyze_pose(robot, links, entry.1, entry.0))
+    pose_analyzes.push(analyze_pose(robot, links, entry.1, entry.0))
   }
-  let total_mass = if pose_analyses.length() > 0 {
-    pose_analyses[0].total_mass_kg
+  let total_mass = if pose_analyzes.length() > 0 {
+    pose_analyzes[0].total_mass_kg
   } else {
     0.0
   }
   let warnings : Array[String] = []
-  for pose in pose_analyses {
+  for pose in pose_analyzes {
     for joint in pose.joints {
       if !joint.ok {
         warnings.push(
@@ -491,5 +491,5 @@ pub fn analyze_robot(
   }
 
   //
-  { total_mass_kg: total_mass, poses: pose_analyses, warnings, }
+  { total_mass_kg: total_mass, poses: pose_analyzes, warnings, }
 }

@@ -435,7 +435,7 @@ pub fn bevel_differential_component(
     step_comp,
     "pitch-spider",
     spider_part,
-    @step_cad.Rgb::grey(),
+    @step_cad.Rgb::gray(),
   )
   let mut spider = @cad.Component::new(
       name + "_spider",

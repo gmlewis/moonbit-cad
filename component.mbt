@@ -38,7 +38,7 @@ pub fn BodyPart::box_mm(
   sy_mm : Double,
   sz_mm : Double,
   density~ : @urdf.Density = @urdf.Density::aluminum_6061(),
-  color~ : @step_cad.Rgb = @step_cad.Rgb::grey(),
+  color~ : @step_cad.Rgb = @step_cad.Rgb::gray(),
   x_mm~ : Double = 0.0,
   y_mm~ : Double = 0.0,
   z_mm~ : Double = 0.0,
@@ -91,7 +91,7 @@ pub fn BodyPart::cylinder_mm(
   diameter_mm : Double,
   length_mm : Double,
   density~ : @urdf.Density = @urdf.Density::aluminum_6061(),
-  color~ : @step_cad.Rgb = @step_cad.Rgb::grey(),
+  color~ : @step_cad.Rgb = @step_cad.Rgb::gray(),
   x_mm~ : Double = 0.0,
   y_mm~ : Double = 0.0,
   z_mm~ : Double = 0.0,
@@ -144,7 +144,7 @@ pub fn BodyPart::tube_mm(
   inner_diam_mm : Double,
   length_mm : Double,
   density~ : @urdf.Density = @urdf.Density::aluminum_6061(),
-  color~ : @step_cad.Rgb = @step_cad.Rgb::grey(),
+  color~ : @step_cad.Rgb = @step_cad.Rgb::gray(),
   x_mm~ : Double = 0.0,
   y_mm~ : Double = 0.0,
   z_mm~ : Double = 0.0,
@@ -199,7 +199,7 @@ pub fn BodyPart::extruded_profile_mm(
   height_mm : Double,
   holes~ : Array[Array[(Double, Double)]] = [],
   density~ : @urdf.Density = @urdf.Density::aluminum_6061(),
-  color~ : @step_cad.Rgb = @step_cad.Rgb::grey(),
+  color~ : @step_cad.Rgb = @step_cad.Rgb::gray(),
   x_mm~ : Double = 0.0,
   y_mm~ : Double = 0.0,
   z_mm~ : Double = 0.0,
@@ -282,7 +282,7 @@ pub fn BodyPart::extruded_sketch_mm(
   plane : @step_cad.Plane,
   thickness_mm : Double,
   density~ : @urdf.Density = @urdf.Density::aluminum_6061(),
-  color~ : @step_cad.Rgb = @step_cad.Rgb::grey(),
+  color~ : @step_cad.Rgb = @step_cad.Rgb::gray(),
   x_mm~ : Double = 0.0,
   y_mm~ : Double = 0.0,
   z_mm~ : Double = 0.0,
@@ -652,7 +652,7 @@ pub(all) struct Component {
   /// Routed cable bundles belonging to this component.
   cables : Array[CableRoute]
   /// Closed-chain constraints whose anchors are declared on this root
-  /// component (millimeters, converted to metres for URDF/MJCF).
+  /// component (millimeters, converted to meters for URDF/MJCF).
   loops : Array[@urdf.LoopConstraint]
   /// Optional RL observation/action/reward contract exported as `rl_task.json`.
   rl_task : RlTaskSpec?
@@ -700,7 +700,7 @@ pub fn Component::new(name : String, description~ : String = "") -> Component {
 /// Declares a closed-chain constraint between two links.
 ///
 /// Anchors are millimeters in each link's local frame and are converted to
-/// metres for the URDF/MJCF robot. Declare loop constraints on the root
+/// meters for the URDF/MJCF robot. Declare loop constraints on the root
 /// component; `to_robot()` carries them into the robot.
 pub fn Component::add_loop_constraint(
   self : Component,

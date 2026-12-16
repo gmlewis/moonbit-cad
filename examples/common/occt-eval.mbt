@@ -547,7 +547,7 @@ fn gearbox_explode_offset(
 }
 
 ///|
-/// Clearance between consecutive exploded tiers, in millimetres.
+/// Clearance between consecutive exploded tiers, in millimeters.
 const GEARBOX_EXPLODE_GAP_MM : Double = 5.0
 
 ///|
@@ -562,9 +562,9 @@ priv struct GearboxExplodeEntry {
 /// One raw Z tier and the assembled Z extent of the nodes assigned to it.
 priv struct GearboxExplodeTier {
   raw_dz : Double
-  /// Lowest assembled Z of any node in the tier, in millimetres.
+  /// Lowest assembled Z of any node in the tier, in millimeters.
   mut lo : Double
-  /// Highest assembled Z of any node in the tier, in millimetres.
+  /// Highest assembled Z of any node in the tier, in millimeters.
   mut hi : Double
 }
 
@@ -576,7 +576,7 @@ priv struct GearboxExplodeTier {
 /// (two-stage) gearbox. A one-stage assembly leaves the empty stage-2 band in
 /// the exploded view, which reads as a huge gap and draws very long traces.
 /// Here the raw tiers keep their order and radial fan-out, but each tier is
-/// restacked `GEARBOX_EXPLODE_GAP_MM` above (or below) its neighbour using the
+/// restacked `GEARBOX_EXPLODE_GAP_MM` above (or below) its neighbor using the
 /// real bounding boxes of the present nodes. The assembled casing tier stays
 /// at zero, so the exploded view remains anchored and compact.
 fn gearbox_compact_entries(

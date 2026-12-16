@@ -168,7 +168,7 @@ pub fn lead_screw_stage(
         25.0,
         z_mm=-12.5,
         density=@urdf.Density::aluminum_6061(),
-        color=@step_cad.Rgb::grey(),
+        color=@step_cad.Rgb::gray(),
       ).with_part(coupler_part),
     )
     .add_mate_mm_deg("origin", z=0.0)

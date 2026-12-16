@@ -110,7 +110,7 @@ pub fn magnetic_encoder(
       2.0,
       z_mm=-1.0,
       density=@urdf.Density::aluminum_6061(),
-      color=@step_cad.Rgb::grey(),
+      color=@step_cad.Rgb::gray(),
     ),
   )
   .add_body(
@@ -619,7 +619,7 @@ pub fn joystick_pod(
         x_mm=stick_x,
         z_mm=top + 7.0,
         density=@urdf.Density::pla(),
-        color=@step_cad.Rgb::grey(),
+        color=@step_cad.Rgb::gray(),
       ).with_part(electronics_part),
     )
     .add_body(
@@ -630,7 +630,7 @@ pub fn joystick_pod(
         x_mm=stick_x,
         z_mm=top + 28.0,
         density=@urdf.Density::pla(),
-        color=@step_cad.Rgb::grey(),
+        color=@step_cad.Rgb::gray(),
       ).with_part(electronics_part),
     )
     .add_body(
@@ -778,7 +778,7 @@ pub fn sensor_mount_bracket(
       ],
       z_mm=thickness_mm / 2.0,
       density=@urdf.Density::petg(),
-      color=@step_cad.Rgb::grey(),
+      color=@step_cad.Rgb::gray(),
     ),
   )
   .add_mate_mm_deg("mount")

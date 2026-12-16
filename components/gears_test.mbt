@@ -239,3 +239,21 @@ test "motorized_gearbox tolerance_mm keeps outer casing bounding box invariant" 
   assert_true((b_petg.4 - b_pla.4).abs() < 1.0e-6)
   assert_true((b_petg.5 - b_pla.5).abs() < 1.0e-6)
 }
+
+///|
+test "planetary gear components record tolerance_mm parameter" {
+  let params : @components.PlanetaryGearboxParams = {
+    ..@components.PlanetaryGearboxParams::default(),
+    tolerance_mm: 0.042,
+  }
+  let gearbox = @components.planetary_gearbox(
+    params~,
+    detail=@step_common.DetailLevel::Simplified,
+  )
+  assert_eq(gearbox.parameters.get("tolerance_mm"), Some("0.042"))
+  let print_in_place = @components.planetary_print_in_place(
+    params~,
+    detail=@step_common.DetailLevel::Simplified,
+  )
+  assert_eq(print_in_place.parameters.get("tolerance_mm"), Some("0.042"))
+}

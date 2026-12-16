@@ -1,6 +1,6 @@
 ---
 name: step-brep-repair
-description: Diagnose and fix invalid STEP B-Reps in this repo — validate_step.py / OCCT checkshape failures (SelfIntersectingWire, UnorientableShape), bad vendored STEP assets in components/vendor/, and micrometre-scale tangency defects. Also covers authoring collision-free exploded views with @cad.ExplodeStack. Use whenever checkshape fails, a vendor STEP is suspect, or an exploded.step needs fixing.
+description: Diagnose and fix invalid STEP B-Reps in this repo — validate_step.py / OCCT checkshape failures (SelfIntersectingWire, UnorientableShape), bad vendored STEP assets in components/vendor/, and micrometer-scale tangency defects. Also covers authoring collision-free exploded views with @cad.ExplodeStack. Use whenever checkshape fails, a vendor STEP is suspect, or an exploded.step needs fixing.
 ---
 
 # Diagnose and repair STEP B-Reps
@@ -64,7 +64,7 @@ d  = hypot(c5.x - c4.x, c5.y - c4.y)
 overlap = d - (r4 + r5)     # 0 means exactly tangent
 ```
 
-A **negative** overlap of only a few nanometres still makes OCCT's exact
+A **negative** overlap of only a few nanometers still makes OCCT's exact
 intersection test report a crossing — OCCT is not tolerance-based here. Worked
 example from `components/vendor/krc-custom-motor.step`: one `CIRCLE` had
 `R = 3.00000359999925` instead of `3.0`, so `d - (r4 + r5) = -3.6e-6 mm`

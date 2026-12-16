@@ -8,9 +8,9 @@ pub(all) struct BodyAudit {
   body : String
   /// Part number carrying the body, or an empty string when it has none.
   part_number : String
-  /// Lowest corner of the axis-aligned bounding box, in millimetres.
+  /// Lowest corner of the axis-aligned bounding box, in millimeters.
   min : (Double, Double, Double)
-  /// Highest corner of the axis-aligned bounding box, in millimetres.
+  /// Highest corner of the axis-aligned bounding box, in millimeters.
   max : (Double, Double, Double)
   /// Mass from the body's inertial, in kilograms.
   mass_kg : Double
@@ -43,7 +43,7 @@ pub const AuditMinInertiaRatio : Double = 0.05
 pub const AuditMaxInertiaRatio : Double = 1.02
 
 ///|
-/// Bounding-box gap, in millimetres, below which two bodies count as
+/// Bounding-box gap, in millimeters, below which two bodies count as
 /// touching for the support check.
 pub const AuditContactGapMm : Double = 0.02
 
@@ -96,7 +96,7 @@ pub fn Component::audit_bodies(
 }
 
 ///|
-/// audit_num formats a millimetre value with exactly one decimal, without
+/// audit_num formats a millimeter value with exactly one decimal, without
 /// padding.
 fn audit_num(value : Double) -> String {
   // Adding zero turns a rounded negative zero (-0.0) into plain zero.
@@ -111,13 +111,13 @@ fn audit_num(value : Double) -> String {
 }
 
 ///|
-/// audit_fmt formats a millimetre value with one decimal in a fixed width.
+/// audit_fmt formats a millimeter value with one decimal in a fixed width.
 fn audit_fmt(value : Double) -> String {
   audit_pad(audit_num(value), 7)
 }
 
 ///|
-/// audit_span formats a `[min, max]` range in millimetres.
+/// audit_span formats a `[min, max]` range in millimeters.
 fn audit_span(lo : Double, hi : Double) -> String {
   "[" + audit_fmt(lo) + "," + audit_fmt(hi) + "]"
 }

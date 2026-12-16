@@ -137,7 +137,7 @@ exit
 """
     try:
         # DRAWEXE needs stdin (not a script file) so the macOS Cocoa event
-        # loop is initialised.
+        # loop is initialized.
         subprocess.run(
             [occt_bin],
             input=draw_commands,
