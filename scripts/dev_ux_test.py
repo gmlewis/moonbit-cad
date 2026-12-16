@@ -336,5 +336,93 @@ class ValidateContractTest(unittest.TestCase):
         self.assertNotIn("abort(", step_branch)
 
 
+def markdown_section(text, heading):
+    """Body of a level-two `heading` line, up to the next level-two heading."""
+    lines = text.splitlines()
+    if heading not in lines:
+        return ""
+    body = []
+    for line in lines[lines.index(heading) + 1 :]:
+        if line.startswith("## "):
+            break
+        body.append(line)
+    return "\n".join(body)
+
+
+LONG_FLAG_RE = re.compile(r"--[A-Za-z][A-Za-z0-9_-]*")
+
+
+def documented_shared_flags():
+    """Shared example flags named by the README and the agent cheatsheet.
+
+    README's "Shared output flags" section is prose plus a bullet list, so
+    every long flag in it counts. The cheatsheet's "Outputs and CLI" section
+    also carries shell transcripts of other tools, so only its table rows are
+    read: they are the flag inventory it promises.
+    """
+    readme = (REPO / "README.md").read_text(encoding="utf-8")
+    readme_flags = set(
+        LONG_FLAG_RE.findall(markdown_section(readme, "## Shared output flags"))
+    )
+    cheatsheet = (REPO / "AGENT-CHEATSHEET.md").read_text(encoding="utf-8")
+    table = "\n".join(
+        line
+        for line in markdown_section(cheatsheet, "## Outputs and CLI").splitlines()
+        if line.lstrip().startswith("|")
+    )
+    return readme_flags | set(LONG_FLAG_RE.findall(table))
+
+
+class SharedFlagInventoryTest(unittest.TestCase):
+    """The flags the docs promise must exist in the real example CLI."""
+
+    EXAMPLE = "examples/02-planetary-actuator"
+
+    def _cli_flags(self):
+        out = subprocess.run(
+            ["moon", "run", self.EXAMPLE, "--", "--help"],
+            capture_output=True,
+            text=True,
+            cwd=str(REPO),
+        )
+        self.assertEqual(out.returncode, 0, out.stderr[-3000:])
+        flags = set(LONG_FLAG_RE.findall(out.stdout))
+        self.assertGreater(len(flags), 20, out.stdout[:2000])
+        return flags
+
+    def test_docs_and_cli_agree_on_the_shared_flags(self):
+        documented = documented_shared_flags()
+        self.assertGreaterEqual(
+            len(documented),
+            15,
+            "the documented shared-flag sections were not found: "
+            + repr(sorted(documented)),
+        )
+        available = self._cli_flags()
+        self.assertEqual(
+            sorted(documented - available),
+            [],
+            "documented but missing from `moon run "
+            f"{self.EXAMPLE} -- --help`",
+        )
+
+
+class PlatformsStatementTest(unittest.TestCase):
+    """The README states where the repository actually works."""
+
+    def test_readme_states_platform_support(self):
+        text = (REPO / "README.md").read_text(encoding="utf-8")
+        self.assertIn("## Platforms", text)
+        section = markdown_section(text, "## Platforms").lower()
+        self.assertIn("moonbit native target", section)
+        self.assertIn("linux or macos", section)
+        self.assertIn("bash", section)
+        self.assertNotIn(
+            "windows",
+            section,
+            "the repository does not claim Windows support",
+        )
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

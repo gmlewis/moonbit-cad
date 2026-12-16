@@ -3,9 +3,10 @@
 
 Several helper scripts were converted from Python to MoonBit packages, and the
 Markdown that quoted them drifted. This test scans the invocations that appear
-in committed Markdown (``git ls-files '*.md'``) plus the command string
-literals that ``build.mbt`` writes into every generated build package, and
-asserts that each referenced helper really exists:
+in Markdown that git tracks or would track (tracked plus untracked, non-ignored
+files, so a run before you commit still checks your edits) plus the command
+string literals that ``build.mbt`` writes into every generated build package,
+and asserts that each referenced helper really exists:
 
 * ``moon run scripts/<pkg>``  -> ``scripts/<pkg>/main.mbt`` or a ``moon.pkg``
 * ``scripts/<name>.py``       -> the file exists
@@ -24,6 +25,7 @@ from __future__ import annotations
 
 import re
 import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -56,15 +58,39 @@ TOKEN_RE = re.compile(
 )
 
 
-def markdown_files() -> list[str]:
+def git_paths(pattern: str, cwd: Path | None = None) -> list[str]:
+    """Paths git reports for `pattern`: tracked plus untracked, non-ignored.
+
+    Including untracked files means a run before you commit checks the
+    documentation you just edited; `--exclude-standard` keeps build output and
+    scratch trees out of the scan.
+    """
     out = subprocess.run(
-        ["git", "ls-files", "*.md"],
-        cwd=str(REPO),
+        [
+            "git",
+            "ls-files",
+            "--cached",
+            "--others",
+            "--exclude-standard",
+            pattern,
+        ],
+        cwd=str(cwd or REPO),
         capture_output=True,
         text=True,
         check=True,
     )
-    return [line for line in out.stdout.splitlines() if line.strip()]
+    seen: set[str] = set()
+    paths: list[str] = []
+    for line in out.stdout.splitlines():
+        path = line.strip()
+        if path and path not in seen:
+            seen.add(path)
+            paths.append(path)
+    return paths
+
+
+def markdown_files() -> list[str]:
+    return git_paths("*.md")
 
 
 def build_mbt_string_literals() -> list[tuple[str, int, str]]:
@@ -198,15 +224,8 @@ PY_TOKEN_RE = re.compile(r"[A-Za-z0-9_./-]*scripts/[A-Za-z0-9_./-]+\.py")
 
 def moonbit_source_py_tokens() -> list[tuple[str, int, str]]:
     """Python helper tokens quoted in MoonBit source: help text and doc comments."""
-    out = subprocess.run(
-        ["git", "ls-files", "*.mbt"],
-        cwd=str(REPO),
-        capture_output=True,
-        text=True,
-        check=True,
-    )
     found: list[tuple[str, int, str]] = []
-    for path in out.stdout.splitlines():
+    for path in git_paths("*.mbt"):
         if path.startswith("scripts/build-gh-pages/"):
             # Its fixtures fabricate sibling-repository files on purpose.
             continue
@@ -231,6 +250,34 @@ class MoonbitHelpTextTest(unittest.TestCase):
             if not resolves(path, "file", token)
         ]
         self.assertEqual(problems, [], "\n".join(problems))
+
+
+class GitPathsTest(unittest.TestCase):
+    def test_scan_covers_tracked_files_and_their_neighbors(self):
+        markdown = markdown_files()
+        self.assertIn("README.md", markdown)
+        for path in markdown:
+            self.assertFalse(
+                path.startswith(("build/", "target/", "_site/", "_build/")),
+                f"ignored tree entered the scan: {path}",
+            )
+
+    def test_untracked_non_ignored_file_is_scanned(self):
+        """A doc edited but not yet committed must be checked too."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            subprocess.run(["git", "init", "-q"], cwd=tmp, check=True)
+            (root / ".gitignore").write_text("ignored/\n", encoding="utf-8")
+            (root / "ignored").mkdir()
+            (root / "ignored" / "bad.md").write_text(
+                "python3 scripts/gone.py\n", encoding="utf-8"
+            )
+            (root / "fresh.md").write_text(
+                "python3 scripts/gone.py\n", encoding="utf-8"
+            )
+            paths = git_paths("*.md", cwd=root)
+        self.assertIn("fresh.md", paths)
+        self.assertNotIn("ignored/bad.md", paths)
 
 
 if __name__ == "__main__":

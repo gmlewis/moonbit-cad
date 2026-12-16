@@ -17,21 +17,27 @@ been fabricated, assembled, or physically validated.
 The STEP, URDF, glTF, BOM and assembly outputs describe a proposed design,
 not a tested machine.
 
-## External tools
+## Prerequisites
 
-`moon test` needs the MoonBit toolchain; `./test-all.sh` also needs Python 3
-for its stdlib-only test scripts. Generating examples or build packages, and
-STEP validation, additionally require OCCT and Python OCP.
+Three tiers, depending on what you want to do. Only the first is required to
+author a component and export a STEP file.
 
-**Required** for `./run-example.sh`, `./build-part.sh`, and
-`scripts/validate-step`:
+**(a) STEP authoring and export — the MoonBit toolchain alone** (`moon`,
+`moonc`, `moonrun`). A plain `-o file.step` export, or
+`Component::to_step_file()` from your own module, writes a flat ISO 10303-21
+B-Rep file with no external CAD kernel behind it: OCCT and Python OCP are not
+needed for it. `./test-all.sh` additionally uses Python 3 for its stdlib-only
+test scripts.
+
+**(b) Full build package, evaluated STEP, STL/PNG previews, `--validate` —
+Open CASCADE and/or Python OCP.** Required for `./run-example.sh`,
+`./build-part.sh`, `scripts/validate-step`, and any evaluated output:
 
 | Tool | Used for |
 | --- | --- |
-| MoonBit toolchain (`moon`, `moonc`, `moonrun`) | Building, testing, and generating docs. |
 | Python 3 (3.11–3.14 with current `cadquery-ocp` wheels) | `scripts/step_to_glb.py`, `scripts/check_interferences.py`, and the test scripts. |
 | Open CASCADE (`occt-draw` on Debian/Ubuntu, `DRAWEXE` on macOS) | Evaluated STEP export, OCCT `checkshape` and tessellation in `scripts/validate-step`, and interference checks. |
-| Python OCP (`cadquery-ocp`) | Multi-edge and bottom-face chamfers plus per-solid colours in `scripts/csg_eval.py`, and `scripts/step_to_glb.py`. |
+| Python OCP (`cadquery-ocp`) | Multi-edge and bottom-face chamfers plus per-solid colors in `scripts/csg_eval.py`, and `scripts/step_to_glb.py`. |
 
 ```bash
 # Open CASCADE
@@ -49,7 +55,8 @@ Example generation fails when OCCT or OCP is missing, and
 silently downgraded to a nominal STEP. CI installs both and pins
 `cadquery-ocp==8.0.1.1.0`.
 
-**Optional**, needed only for the listed feature:
+**(c) Previews and simulation — SolidCraft, Blender, MuJoCo, gmsh, Inkscape,
+`npx`.** Each is needed only for the listed feature:
 
 | Tool | Used for |
 | --- | --- |
@@ -62,7 +69,62 @@ silently downgraded to a nominal STEP. CI installs both and pins
 | Node.js (`npx`) + `@gltf-transform/cli` | Draco compression of glTF exports. |
 | `pandoc` | Rendered `START-HERE.html` in `./build-part.sh`. |
 
+## Platforms
+
+The toolchain and library work on any platform the MoonBit native target
+supports, but this repository's own helper scripts are bash and its preview
+path uses macOS-specific tools, so contributors need Linux or macOS (WSL and
+Git Bash are untested).
+
 ## Quick start
+
+A module of your own can depend on this library and export a STEP file with
+the MoonBit toolchain alone — no checkout of this repository, no Open
+CASCADE, no Python, no SolidCraft:
+
+```bash
+moon new cad-playground      # 1. create a module
+cd cad-playground
+moon add gmlewis/cad         # 2. depend on this library
+# 3. set preferred_target = "native" in moon.mod, then write
+#    src/moon.pkg and src/main.mbt (below)
+moon run src > bracket.step  # 4. write the STEP file
+# 5. open bracket.step in any STEP viewer
+```
+
+`src/moon.pkg`:
+
+```moonbit nocheck
+import {
+  "gmlewis/cad",
+}
+
+pkgtype(kind: "executable")
+```
+
+`src/main.mbt`, the eight-line program that exports one body:
+
+```moonbit nocheck
+///|
+fn main {
+  let step = @cad.Component::new("bracket", description="first part")
+    .add_body(@cad.BodyPart::box_mm("block", 40.0, 30.0, 20.0))
+    .to_step_file()
+  eprintln("bracket.step: \{step.length()} bytes")
+  println(step)
+}
+```
+
+`moon run src` prints the byte count on stderr and streams the STEP document on
+stdout, so the redirect leaves `bracket.step` behind: a flat ISO 10303-21
+B-Rep file that any STEP viewer or CAD tool opens. Replace the body with
+`cylinder_mm`, `extruded_sketch_mm`, `imported_step`, or a component from
+`gmlewis/cad/components`, and attach parts under named mates to grow the model.
+
+## Explore the examples
+
+This repository's own showcase walks the whole pipeline; it uses the tier (b)
+tools.
 
 ```bash
 ./test-all.sh
@@ -72,17 +134,20 @@ silently downgraded to a nominal STEP. CI installs both and pins
 
 Open `build/02/START-HERE.html`: it covers what to print, what to buy, and how
 to assemble. `--view` opens the model in SolidCraft; `-o model.step` writes a
-STEP file instead. `./run-example.sh <n> --help` lists every shared and
-example-specific flag. The numbered examples live in `examples/`, each with its
-own README.
+STEP file instead and needs only the MoonBit toolchain.
+`./run-example.sh <n> --help` lists every shared and example-specific flag. The
+numbered examples live in `examples/`, each with its own README.
 
 Treat each package under `build/<n>/` as the source of truth for parts,
 quantities, supplier links, assembly steps, mass/inertia, control constants
 and views — `bom.csv`, `assembly.txt`, `inspect.json`, `control_params.h`,
 `START-HERE.html`, and the STEP/URDF/glTF outputs.
 
-An exploded view is a stack of `ExplodeLayer` values. The example below is
-compiled and run by `moon test`, so the API shown here always works:
+## Exploded views
+
+An exploded view is a stack of `ExplodeLayer` values, and a build package
+carries the matching offsets in `explode.json`. The example below is compiled
+and run by `moon test`, so the API shown here always works:
 
 ```mbt check
 ///|
@@ -187,7 +252,7 @@ the layer boundaries.
 | `./tools/actuator-studio/run.sh` | Launch the native GPUI Actuator & Gearbox Studio. |
 
 Validation and rendering helpers live in `scripts/`; the
-[External tools](#external-tools) section lists what each one needs.
+[Prerequisites](#prerequisites) section lists what each one needs.
 
 ## Interactive Actuator & Gearbox Studio
 
