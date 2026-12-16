@@ -86,10 +86,13 @@ async fn make_fake_workspace(root : String) -> (String, String) {
     "#!/usr/bin/env bash\nexit 0\n",
   )
   write_text(path_join(cad_repo, "scripts/step_to_glb.py"), "# step_to_glb\n")
-  write_text(path_join(cad_repo, "scripts/render_views.py"), "# render_views\n")
   write_text(
-    path_join(cad_repo, "scripts/check_explode.py"),
-    "# check_explode\n",
+    path_join(cad_repo, "scripts/check-explode/main.mbt"),
+    "fn main { () }\n",
+  )
+  write_text(
+    path_join(cad_repo, "scripts/render-views/main.mbt"),
+    "fn main { () }\n",
   )
   write_text(
     path_join(cad_repo, "scripts/explode-plan/main.mbt"),
@@ -105,8 +108,8 @@ async fn make_fake_workspace(root : String) -> (String, String) {
   )
   write_text(path_join(cad_repo, "scripts/viewer.js"), "// viewer\n")
   write_text(
-    path_join(cad_repo, "scripts/build_gh_pages.py"),
-    "# build_gh_pages\n",
+    path_join(cad_repo, "scripts/build-gh-pages/main.mbt"),
+    "fn main { () }\n",
   )
   let ex1 = path_join(cad_repo, "examples/01-demo-wheel")
   write_text(path_join(ex1, "moon.pkg"), "import {\n  \"gmlewis/cad\",\n}\n")

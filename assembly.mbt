@@ -561,6 +561,165 @@ pub fn Fit::new(
 }
 
 ///|
+/// A declared tolerance chain: the fits whose ranges stack up along one
+/// dimension, named in chain order.
+///
+/// A chain is declared, never discovered: only the fits named here enter the
+/// analysis. Declare one with `Component::with_stack_chain` and evaluate it
+/// with `Component::stack_up`.
+pub(all) struct StackChain {
+  /// Fit names in chain order; each must match a `Fit` on the component that
+  /// declares the chain.
+  names : Array[String]
+  /// Limit in millimeters for the worst-case total, or `None` to report the
+  /// totals without a pass/fail verdict.
+  limit_mm : Double?
+}
+
+///|
+/// One gap's contribution to a declared stack-up.
+pub(all) struct StackGap {
+  /// The fit's name, exactly as declared in the chain.
+  name : String
+  /// The fit's nominal size in millimeters; reported, never summed.
+  nominal_mm : Double
+  /// Half-range in millimeters, `(max_mm - min_mm) / 2`: the amount both
+  /// totals add for this gap.
+  half_range_mm : Double
+}
+
+///|
+/// One declared stack-up: per-gap contributions, the two totals, and every
+/// named fit that could not be analyzed.
+///
+/// The assumptions are stated so a reader can judge the numbers:
+///
+/// - The gaps are independent. No shared datum error and no correlation
+///   between gaps is modeled.
+/// - Each `Fit` contributes a symmetric half-range `(max_mm - min_mm) / 2`
+///   about its nominal. A nominal that sits off-center inside its own range
+///   is reported but does not shift that gap's contribution.
+/// - No thermal expansion, elastic deflection, wear, or process distribution
+///   is modeled. `rss_mm` is the root sum square of the half-ranges, not a
+///   statistical tolerance interval and not a capability index.
+/// - Only a declared chain is analyzed. A fit that is not named contributes
+///   nothing, and no chain is inferred from the component's fits.
+/// - A named fit that is missing from the component, or whose range is
+///   inverted (`min_mm > max_mm`), is reported in `errors` and excluded from
+///   both totals instead of silently contributing zero.
+pub(all) struct StackUp {
+  /// Contributions in chain order; a gap with an error is omitted.
+  gaps : Array[StackGap]
+  /// Arithmetic sum of the gaps' `half_range_mm`, in millimeters.
+  worst_case_mm : Double
+  /// Root sum square of the gaps' `half_range_mm`, in millimeters.
+  rss_mm : Double
+  /// The chain's declared limit in millimeters, or `None` when the chain
+  /// declares no limit.
+  limit_mm : Double?
+  /// One message per named fit that could not be analyzed.
+  errors : Array[String]
+  /// True when `errors` is empty and, if a limit is declared, the worst case
+  /// is within it.
+  ok : Bool
+}
+
+///|
+/// The declared chain's fit name lookup: the first fit with that name, or
+/// `None`. Duplicate fit names are reported separately by
+/// `Component::assembly_checks`.
+fn Component::stack_fit_named(self : Component, name : String) -> Fit? {
+  for fit in self.fits {
+    if fit.name == name {
+      return Some(fit)
+    }
+  }
+
+  //
+  None
+}
+
+///|
+/// Declares a tolerance stack-up chain over this component's fits.
+///
+/// `names` are fit names in chain order; `limit_mm` is an optional limit on the
+/// worst-case total. Declaring a chain replaces any chain declared before it,
+/// and the chain is analyzed only by `Component::stack_up`. Nothing is
+/// discovered: a fit that is not named here never enters a stack-up.
+pub fn Component::with_stack_chain(
+  self : Component,
+  names~ : Array[String],
+  limit_mm? : Double,
+) -> Component {
+  { ..self, stack_chain: Some({ names, limit_mm, }), }
+}
+
+///|
+/// Stacks up the declared tolerance chain: one contribution per named fit, the
+/// arithmetic worst case, and the root-sum-square total.
+///
+/// Returns an empty, passing result when no chain is declared (see
+/// `Component::with_stack_chain`); it never guesses a chain from the
+/// component's fits. See `StackUp` for the assumptions the two totals rest on,
+/// and for what happens to a named fit that is missing or inverted.
+pub fn Component::stack_up(self : Component) -> StackUp {
+  let gaps : Array[StackGap] = []
+  let errors : Array[String] = []
+  let names : Array[String] = match self.stack_chain {
+    Some(chain) => chain.names
+    None => []
+  }
+  let limit_mm : Double? = match self.stack_chain {
+    Some(chain) => chain.limit_mm
+    None => None
+  }
+  for name in names {
+    match self.stack_fit_named(name) {
+      None => errors.push("gap '" + name + "' names no fit on this component")
+      Some(fit) =>
+        if fit.min_mm > fit.max_mm {
+          errors.push(
+            "gap '" +
+            name +
+            "' has an inverted range: min " +
+            fit.min_mm.to_string() +
+            " mm exceeds max " +
+            fit.max_mm.to_string() +
+            " mm",
+          )
+        } else {
+          gaps.push({
+            name,
+            nominal_mm: fit.nominal_mm,
+            half_range_mm: (fit.max_mm - fit.min_mm) / 2.0,
+          })
+        }
+    }
+  }
+  let mut worst_case_mm = 0.0
+  let mut sum_of_squares = 0.0
+  for gap in gaps {
+    worst_case_mm = worst_case_mm + gap.half_range_mm
+    sum_of_squares = sum_of_squares + gap.half_range_mm * gap.half_range_mm
+  }
+  let rss_mm = sum_of_squares.sqrt()
+  let within_limit = match limit_mm {
+    Some(limit) => worst_case_mm <= limit
+    None => true
+  }
+
+  //
+  {
+    gaps,
+    worst_case_mm,
+    rss_mm,
+    limit_mm,
+    errors,
+    ok: errors.is_empty() && within_limit,
+  }
+}
+
+///|
 /// One aggregated bill-of-materials line.
 pub(all) struct BomLine {
   /// Part number this line aggregates.

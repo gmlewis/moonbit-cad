@@ -325,15 +325,117 @@ class ValidateContractTest(unittest.TestCase):
         self.assertIn('"run", "scripts/validate-step", "--", "--no-mesh"', text)
 
     def test_validate_failure_paths_exit_cleanly(self):
-        """The STEP branch must not rely on a panic (exit 134) to fail."""
+        """The STEP branch reports a coded failure; it never panics."""
         text = (REPO / "examples" / "common" / "output.mbt").read_text(
             encoding="utf-8"
         )
         start = text.index("let step_code")
         step_branch = text[start : text.index("let mut temp_urdf", start)]
-        self.assertIn("error: STEP validation failed", step_branch)
-        self.assertIn("@env.exit(1)", step_branch)
+        self.assertIn('"step_validation_failed"', step_branch)
+        self.assertIn("report_failure(", step_branch)
         self.assertNotIn("abort(", step_branch)
+
+
+ERROR_SCHEMA = "gmlewis/cad/error@1"
+ERROR_EXAMPLE = "examples/02-planetary-actuator"
+
+
+class ErrorContractTest(unittest.TestCase):
+    """Every failure is a documented exit code, never a panic (E2.3).
+
+    The contract: exit 0 on success, 1 on a design/validation/IO failure, 2 on
+    a usage error; one `error: <message>` line per detail on stderr, or exactly
+    one `gmlewis/cad/error@1` line with `--json-errors`.
+    """
+
+    def _run(self, *args):
+        return subprocess.run(
+            ["moon", "run", ERROR_EXAMPLE, "--", *args],
+            capture_output=True,
+            text=True,
+            cwd=str(REPO),
+        )
+
+    @staticmethod
+    def _json_records(stderr):
+        lines = [line for line in stderr.splitlines() if line.strip()]
+        return lines, [json.loads(line) for line in lines]
+
+    def test_unknown_flag_is_a_usage_error(self):
+        out = self._run("--no-such-flag")
+        self.assertEqual(out.returncode, 2, out.stderr[-2000:])
+        self.assertNotIn("PanicError", out.stderr)
+        self.assertNotIn("Traceback", out.stderr)
+        errors = [l for l in out.stderr.splitlines() if l.startswith("error: ")]
+        self.assertEqual(len(errors), 1, out.stderr)
+        self.assertIn("--no-such-flag", errors[0])
+
+    def test_bad_flag_value_is_a_usage_error(self):
+        out = self._run("--detail", "chunky")
+        self.assertEqual(out.returncode, 2, out.stderr[-2000:])
+        self.assertNotIn("PanicError", out.stderr)
+        errors = [l for l in out.stderr.splitlines() if l.startswith("error: ")]
+        self.assertEqual(len(errors), 1, out.stderr)
+
+    def test_failure_is_one_error_line_and_exit_one(self):
+        # Example 02 declares no RlTaskSpec, so --rl-task is a plain failure
+        # that needs no geometry: fast and deterministic.
+        out = self._run("--rl-task")
+        self.assertEqual(out.returncode, 1, out.stderr[-2000:])
+        self.assertNotIn("PanicError", out.stderr)
+        self.assertNotIn("Traceback", out.stderr)
+        errors = [l for l in out.stderr.splitlines() if l.startswith("error: ")]
+        self.assertEqual(len(errors), 1, out.stderr)
+
+    def test_json_errors_emits_one_machine_readable_line(self):
+        out = self._run("--rl-task", "--json-errors")
+        self.assertEqual(out.returncode, 1, out.stderr[-2000:])
+        lines, records = self._json_records(out.stderr)
+        self.assertEqual(len(lines), 1, out.stderr)
+        self.assertEqual(records[0]["schema"], ERROR_SCHEMA)
+        self.assertEqual(records[0]["code"], "no_rl_task")
+        self.assertTrue(records[0]["message"])
+        self.assertNotIn("\n", records[0]["message"])
+
+    def test_json_errors_covers_usage_errors(self):
+        out = self._run("--no-such-flag", "--json-errors")
+        self.assertEqual(out.returncode, 2, out.stderr[-2000:])
+        lines, records = self._json_records(out.stderr)
+        self.assertEqual(len(lines), 1, out.stderr)
+        self.assertEqual(records[0]["schema"], ERROR_SCHEMA)
+        self.assertEqual(records[0]["code"], "unknown_flag")
+
+    def test_validate_still_rejects_a_corrupt_step(self):
+        """`--validate`'s validator run keeps failing a corrupt STEP."""
+        corrupt = Path("/tmp/cad-error-contract-corrupt.step")
+        corrupt.write_text(
+            "ISO-10303-21;\nHEADER;\nENDSEC;\nDATA;\n#1=BOGUS(.);\nENDSEC;\n"
+            "END-ISO-10303-21;\n",
+            encoding="utf-8",
+        )
+        # `--validate` writes the STEP it then validates, so a corrupt file
+        # cannot be fed through the example itself; this is the exact command
+        # the example shells out to.
+        out = subprocess.run(
+            ["moon", "run", "scripts/validate-step", "--", "--no-mesh",
+             str(corrupt)],
+            capture_output=True,
+            text=True,
+            cwd=str(REPO),
+        )
+        self.assertNotEqual(out.returncode, 0, out.stdout[-2000:])
+        self.assertNotIn("PanicError", out.stderr)
+        self.assertNotIn("Traceback (most recent call last)", out.stderr)
+
+    def test_every_abort_site_in_the_shared_cli_is_gone(self):
+        text = (REPO / "examples" / "common" / "output.mbt").read_text(
+            encoding="utf-8"
+        )
+        self.assertNotIn("abort(", text)
+        self.assertIn('"design_check_failed"', text)
+        self.assertIn('"step_validation_failed"', text)
+        self.assertIn('"no_rl_task"', text)
+        self.assertIn('"bad_output_path"', text)
 
 
 def markdown_section(text, heading):

@@ -214,6 +214,37 @@ The `cad` package follows an **intent-based architecture**. Do not revert to eag
 - Note that an agent should _NEVER_ have to call `./update.sh` as that is used
   by the package maintainer when it is known that external dependencies have been updated.
 
+### Error and exit-code contract
+
+Every shared example CLI (`examples/common/output.mbt`) reports a failure
+through one helper, `report_failure`, and never through `abort`, whose
+`PanicError` trace and exit 134 cannot be told apart from a crash by a script.
+
+| Exit | Meaning |
+| --- | --- |
+| 0 | success |
+| 1 | design-check, validation, or I/O failure |
+| 2 | usage error: unknown flag, bad value, missing argument |
+
+Without `--json-errors`, a failure prints one `error: <message>` line per
+detail on stderr (a design check can report several). With `--json-errors` it
+prints exactly one line:
+
+`{"schema":"gmlewis/cad/error@1","code":"<code>","message":"<one line>"}`
+
+The stable codes are `unknown_flag`, `usage_error`, `invalid_value`,
+`bad_output_path`, `design_check_failed`, `step_validation_failed`,
+`urdf_validation_failed`, `no_rl_task`, `explode_check_failed`, and
+`chamfer_failed`. Branch on `code`, never on the message text; the message is
+one line and may be reworded. Examples call `@common.parse_args` rather than
+`@cli.parse`: `@cli.parse` panics on a usage error, while `parse_args` detects
+an undeclared flag and reports every usage error as exit 2.
+
+The contract currently covers `examples/common/output.mbt`. Parameter
+validation written inside one example (`examples/*/main.mbt`) and the gearbox
+CLI (`examples/common/gearbox-cli.mbt`) still use `eprintln` + `abort`, so
+those sites exit 134; converting them per flag is E2.4 work.
+
 ### Agent execution rules
 
 `README.md` and every `examples/*/README.md` are written for human users: they
@@ -271,6 +302,10 @@ generated artifacts are disposable.
 
 ## Documentation
 
+- [`docs/getting-started.mbt.md`](docs/getting-started.mbt.md) is the user
+  tutorial. Its MoonBit blocks are `mbt check` fences compiled by `moon test`,
+  so a snippet that stops compiling fails CI. Update the snippet and the prose
+  together.
 - `scripts/build_apidocs.sh` builds the static API-doc site (`moon doc` for
   all three modules) into `_site/api/`; `moon run scripts/build-gh-pages`
   expects that directory to be produced by the former when the site should

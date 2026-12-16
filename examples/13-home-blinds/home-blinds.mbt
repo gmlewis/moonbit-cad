@@ -6394,14 +6394,11 @@ pub async fn run_cli() -> Unit {
     ),
   }
   let spec = @common.with_output_args(base_spec)
-  guard @cli.parse(
-      spec,
-      prog="13-home-blinds",
-      description="Flat-wall-mounted, non-destructive ESP32 tilt controller for 2-inch faux-wood Venetian blinds (dual-tangent pinch-capstan drive).",
-    )
-    is Some(args) else {
-    return
-  }
+  let args = @common.parse_args(
+    spec,
+    prog="13-home-blinds",
+    description="Flat-wall-mounted, non-destructive ESP32 tilt controller for 2-inch faux-wood Venetian blinds (dual-tangent pinch-capstan drive).",
+  )
   let motor_str = args.string_opt("motor").unwrap_or("micro3ph")
   let motor = match parse_motor_kind(motor_str) {
     Some(m) => m

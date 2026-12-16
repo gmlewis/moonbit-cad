@@ -1164,8 +1164,6 @@ async fn collect_example_source_files(
     path_join(repo_res, "build-part.sh"),
     path_join(path_join(repo_res, "examples"), "run-example.sh"),
     path_join(path_join(repo_res, "scripts"), "step_to_glb.py"),
-    path_join(path_join(repo_res, "scripts"), "render_views.py"),
-    path_join(path_join(repo_res, "scripts"), "check_explode.py"),
   ]
   for sp in pipeline_scripts {
     if is_file(sp) {
@@ -1173,12 +1171,15 @@ async fn collect_example_source_files(
       collected[res] = true
     }
   }
-  let explode_plan_dir = path_join(
-    path_join(repo_res, "scripts"),
-    "explode-plan",
-  )
-  for p in collect_tree_source_files(explode_plan_dir) {
-    collected[p] = true
+  // The helpers that assemble the site are MoonBit packages; their whole tree
+  // is a hash input, so an edit to any of them rebuilds the pages.
+  for pkg in ["explode-plan", "check-explode", "render-views"] {
+    for
+      p in collect_tree_source_files(
+        path_join(path_join(repo_res, "scripts"), pkg),
+      ) {
+      collected[p] = true
+    }
   }
   let out : Array[String] = []
   for p, _ in collected {
@@ -1318,21 +1319,20 @@ async fn compute_geometry_hash(
     h.update_byte(b'\x00')
   }
   let post_set : Map[String, Bool] = Map([])
-  for
-    rel in [
-      "scripts/step_to_glb.py", "scripts/render_views.py", "scripts/check_explode.py",
-    ] {
+  for rel in ["scripts/step_to_glb.py"] {
     let p = path_join(repo_res, rel)
     if is_file(p) {
       let res = @fs.realpath(p) catch { _ => p }
       post_set[res] = true
     }
   }
-  for
-    p in collect_tree_source_files(
-      path_join(path_join(repo_res, "scripts"), "explode-plan"),
-    ) {
-    post_set[p] = true
+  for pkg in ["explode-plan", "check-explode", "render-views"] {
+    for
+      p in collect_tree_source_files(
+        path_join(path_join(repo_res, "scripts"), pkg),
+      ) {
+      post_set[p] = true
+    }
   }
   let post_files : Array[String] = []
   for p, _ in post_set {
@@ -1364,13 +1364,9 @@ async fn compute_template_hash(
       path_join(path_join(repo_root, "scripts"), "viewer.js"),
     ),
     (
-      "scripts/build_gh_pages.py",
-      path_join(path_join(repo_root, "scripts"), "build_gh_pages.py"),
-    ),
-    (
       "scripts/build-gh-pages/main.mbt",
       path_join(
-        path_join(path_join(repo_root, "scripts"), "build_gh_pages"),
+        path_join(path_join(repo_root, "scripts"), "build-gh-pages"),
         "main.mbt",
       ),
     ),

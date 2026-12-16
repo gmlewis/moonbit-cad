@@ -67,14 +67,11 @@ pub async fn run_cli() -> Unit {
     ),
   }
   let spec = @common.with_output_args(base_spec)
-  guard @cli.parse(
-      spec,
-      prog="10-makerstore-joint",
-      description="Maker Store L plate with a stacked aluminum spacer post.",
-    )
-    is Some(args) else {
-    return
-  }
+  let args = @common.parse_args(
+    spec,
+    prog="10-makerstore-joint",
+    description="Maker Store L plate with a stacked aluminum spacer post.",
+  )
   let output = @common.output_paths(args)
   let comp = build_example(
     plate_leg_mm=args.double("plateLeg"),

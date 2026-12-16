@@ -56,6 +56,44 @@ fn inspect_canonical(text : String) -> String {
 }
 
 ///|
+test "inspect json states its analysis assumptions" {
+  let boxes = @cad.Component::new("boxes")
+    .add_body(@cad.BodyPart::box_mm("block", 40.0, 30.0, 20.0))
+    .add_body(@cad.BodyPart::cylinder_mm("pin", 8.0, 40.0))
+  let analysis = jfield(@json.parse(boxes.inspect_json()), "analysis")
+  // Analytic boxes and cylinders carry closed-form inertials, and both are
+  // glTF-safe, so neither assumption flag is set.
+  assert_false(jbool(jfield(analysis, "inertia_from_bounding_box")))
+  assert_eq(jstr(jfield(analysis, "statics")), "gravity_only")
+  assert_false(jbool(jfield(analysis, "gltf_proxies")))
+  let profiled = boxes.add_body(
+    @cad.BodyPart::extruded_profile_mm(
+      "plate",
+      [(0.0, 0.0), (40.0, 0.0), (40.0, 20.0), (0.0, 20.0)],
+      5.0,
+    ),
+  )
+  let profile_analysis = jfield(
+    @json.parse(profiled.inspect_json()),
+    "analysis",
+  )
+  assert_true(jbool(jfield(profile_analysis, "inertia_from_bounding_box")))
+  // A linear profile extrusion tessellates directly, so no proxy is needed.
+  assert_false(jbool(jfield(profile_analysis, "gltf_proxies")))
+  let revolved = boxes.add_body(
+    @cad.BodyPart::from_scene_node(
+      @step_cad.RevolvedProfile::sphere(20.0).as_shape().with_name("ball"),
+    ),
+  )
+  let revolved_analysis = jfield(
+    @json.parse(revolved.inspect_json()),
+    "analysis",
+  )
+  // A revolved solid becomes a coaxial proxy cylinder in glTF.
+  assert_true(jbool(jfield(revolved_analysis, "gltf_proxies")))
+}
+
+///|
 async test "inspect example fixture matches a freshly generated document" {
   let path = "schemas/inspect.example.json"
   let expected = @fs.read_file(path).text() catch {
@@ -86,6 +124,64 @@ test "inspect json declares its schema first" {
     ] {
     assert_true(keys.contains(key))
   }
+}
+
+///|
+fn jhas(json : @json.Json, key : String) -> Bool {
+  match json {
+    @json.Json::Object(map) =>
+      match map.get(key) {
+        Some(_) => true
+        None => false
+      }
+    _ => abort("expected a JSON object")
+  }
+}
+
+///|
+test "inspect json reports a declared tolerance stack-up" {
+  let plain = @cad.Component::new("plain")
+    .add_body(@cad.BodyPart::box_mm("block", 40.0, 30.0, 20.0))
+    .add_fit(
+      @cad.Fit::new(
+        "bore",
+        @cad.FitClass::Clearance,
+        nominal_mm=10.0,
+        min_mm=9.9,
+        max_mm=10.1,
+      ),
+    )
+  // No chain declared: the key is absent, so the document says nothing about a
+  // stack-up instead of reporting an empty one.
+  assert_false(jhas(@json.parse(plain.inspect_json()), "stack_up"))
+  let doc = @json.parse(
+    plain.with_stack_chain(names=["bore"], limit_mm=0.2).inspect_json(),
+  )
+  assert_true(jhas(doc, "stack_up"))
+  let stack = jfield(doc, "stack_up")
+  let gaps = jarr(jfield(stack, "gaps"))
+  assert_eq(gaps.length(), 1)
+  assert_eq(jstr(jfield(gaps[0], "name")), "bore")
+  assert_true((jnum(jfield(gaps[0], "nominal")) - 10.0).abs() < 1.0e-12)
+  // [9.9, 10.1] is a 0.2 mm band, so the half-range is 0.1 mm, and one gap
+  // makes the worst case and the RSS both 0.1 mm.
+  assert_true((jnum(jfield(gaps[0], "half_range")) - 0.1).abs() < 1.0e-12)
+  assert_true((jnum(jfield(stack, "worst_case_mm")) - 0.1).abs() < 1.0e-12)
+  assert_true((jnum(jfield(stack, "rss_mm")) - 0.1).abs() < 1.0e-12)
+  assert_true((jnum(jfield(stack, "limit_mm")) - 0.2).abs() < 1.0e-12)
+  assert_true(jbool(jfield(stack, "ok")))
+  // A limit the worst case exceeds flips only the verdict.
+  let tight = @json.parse(
+    plain.with_stack_chain(names=["bore"], limit_mm=0.05).inspect_json(),
+  )
+  assert_false(jbool(jfield(jfield(tight, "stack_up"), "ok")))
+  // Without a limit the JSON says null and the stack is still reported.
+  let unlimited = @json.parse(
+    plain.with_stack_chain(names=["bore"]).inspect_json(),
+  )
+  assert_true(
+    jfield(jfield(unlimited, "stack_up"), "limit_mm") is @json.Json::Null,
+  )
 }
 
 ///|

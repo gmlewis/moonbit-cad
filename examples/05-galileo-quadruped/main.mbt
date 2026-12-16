@@ -1187,14 +1187,11 @@ async fn main {
     "foot": @cli.flag(help="Build rubber feet instead of driven wheels"),
   }
   let spec = @common.with_output_args(base_spec)
-  guard @cli.parse(
-      spec,
-      prog="05-galileo-quadruped",
-      description="Galileo X adaptive wheel-legged quadruped robot.",
-    )
-    is Some(args) else {
-    return
-  }
+  let args = @common.parse_args(
+    spec,
+    prog="05-galileo-quadruped",
+    description="Galileo X adaptive wheel-legged quadruped robot.",
+  )
   let output = @common.output_paths(args)
   let detail = output.print_detail_level()
   let body_len = args.double("bodyLength")

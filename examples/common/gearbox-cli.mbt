@@ -637,10 +637,11 @@ pub async fn run_gearbox_cli(defaults : GearboxConfig) -> Unit {
     ),
   }
   let spec = with_output_args(base_spec)
-  guard @cli.parse(spec, prog=defaults.prog, description=defaults.description)
-    is Some(args) else {
-    return
-  }
+  let args = parse_args(
+    spec,
+    prog=defaults.prog,
+    description=defaults.description,
+  )
   let output = output_paths(args)
   let detail = output.print_detail_level()
   let cfg : GearboxConfig = {

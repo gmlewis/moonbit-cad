@@ -7,6 +7,7 @@
   "additionalProperties": true,
   "required": [
     "schema",
+    "analysis",
     "name",
     "total_mass_kg",
     "com_m",
@@ -26,6 +27,31 @@
       "type": "string",
       "const": "gmlewis/cad/inspect@1",
       "description": "Versioned artifact tag; always the first key of the document."
+    },
+    "analysis": {
+      "type": "object",
+      "description": "Assumptions the numbers in this document rest on, so an engineer can judge them without reading the library. Every value is derived from the component's compiled bodies.",
+      "additionalProperties": false,
+      "required": [
+        "inertia_from_bounding_box",
+        "statics",
+        "gltf_proxies"
+      ],
+      "properties": {
+        "inertia_from_bounding_box": {
+          "type": "boolean",
+          "description": "True when at least one body's inertia is its bounding-box approximation rather than the exact solid's inertia: extruded and arc-loop profiles, revolved profiles, swept profiles, imported vendor STEP solids, and shapes whose inertia falls back to the bounding box (booleans, fillets, chamfers). Boxes and cylinders carry closed-form inertials. Derived from each body's shape family because a BodyPart does not record which constructor built it, so an arc-loop tube is reported here even though `BodyPart::tube_mm` sets the exact hollow-cylinder inertial."
+        },
+        "statics": {
+          "type": "string",
+          "enum": ["gravity_only"],
+          "description": "Static analysis mode used for the torque margins. `gravity_only` means gravity loads at the requested joint positions, with no inertial or velocity forces. A string so a future mode can add a value."
+        },
+        "gltf_proxies": {
+          "type": "boolean",
+          "description": "True when the glTF export substitutes at least one proxy solid for this component. The tessellator handles planes, cylinders, and linear extrusions directly; revolved, swept, arc, and imported solids become coaxial cylinders, tubes, or bounding boxes, so a glTF render of such a component is an approximation of its STEP B-Rep."
+        }
+      }
     },
     "name": {
       "type": "string",
@@ -169,6 +195,46 @@
           },
           "fits_bed": { "type": "boolean" },
           "est_mass_g": { "type": "number" }
+        }
+      }
+    },
+    "stack_up": {
+      "type": "object",
+      "description": "Tolerance stack-up over the component's declared chain (`Component::with_stack_chain`). Present only when a chain is declared, because an absent key means nothing was declared and an empty object would mean a chain with no gaps. Each gap contributes a symmetric half-range `(max_mm - min_mm) / 2` taken from its `Fit`; the gaps are assumed independent, and no thermal expansion, deflection, wear, or process distribution is modeled, so `rss_mm` is the root sum square of the half-ranges, not a statistical tolerance interval. Only the declared chain is analyzed: a fit that is not named contributes nothing, and a named fit that is missing or has an inverted range is excluded from `gaps` and makes `ok` false.",
+      "additionalProperties": false,
+      "required": ["gaps", "worst_case_mm", "rss_mm", "limit_mm", "ok"],
+      "properties": {
+        "gaps": {
+          "description": "Declared gaps in chain order: the fit name, its nominal size in millimeters, and the half-range both totals add. A gap that could not be analyzed is omitted.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "nominal", "half_range"],
+            "properties": {
+              "name": { "type": "string" },
+              "nominal": { "type": "number" },
+              "half_range": { "type": "number", "minimum": 0 }
+            }
+          }
+        },
+        "worst_case_mm": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Arithmetic sum of the gaps' half-ranges, in millimeters."
+        },
+        "rss_mm": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Root sum square of the gaps' half-ranges, in millimeters."
+        },
+        "limit_mm": {
+          "description": "Limit the chain declares for the worst case, in millimeters; null when the chain declares no limit, in which case `ok` reports only whether every gap was analyzed.",
+          "type": ["number", "null"]
+        },
+        "ok": {
+          "type": "boolean",
+          "description": "True when every named gap was analyzed and, if a limit is declared, the worst case is within it."
         }
       }
     },

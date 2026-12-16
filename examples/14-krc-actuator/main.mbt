@@ -2492,14 +2492,11 @@ async fn main {
     ),
   }
   let spec = @common.with_output_args(base_spec)
-  guard @cli.parse(
-      spec,
-      prog="14-krc-actuator",
-      description="KRC Actuator: 10:1 cycloidal direct-drive actuator module.",
-    )
-    is Some(args) else {
-    return
-  }
+  let args = @common.parse_args(
+    spec,
+    prog="14-krc-actuator",
+    description="KRC Actuator: 10:1 cycloidal direct-drive actuator module.",
+  )
   let output = @common.output_paths(args)
   let explode = args.flag("explode")
 

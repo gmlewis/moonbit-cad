@@ -132,14 +132,11 @@ async fn main {
     "rightWheelDeg": @cli.opt_double(0.0, help="Right wheel angle in degrees"),
   }
   let spec = @common.with_output_args(base_spec)
-  guard @cli.parse(
-      spec,
-      prog="06-assistive-scooter",
-      description="Motorized wheelchair / assistive mobility vehicle.",
-    )
-    is Some(args) else {
-    return
-  }
+  let args = @common.parse_args(
+    spec,
+    prog="06-assistive-scooter",
+    description="Motorized wheelchair / assistive mobility vehicle.",
+  )
   let output = @common.output_paths(args)
   let detail = output.print_detail_level()
   let layout = args.string_opt("layout").unwrap_or("wheelchair")

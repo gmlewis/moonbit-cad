@@ -42,6 +42,8 @@ pub fn fea_load_cases_to_json(Array[FeaLoadCase]) -> String
 
 pub fn get_version() -> String
 
+pub fn gltf_needs_proxy(@gmlewis/step/cad.Shape) -> Bool
+
 pub fn gltf_safe_design(@gmlewis/step/cad.Design) -> @gmlewis/step/cad.Design
 
 pub fn gltf_safe_node(@gmlewis/step/cad.SceneNode) -> @gmlewis/step/cad.SceneNode
@@ -265,6 +267,7 @@ pub(all) struct Component {
   ports : Array[Port]
   fasteners : Array[Fastener]
   fits : Array[Fit]
+  stack_chain : StackChain?
   actuator : ActuatorSpec?
   sensor : SensorSpec?
   pcb : PcbSpec?
@@ -346,6 +349,7 @@ pub fn Component::report_text(Self) -> String
 pub fn Component::rl_task_checks(Self) -> Array[String]
 pub fn Component::rl_task_json(Self, joint_positions? : Map[String, Double]) -> String
 pub fn Component::sourcing_csv(Self) -> String
+pub fn Component::stack_up(Self) -> StackUp
 pub fn Component::start_here_text(Self, name? : String, bed? : PrintBedSpec) -> String
 pub fn Component::to_assembly_step(Self, joint_positions? : Map[String, Double], cap? : @common.DetailLevel?) -> String
 pub fn Component::to_blender_python(Self, joint_positions? : Map[String, Double], segments? : Int32, cap? : @common.DetailLevel?) -> String
@@ -372,6 +376,7 @@ pub fn Component::with_print_bed_orient(Self, PrintBedOrient) -> Self
 pub fn Component::with_rl_task(Self, RlTaskSpec) -> Self
 pub fn Component::with_robot_name(Self, String) -> Self
 pub fn Component::with_sensor(Self, SensorSpec) -> Self
+pub fn Component::with_stack_chain(Self, names~ : Array[String], limit_mm? : Double) -> Self
 pub fn Component::with_supplier_links(Self, Array[SupplierLink]) -> Self
 
 #derive(@debug.Debug)
@@ -896,6 +901,26 @@ pub(all) struct SensorSpec {
   resolution : String
 }
 pub fn SensorSpec::new(SensorKind, model? : String, interface? : String, voltage_v? : Double, current_ma? : Double, range? : String, resolution? : String) -> Self
+
+pub(all) struct StackChain {
+  names : Array[String]
+  limit_mm : Double?
+}
+
+pub(all) struct StackGap {
+  name : String
+  nominal_mm : Double
+  half_range_mm : Double
+}
+
+pub(all) struct StackUp {
+  gaps : Array[StackGap]
+  worst_case_mm : Double
+  rss_mm : Double
+  limit_mm : Double?
+  errors : Array[String]
+  ok : Bool
+}
 
 pub(all) struct SupplierLink {
   part_number : String

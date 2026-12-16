@@ -1924,14 +1924,11 @@ pub async fn run_cli() -> Unit {
     "explode": @cli.flag(help="Output color-coded exploded view to -o/--out"),
   }
   let spec = @common.with_output_args(base_spec)
-  guard @cli.parse(
-      spec,
-      prog="09-fox-bot",
-      description="FOX_BOT wheeled-quadruped active-suspension robot with 8x A12 8318 + 4-elbow herringbone planetary actuators, TIRE-MOUNT-86.3, and 7-inch WHEEL-7IN tires.",
-    )
-    is Some(args) else {
-    return
-  }
+  let args = @common.parse_args(
+    spec,
+    prog="09-fox-bot",
+    description="FOX_BOT wheeled-quadruped active-suspension robot with 8x A12 8318 + 4-elbow herringbone planetary actuators, TIRE-MOUNT-86.3, and 7-inch WHEEL-7IN tires.",
+  )
   let output = @common.output_paths(args)
   let base = FoxBotParams::scaled(args.double("scale"))
   let params : FoxBotParams = {

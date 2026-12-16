@@ -60,14 +60,11 @@ pub async fn run_cli() -> Unit {
     ),
   }
   let spec = @common.with_output_args(base_spec)
-  guard @cli.parse(
-      spec,
-      prog="11-hiwin-guide",
-      description="Hiwin HGR15 rail with an HGH15CA carriage.",
-    )
-    is Some(args) else {
-    return
-  }
+  let args = @common.parse_args(
+    spec,
+    prog="11-hiwin-guide",
+    description="Hiwin HGR15 rail with an HGH15CA carriage.",
+  )
   let output = @common.output_paths(args)
   let comp = build_example(
     length_mm=args.double("length"),

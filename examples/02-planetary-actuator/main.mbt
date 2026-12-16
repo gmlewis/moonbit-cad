@@ -239,14 +239,11 @@ async fn main {
     ),
   }
   let spec = @common.with_output_args(base_spec)
-  guard @cli.parse(
-      spec,
-      prog="02-planetary-actuator",
-      description="Low-KV BLDC plus a Tier-1 planetary gearbox actuator module.",
-    )
-    is Some(args) else {
-    return
-  }
+  let args = @common.parse_args(
+    spec,
+    prog="02-planetary-actuator",
+    description="Low-KV BLDC plus a Tier-1 planetary gearbox actuator module.",
+  )
   let output = @common.output_paths(args)
   let detail = output.print_detail_level()
   let mfg_process = output.mfg_process()

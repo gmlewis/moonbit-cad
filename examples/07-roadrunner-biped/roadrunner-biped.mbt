@@ -1054,14 +1054,11 @@ pub async fn run_cli() -> Unit {
     "wheelSpinDeg": @cli.opt_double(0.0, help="Wheel spin angle in deg"),
   }
   let spec = @common.with_output_args(base_spec)
-  guard @cli.parse(
-      spec,
-      prog="07-roadrunner-biped",
-      description="Roadrunner symmetric 8-DOF bipedal wheeled robot (side-by-side, in-line, one-wheel, wide).",
-    )
-    is Some(args) else {
-    return
-  }
+  let args = @common.parse_args(
+    spec,
+    prog="07-roadrunner-biped",
+    description="Roadrunner symmetric 8-DOF bipedal wheeled robot (side-by-side, in-line, one-wheel, wide).",
+  )
   let output = @common.output_paths(args)
   let base = build_roadrunner(
     drum_diam_mm=args.double("drumDiam"),

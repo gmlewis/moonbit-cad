@@ -17,6 +17,8 @@ pub fn[T] cli_or_abort(Result[T, String]) -> T
 
 pub async fn derive_explode_plan(String) -> Bool
 
+pub fn error_line_json(String, String) -> String
+
 pub async fn eval_boolean_component(@gmlewis/cad.Component) -> @gmlewis/cad.Component
 
 pub async fn eval_boolean_component_cached(@gmlewis/cad.Component, Map[String, @gmlewis/step/cad.ImportedStep]) -> @gmlewis/cad.Component
@@ -31,7 +33,11 @@ pub async fn load_supplier_links(String) -> Array[@gmlewis/cad.SupplierLink]
 
 pub fn output_paths(@cli.Args) -> OutputPaths
 
+pub async fn parse_args(Map[String, @cli.Arg], prog~ : String, description? : String) -> @cli.Args
+
 pub fn prefix_body_names(@gmlewis/cad.Component, String) -> @gmlewis/cad.Component
+
+pub fn[T] report_failure(Bool, Int32, String, Array[String]) -> T
 
 pub async fn run_gearbox_cli(GearboxConfig) -> Unit
 
@@ -124,6 +130,7 @@ pub(all) struct OutputPaths {
   fit : Bool
   fit_near : String
   fit_radius_mm : Double
+  json_errors : Bool
 }
 pub fn OutputPaths::assembly_detail_level(Self) -> @gmlewis/step/components/common.DetailLevel?
 pub fn OutputPaths::detail_level(Self) -> @gmlewis/step/components/common.DetailLevel

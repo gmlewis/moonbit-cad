@@ -93,6 +93,28 @@ def markdown_files() -> list[str]:
     return git_paths("*.md")
 
 
+def shell_files() -> list[str]:
+    """Tracked shell scripts quote helpers the same way Markdown does."""
+    return [path for path in git_paths("*.sh") if not (REPO / path).is_symlink()]
+
+
+SHELL_VAR_PREFIX = re.compile(r"^[A-Z_][A-Z0-9_]*/")
+
+
+def normalize_shell_token(token: str) -> str | None:
+    """Strip the shell variable a script prefixes to a path.
+
+    `"$ROOT/scripts/x.py"` scans as `ROOT/scripts/x.py`; the variable is not a
+    directory, so drop it before resolving. Documentation-style placeholders
+    such as `/path/to/repo/build.sh` are not references at all and are skipped.
+    """
+    if token.startswith("/path/to/"):
+        return None
+    while SHELL_VAR_PREFIX.match(token):
+        token = SHELL_VAR_PREFIX.sub("", token, count=1)
+    return token
+
+
 def build_mbt_string_literals() -> list[tuple[str, int, str]]:
     """Every simple string literal in build.mbt, as (file, line, text)."""
     path = "build.mbt"
@@ -153,6 +175,12 @@ def mismatches() -> tuple[list[str], set[tuple[str, str]]]:
     for doc, number, literal in build_mbt_string_literals():
         for _, _, token in quoted_commands(literal):
             sources.append((doc, number, token))
+    for script in shell_files():
+        text = (REPO / script).read_text(encoding="utf-8")
+        for number, _, token in quoted_commands(text):
+            normalized = normalize_shell_token(token)
+            if normalized is not None:
+                sources.append((script, number, normalized))
     for doc, number, token in sources:
         if key(doc, token) in ALLOWED:
             used_allowlist.add(key(doc, token))
@@ -252,6 +280,65 @@ class MoonbitHelpTextTest(unittest.TestCase):
         self.assertEqual(problems, [], "\n".join(problems))
 
 
+LINK_RE = re.compile(r"!?\[[^\]]*\]\(\s*([^)\s]+)(?:\s+\"[^\"]*\")?\s*\)")
+
+LINK_SCHEMES = ("http://", "https://", "mailto:", "tel:", "ftp://")
+
+
+def markdown_links(text: str) -> list[tuple[int, str]]:
+    """(line number, target) for every inline Markdown link and image."""
+    found: list[tuple[int, str]] = []
+    for number, line in enumerate(text.splitlines(), start=1):
+        for match in LINK_RE.finditer(line):
+            found.append((number, match.group(1)))
+    return found
+
+
+def link_resolves(doc: Path, target: str) -> bool:
+    """True when a Markdown link target names a file or directory on disk.
+
+    Anchors and absolute URLs are somebody else's problem. A relative target
+    resolves against the Markdown file that quotes it, which is what a reader's
+    renderer does; a leading slash resolves against the repository root.
+    """
+    if target.startswith(LINK_SCHEMES) or target.startswith("#"):
+        return True
+    path = target.split("#", 1)[0].split("?", 1)[0]
+    if not path:
+        return True
+    if path.startswith("/"):
+        return (REPO / path.lstrip("/")).exists()
+    return (doc.parent / path).resolve().exists()
+
+
+class MarkdownLinkTest(unittest.TestCase):
+    def test_relative_markdown_links_resolve(self):
+        """A dead link in a tutorial is the same defect class as a dead command."""
+        problems: list[str] = []
+        for doc in markdown_files():
+            path = REPO / doc
+            text = path.read_text(encoding="utf-8")
+            for number, target in markdown_links(text):
+                if not link_resolves(path, target):
+                    problems.append(f"{doc}:{number}: '{target}' does not resolve")
+        self.assertEqual(problems, [], "\n".join(problems))
+
+    def test_link_resolution_uses_the_document_directory(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "README.md").write_text("x\n", encoding="utf-8")
+            doc = root / "a" / "b.md"
+            doc.parent.mkdir()
+            doc.write_text(
+                "[ok](../README.md) [dead](../missing.md) [web](https://x/y)\n",
+                encoding="utf-8",
+            )
+            results = [
+                link_resolves(doc, target) for _, target in markdown_links(doc.read_text())
+            ]
+        self.assertEqual(results, [True, False, True])
+
+
 class GitPathsTest(unittest.TestCase):
     def test_scan_covers_tracked_files_and_their_neighbors(self):
         markdown = markdown_files()
@@ -278,6 +365,98 @@ class GitPathsTest(unittest.TestCase):
             paths = git_paths("*.md", cwd=root)
         self.assertIn("fresh.md", paths)
         self.assertNotIn("ignored/bad.md", paths)
+
+
+class ChangelogTest(unittest.TestCase):
+    """`CHANGELOG.md` cannot silently fall behind the release tags.
+
+    Release notes are the one repository document a machine can check cheaply:
+    every `v0.2.*` tag from the oldest entry the file documents onward must have
+    a release heading. Older tags predate the file and are ignored, so the test
+    does not demand a backfilled history; a new tag with no entry fails.
+    """
+
+    CHANGELOG = "CHANGELOG.md"
+    TAG_RE = re.compile(r"^## \[?(v[0-9]+\.[0-9]+\.[0-9]+)\]?", re.MULTILINE)
+    VERSION_RE = r"v(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)"
+
+    def version_key(self, tag: str) -> tuple[int, int, int]:
+        major, minor, patch = tag.lstrip("v").split(".")
+        return (int(major), int(minor), int(patch))
+
+    def changelog(self) -> str:
+        path = REPO / self.CHANGELOG
+        self.assertTrue(path.is_file(), f"{self.CHANGELOG} is missing")
+        return path.read_text(encoding="utf-8")
+
+    def test_changelog_has_an_unreleased_heading(self):
+        """`publish-mbt-and-tag` renames this heading, and fails when it is absent."""
+        self.assertEqual(
+            self.changelog().count("## [Unreleased]"),
+            1,
+            "CHANGELOG.md must contain exactly one '## [Unreleased]' heading",
+        )
+
+    def headings(self) -> list[str]:
+        return self.TAG_RE.findall(self.changelog())
+
+    def tags(self) -> list[str]:
+        try:
+            out = subprocess.run(
+                ["git", "tag", "--list", "v0.2.*"],
+                cwd=str(REPO),
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+        except (OSError, subprocess.CalledProcessError) as err:
+            self.skipTest(f"git is unavailable: {err}")
+        tags = [t.strip() for t in out.stdout.split() if re.fullmatch(
+            self.VERSION_RE, t.strip()
+        )]
+        return sorted(tags, key=self.version_key)
+
+    def test_every_covered_tag_has_a_heading(self):
+        tags = self.tags()
+        if not tags:
+            self.skipTest("this clone has no v0.2.* tags")
+        headings = self.headings()
+        self.assertTrue(
+            headings,
+            f"{self.CHANGELOG} documents no release: no '## [vX.Y.Z]' heading",
+        )
+        oldest = min(headings, key=self.version_key)
+        covered = [tag for tag in tags if self.version_key(tag) >= self.version_key(oldest)]
+        missing = [tag for tag in covered if tag not in headings]
+        self.assertEqual(
+            missing,
+            [],
+            f"{self.CHANGELOG} has no heading for {', '.join(missing)} "
+            f"(it documents {oldest} onward)",
+        )
+
+    def test_unreleased_section_comes_first(self):
+        text = self.changelog()
+        self.assertTrue(text.startswith("# Changelog"), "missing the '# Changelog' title")
+        self.assertIn("\n## [Unreleased]\n", text, "missing the '## [Unreleased]' section")
+        self.assertLess(
+            text.index("## [Unreleased]"),
+            min(
+                (text.index(f"## [{tag}]") for tag in self.headings()),
+                default=len(text),
+            ),
+            "'## [Unreleased]' must come before the release sections",
+        )
+
+
+class ShellTokenTest(unittest.TestCase):
+    def test_shell_variable_prefixes_are_stripped(self):
+        self.assertEqual(normalize_shell_token("ROOT/scripts/x.py"), "scripts/x.py")
+        self.assertEqual(
+            normalize_shell_token("SCRIPT_DIR/scripts/y.sh"), "scripts/y.sh"
+        )
+        self.assertEqual(normalize_shell_token("scripts/z.py"), "scripts/z.py")
+        self.assertIsNone(normalize_shell_token("/path/to/repo/build.sh"))
 
 
 if __name__ == "__main__":

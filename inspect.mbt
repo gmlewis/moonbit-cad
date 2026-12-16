@@ -53,11 +53,108 @@ fn inspect_object(entries : Array[(String, @json.Json)]) -> @json.Json {
 }
 
 ///|
+/// True when this body's inertia is its bounding-box approximation instead of
+/// the exact solid's inertia.
+///
+/// `BodyPart` does not record which constructor built it, so the answer is
+/// derived from the body's shape family: extruded and arc-loop profiles
+/// (`BodyPart::extruded_profile_mm`, `BodyPart::extruded_sketch_mm`), revolved
+/// profiles, swept profiles, and imported vendor STEP solids carry a
+/// bounding-box inertial, and a shape with no analytic or mesh inertial
+/// (booleans, fillets, chamfers) falls back to its bounding box in
+/// `node_inertial`. A box or a cylinder carries a closed-form inertial.
+///
+/// Limitation: `BodyPart::tube_mm` also builds an arc-loop extrusion, so a
+/// tube is reported here even though `tube_mm` sets the exact hollow-cylinder
+/// inertial; a profile body handed to `BodyPart::from_scene_node` is reported
+/// the same way even though its triangle mesh gives it an exact inertial.
+fn inspect_body_inertia_from_bounding_box(body : BodyPart) -> Bool {
+  match body.node.shape {
+    @step_cad.Shape::Cuboid(_) | @step_cad.Shape::Cylinder(_) => false
+    @step_cad.Shape::ExtrudedProfile(_)
+    | @step_cad.Shape::ExtrudedArcProfile(_)
+    | @step_cad.Shape::RevolvedProfile(_)
+    | @step_cad.Shape::SweptProfile(_)
+    | @step_cad.Shape::ImportedStep(_) => true
+    shape => shape.analysis_mesh() is Err(_)
+  }
+}
+
+///|
+/// The `analysis` block of `inspect.json`: the assumptions the numbers rest on.
+///
+/// `inertia_from_bounding_box` is true when at least one body's inertia is a
+/// bounding-box approximation (see
+/// `inspect_body_inertia_from_bounding_box`); `statics` names the static mode
+/// the torque margins use; `gltf_proxies` is true when the glTF export
+/// substitutes at least one proxy solid for this component (see
+/// `gltf_needs_proxy`). Every value is derived from the compiled bodies.
+fn inspect_analysis(links : Array[CompiledLink]) -> @json.Json {
+  let mut inertia_from_bounding_box = false
+  let mut gltf_proxies = false
+  for link in links {
+    for body in link.bodies {
+      if inspect_body_inertia_from_bounding_box(body) {
+        inertia_from_bounding_box = true
+      }
+      if gltf_needs_proxy(body.node.shape) {
+        gltf_proxies = true
+      }
+    }
+  }
+  inspect_object([
+    (
+      "inertia_from_bounding_box",
+      @json.Json::boolean(inertia_from_bounding_box),
+    ),
+    // The only static analysis mode that exists: gravity loads at the
+    // requested joint positions. A string, so a future mode can add a value.
+    ("statics", @json.Json::string("gravity_only")),
+    ("gltf_proxies", @json.Json::boolean(gltf_proxies)),
+  ])
+}
+
+///|
+/// The `stack_up` block of `inspect.json`.
+///
+/// Present only when the component declares a tolerance chain, because an
+/// absent key means "nothing was declared" and an empty object would mean "a
+/// chain with no gaps". Every value comes from `Component::stack_up`, so the
+/// assumptions listed on `StackUp` (independent symmetric half-ranges, no
+/// thermal or process model, a declared chain only) are what this block
+/// reports. `limit_mm` is null when the chain declares no limit, and `ok` folds
+/// the limit verdict together with any reported error.
+fn inspect_stack_up(stack : StackUp) -> @json.Json {
+  let gaps : Array[@json.Json] = []
+  for gap in stack.gaps {
+    gaps.push(
+      inspect_object([
+        ("name", @json.Json::string(gap.name)),
+        ("nominal", @json.Json::number(gap.nominal_mm)),
+        ("half_range", @json.Json::number(gap.half_range_mm)),
+      ]),
+    )
+  }
+
+  //
+  inspect_object([
+    ("gaps", @json.Json::array(gaps)),
+    ("worst_case_mm", @json.Json::number(stack.worst_case_mm)),
+    ("rss_mm", @json.Json::number(stack.rss_mm)),
+    ("limit_mm", inspect_opt_number(stack.limit_mm)),
+    ("ok", @json.Json::boolean(stack.ok)),
+  ])
+}
+
+///|
 /// Whole-robot summary as a JSON document.
 ///
 /// Includes the mass, CoM, inertia, world bounding box, links, joints,
 /// static torque margins, printable parts (size, bed fit, estimated printed
 /// mass), the OBB interference pass, BOM totals, and the generated view names.
+/// The `analysis` block states the assumptions those numbers rest on, and a
+/// `stack_up` block appears only when the component declares a tolerance
+/// chain (see `Component::with_stack_chain`).
 pub fn Component::inspect_json(
   self : Component,
   bed~ : PrintBedSpec = PrintBedSpec::default(),
@@ -227,11 +324,13 @@ pub fn Component::inspect_json(
     ("min_clearance_mm", inspect_opt_number(min_clearance)),
   ])
 
-  //
-  inspect_object([
+  let entries : Array[(String, @json.Json)] = [
     // Version tag first: every sibling machine artifact carries one, and a
     // consumer can branch on it before reading any value.
     ("schema", @json.Json::string("gmlewis/cad/inspect@1")),
+    // Then the assumptions the numbers below rest on, so an engineer can see
+    // them without reading the library.
+    ("analysis", inspect_analysis(links)),
     ("name", @json.Json::string(self.display_name())),
     ("total_mass_kg", @json.Json::number(pose.total_mass_kg)),
     ("com_m", inspect_vec3(pose.com_m)),
@@ -277,5 +376,15 @@ pub fn Component::inspect_json(
         @json.Json::string("views/exploded.png"),
       ]),
     ),
-  ]).stringify()
+  ]
+  // A declared chain adds one additive key. Nothing is inferred from the
+  // component's fits, so a component without a chain keeps this document
+  // exactly as it was.
+  match self.stack_chain {
+    Some(_) => entries.push(("stack_up", inspect_stack_up(self.stack_up())))
+    None => ()
+  }
+
+  //
+  inspect_object(entries).stringify()
 }

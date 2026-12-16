@@ -1,5 +1,10 @@
 {
   "schema": "gmlewis/cad/inspect@1",
+  "analysis": {
+    "inertia_from_bounding_box": false,
+    "statics": "gravity_only",
+    "gltf_proxies": false
+  },
   "name": "base",
   "total_mass_kg": 0.020520000000000004,
   "com_m": [

@@ -1123,14 +1123,11 @@ pub async fn run_cli() -> Unit {
     "wheelSpinDeg": @cli.opt_double(0.0, help="Wheel spin angle in deg"),
   }
   let spec = @common.with_output_args(base_spec)
-  guard @cli.parse(
-      spec,
-      prog="12-raiway-biped",
-      description="KAIST RAIWAY-inspired 20-inch Large-Wheeled Bipedal Robot with 6x A12 8318 100KV actuators (6:1 hip/knee, 4:1 wheels).",
-    )
-    is Some(args) else {
-    return
-  }
+  let args = @common.parse_args(
+    spec,
+    prog="12-raiway-biped",
+    description="KAIST RAIWAY-inspired 20-inch Large-Wheeled Bipedal Robot with 6x A12 8318 100KV actuators (6:1 hip/knee, 4:1 wheels).",
+  )
   let output = @common.output_paths(args)
   let detail = output.print_detail_level()
   let params = RaiwayParams::new(

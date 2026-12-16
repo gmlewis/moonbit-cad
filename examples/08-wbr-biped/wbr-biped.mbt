@@ -1907,14 +1907,11 @@ pub async fn run_cli() -> Unit {
     ),
   }
   let spec = @common.with_output_args(base_spec)
-  guard @cli.parse(
-      spec,
-      prog="08-wbr-biped",
-      description="Ascento-inspired 4-bar Wheeled Bipedal Robot with A12 motors and 4-elbow planetary gearboxes.",
-    )
-    is Some(args) else {
-    return
-  }
+  let args = @common.parse_args(
+    spec,
+    prog="08-wbr-biped",
+    description="Ascento-inspired 4-bar Wheeled Bipedal Robot with A12 motors and 4-elbow planetary gearboxes.",
+  )
   let output = @common.output_paths(args)
   let detail = output.print_detail_level()
   let params = WbrParams::new(

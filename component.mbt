@@ -636,6 +636,9 @@ pub(all) struct Component {
   fasteners : Array[Fastener]
   /// Explicit fit records (nominal and allowed range).
   fits : Array[Fit]
+  /// Declared tolerance stack-up chain over `fits`, when one is declared; see
+  /// `Component::with_stack_chain` and `Component::stack_up`.
+  stack_chain : StackChain?
   /// Electrical ratings when this component is an actuator.
   actuator : ActuatorSpec?
   /// Measuring characteristics when this component is a sensor.
@@ -679,6 +682,7 @@ pub fn Component::new(name : String, description~ : String = "") -> Component {
     ports: [],
     fasteners: [],
     fits: [],
+    stack_chain: None,
     actuator: None,
     sensor: None,
     pcb: None,

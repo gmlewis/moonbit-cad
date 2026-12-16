@@ -55,7 +55,8 @@ pub(all) struct OutputPaths {
   threads : String
   /// Print bed size `WxDxH` in millimetres used for the fit check (`--bedSize`, default `220x220x250`); empty string keeps the default.
   bed_size : String
-  /// True when `--check` was passed; print assembly/hardware warnings to stderr.
+  /// True when `--check` was passed; print assembly/hardware warnings, and any
+  /// declared tolerance stack-up, to stderr.
   check : Bool
   /// True when `--analyze` was passed; print statics, CoM, inertia, and joint torque margins.
   analyze : Bool
@@ -85,6 +86,127 @@ pub(all) struct OutputPaths {
   fit_near : String
   /// Search radius, in millimeters, for `--fit-near` (`--fit-radius`, default 2).
   fit_radius_mm : Double
+  /// True when `--json-errors` was passed; every reported failure becomes one `gmlewis/cad/error@1` line on stderr.
+  json_errors : Bool
+}
+
+///|
+/// Process exit status for a design, validation, or I/O failure.
+///
+/// The shared example CLI's contract is 0 for success, 1 for a failure, and 2
+/// for a usage error; `abort` is never used to report one, because it prints a
+/// `PanicError` and exits 134, which a caller cannot tell apart from a crash.
+const EXIT_FAILURE : Int32 = 1
+
+///|
+/// Process exit status for a usage error: an unknown flag, a bad value, or a
+/// missing argument.
+const EXIT_USAGE : Int32 = 2
+
+///|
+/// Folds a possibly multi-line message into one line.
+///
+/// The JSON failure record must stay one line, and a design or explode check
+/// can report several lines of detail.
+fn error_one_line(message : String) -> String {
+  let folded = message.replace(old="\n", new=" ")
+  folded.trim().to_owned()
+}
+
+///|
+/// One-line JSON failure record, schema `gmlewis/cad/error@1`.
+///
+/// `code` is a stable snake_case identifier a script can branch on; `message`
+/// is the same one-line sentence the prose form prints after `error: `.
+pub fn error_line_json(code : String, message : String) -> String {
+  "{\"schema\":\"gmlewis/cad/error@1\",\"code\":" +
+  json_quote(code) +
+  ",\"message\":" +
+  json_quote(error_one_line(message)) +
+  "}"
+}
+
+///|
+/// Reports a failure on stderr and exits: the one place the example CLI fails.
+///
+/// Without `json_errors` it prints one `error: <message>` line per message;
+/// with `json_errors` (`--json-errors`) it prints exactly one
+/// `gmlewis/cad/error@1` line that joins them with `; `. The process then
+/// exits with `status` so a caller sees a documented exit code instead of a
+/// `PanicError` trace.
+///
+/// Uses the synchronous `eprintln` so synchronous helpers such as
+/// `OutputPaths::detail_level` can report a usage error too.
+pub fn[T] report_failure(
+  json_errors : Bool,
+  status : Int32,
+  code : String,
+  messages : Array[String],
+) -> T {
+  if json_errors {
+    eprintln(error_line_json(code, messages.join("; ")))
+  } else {
+    for message in messages {
+      eprintln("error: " + message)
+    }
+  }
+  @env.exit(status)
+}
+
+///|
+/// The first long option in `argv` that `spec` does not declare, if any.
+///
+/// `@cli.Arg` keeps its short option private, so only `--flag` spellings are
+/// checked here; an undeclared `-x` short option is caught by `@cli.parse`
+/// and reported as a generic usage error. `--help` is always accepted.
+fn unknown_long_flag(
+  spec : Map[String, @cli.Arg],
+  argv : Array[String],
+) -> String? {
+  for token in argv {
+    if !token.has_prefix("--") || token.length() <= 2 {
+      continue
+    }
+    let name = match token.find("=") {
+      Some(index) => token.unsafe_substring(start=2, end=index)
+      None => token.unsafe_substring(start=2, end=token.length())
+    }
+    if name == "help" || spec.contains(name) {
+      continue
+    }
+    return Some("--" + name)
+  }
+  None
+}
+
+///|
+/// Parses an example's command line under the documented error contract.
+///
+/// `@cli.parse` reports a usage error by panicking (exit 134), which a script
+/// cannot tell apart from a crash. This wrapper checks the raw argv for a long
+/// option the spec does not declare, then parses without auto-reporting, so a
+/// usage error prints one `error: …` line (or one `gmlewis/cad/error@1` line
+/// under `--json-errors`) and exits 2. `--help` still prints the help text and
+/// exits 0; `@argparse` handles it before returning.
+pub async fn parse_args(
+  spec : Map[String, @cli.Arg],
+  prog~ : String,
+  description~ : String = "",
+) -> @cli.Args {
+  let argv = @env.args().iter().drop(1).collect()
+  let json_errors = argv.contains("--json-errors")
+  if unknown_long_flag(spec, argv) is Some(flag) {
+    report_failure(json_errors, EXIT_USAGE, "unknown_flag", [
+      "unknown flag '" + flag + "' (run --help to list this example's flags)",
+    ])
+  }
+  match @cli.parse(spec, prog~, description~, raise_on_error=false) {
+    Some(args) => args
+    None =>
+      report_failure(json_errors, EXIT_USAGE, "usage_error", [
+        "invalid command line (run --help to list this example's flags)",
+      ])
+  }
 }
 
 ///|
@@ -190,7 +312,7 @@ const MAX_CHAMFER_STEP_BYTES : Int64 = 10L * 1024L * 1024L
 ///|
 /// Applies a 45-degree bottom-face (`z = 0`) elephant-foot chamfer to a
 /// printable STEP file in place via `scripts/csg_eval.py --chamfer-bottom`.
-/// Aborts when the chamfer cannot be applied; files larger than
+/// Fails with exit 1 when the chamfer cannot be applied; files larger than
 /// `MAX_CHAMFER_STEP_BYTES` are skipped with a note so the oversized gear
 /// cartridges (which every planetary example prints) still build.
 pub async fn apply_bottom_chamfer(
@@ -201,10 +323,15 @@ pub async fn apply_bottom_chamfer(
     return
   }
   let size = @fs.file_size(path) catch {
-    err => abort("cannot read \{path} for the bottom chamfer: \{err}")
+    err =>
+      report_failure(false, EXIT_FAILURE, "chamfer_failed", [
+        "cannot read \{path} for the bottom chamfer: \{err}",
+      ])
   }
   if size <= 0L {
-    abort("cannot apply the bottom chamfer: \{path} is empty")
+    report_failure(false, EXIT_FAILURE, "chamfer_failed", [
+      "cannot apply the bottom chamfer: \{path} is empty",
+    ])
   }
   if size > MAX_CHAMFER_STEP_BYTES {
     @cli.eprintln(
@@ -229,12 +356,14 @@ pub async fn apply_bottom_chamfer(
       if code != 0 {
         let msg = out.text() catch { _ => "" }
         let trimmed = msg.trim()
-        abort("bottom chamfer failed for \{path}: \{trimmed}")
+        report_failure(false, EXIT_FAILURE, "chamfer_failed", [
+          "bottom chamfer failed for \{path}: \{trimmed}",
+        ])
       }
     None =>
-      abort(
+      report_failure(false, EXIT_FAILURE, "chamfer_failed", [
         "python3 and Python OCP are required for the bottom chamfer of " + path,
-      )
+      ])
   }
 }
 
@@ -453,7 +582,9 @@ pub fn with_output_args(spec : Map[String, @cli.Arg]) -> Map[String, @cli.Arg] {
   )
   spec.set(
     "check",
-    @cli.flag(help="Print assembly/hardware warnings to stderr"),
+    @cli.flag(
+      help="Print assembly/hardware warnings, and any declared tolerance stack-up, to stderr",
+    ),
   )
   spec.set(
     "analyze",
@@ -537,6 +668,12 @@ pub fn with_output_args(spec : Map[String, @cli.Arg]) -> Map[String, @cli.Arg] {
     "fit-radius",
     @cli.opt_string(help="Search radius in mm for --fit-near (default 2)"),
   )
+  spec.set(
+    "json-errors",
+    @cli.flag(
+      help="Report every failure as one `gmlewis/cad/error@1` JSON line on stderr",
+    ),
+  )
 
   //
   spec
@@ -595,28 +732,29 @@ pub fn output_paths(args : @cli.Args) -> OutputPaths {
     fit: args.flag("fit"),
     fit_near: args.string_opt("fit-near").unwrap_or(""),
     fit_radius_mm: cli_double(args, "fit-radius", 2.0),
+    json_errors: args.flag("json-errors"),
   }
 }
 
 ///|
-/// Parses the `--detail` flag, aborting on an invalid value.
+/// Parses the `--detail` flag; an invalid value is a usage error (exit 2).
 pub fn OutputPaths::detail_level(
   self : OutputPaths,
 ) -> @step_common.DetailLevel {
   match @cad.parse_detail_level(self.detail) {
     Some(level) => level
     None =>
-      abort(
-        "error: invalid --detail '" +
+      report_failure(self.json_errors, EXIT_USAGE, "invalid_value", [
+        "invalid --detail '" +
         self.detail +
         "' (expected simplified, detailed, or fully-modeled)",
-      )
+      ])
   }
 }
 
 ///|
 /// Parses `--assembly-detail`; `None` when the flag was not given (assembly
-/// STEP keeps every body). Aborts on an invalid value.
+/// STEP keeps every body). An invalid value is a usage error (exit 2).
 pub fn OutputPaths::assembly_detail_level(
   self : OutputPaths,
 ) -> @step_common.DetailLevel? {
@@ -628,11 +766,11 @@ pub fn OutputPaths::assembly_detail_level(
   match @cad.parse_detail_level(self.assembly_detail) {
     Some(level) => Some(level)
     None =>
-      abort(
-        "error: invalid --assembly-detail '" +
+      report_failure(self.json_errors, EXIT_USAGE, "invalid_value", [
+        "invalid --assembly-detail '" +
         self.assembly_detail +
         "' (expected simplified, detailed, or fully-modeled)",
-      )
+      ])
   }
 }
 
@@ -661,17 +799,17 @@ pub fn OutputPaths::print_detail_level(
 ///|
 /// Resolves the manufacturing process from `--process` / `--fdm`, defaulting to
 /// `Fdm` for printable exports (`--package` or `--print-parts`) and `Nominal`
-/// otherwise. Aborts on an invalid `--process` value.
+/// otherwise. An invalid `--process` value is a usage error (exit 2).
 pub fn OutputPaths::mfg_process(self : OutputPaths) -> @step_common.MfgProcess {
   if self.process != "" {
     match @step_common.MfgProcess::parse(self.process) {
       Some(proc) => return proc
       None =>
-        abort(
-          "error: invalid --process '" +
+        report_failure(self.json_errors, EXIT_USAGE, "invalid_value", [
+          "invalid --process '" +
           self.process +
           "' (expected fdm, sls, cnc, or nominal)",
-        )
+        ])
     }
   }
 
@@ -694,11 +832,11 @@ pub fn OutputPaths::print_bed(self : OutputPaths) -> @cad.PrintBedSpec {
   match @cad.PrintBedSpec::parse(self.bed_size) {
     Some(bed) => bed
     None =>
-      abort(
-        "error: invalid --bedSize '" +
+      report_failure(self.json_errors, EXIT_USAGE, "invalid_value", [
+        "invalid --bedSize '" +
         self.bed_size +
         "' (expected WxDxH in mm, e.g. 220x220x250)",
-      )
+      ])
   }
 }
 
@@ -715,11 +853,11 @@ pub fn OutputPaths::thread_rep(
   match @cad.parse_thread_rep(self.threads) {
     Some(rep) => Some(rep)
     None =>
-      abort(
-        "error: invalid --threads '" +
+      report_failure(self.json_errors, EXIT_USAGE, "invalid_value", [
+        "invalid --threads '" +
         self.threads +
         "' (expected none, cosmetic, or helical)",
-      )
+      ])
   }
 }
 
@@ -891,18 +1029,28 @@ pub async fn load_supplier_links(
 /// invalid; callers decide whether that is fatal (the package build wants
 /// it to be).
 pub async fn derive_explode_plan(dir : String) -> Bool {
+  match explode_plan_problem(dir) {
+    Some(message) => {
+      @cli.eprintln("error: " + message)
+      false
+    }
+    None => true
+  }
+}
+
+///|
+/// Derives `explode-plan.json`, returning the reason it could not instead of
+/// printing it, so `write_output` can report it through the error contract:
+/// one `error: …` line in prose, one `gmlewis/cad/error@1` line under
+/// `--json-errors`.
+async fn explode_plan_problem(dir : String) -> String? {
   let offsets_path = dir + "/explode-offsets.json"
   let text = @fs.read_file(offsets_path).text() catch {
-    err => {
-      @cli.eprintln("error: cannot read \{offsets_path}: \{err}")
-      return false
-    }
+    err => return Some("cannot read \{offsets_path}: \{err}")
   }
   let doc = @cad.parse_explode_offsets(text) catch {
-    @cad.ExplodeError(msg) => {
-      @cli.eprintln("error: invalid explode-offsets.json in \{dir}:\n\{msg}")
-      return false
-    }
+    @cad.ExplodeError(msg) =>
+      return Some("invalid explode-offsets.json in \{dir}: \{msg}")
   }
   let trimmed = if dir.has_suffix("/") { dir[:dir.length() - 1] } else { dir }
   let parts = trimmed.split("/").collect()
@@ -911,19 +1059,14 @@ pub async fn derive_explode_plan(dir : String) -> Bool {
     None => dir
   }
   let plan = @cad.build_explode_plan(doc, example~) catch {
-    @cad.ExplodeError(msg) => {
-      @cli.eprintln("error: invalid explode-offsets.json in \{dir}:\n\{msg}")
-      return false
-    }
+    @cad.ExplodeError(msg) =>
+      return Some("invalid explode-offsets.json in \{dir}: \{msg}")
   }
   @fs.write_file(dir + "/explode-plan.json", plan.stringify(indent=2)) catch {
-    err => {
-      @cli.eprintln("error: cannot write \{dir}/explode-plan.json: \{err}")
-      return false
-    }
+    err => return Some("cannot write \{dir}/explode-plan.json: \{err}")
   }
   //
-  true
+  None
 }
 
 ///|
@@ -957,7 +1100,8 @@ fn explode_offsets_json(
 
   //
   @cad.ExplodeOffsets::freeform(nodes).to_json() catch {
-    @cad.ExplodeError(msg) => abort(msg)
+    @cad.ExplodeError(msg) =>
+      report_failure(false, EXIT_FAILURE, "explode_check_failed", [msg])
   }
 }
 
@@ -1047,6 +1191,87 @@ async fn print_check_report(title : String, report : @cad.CheckReport) -> Unit {
 }
 
 ///|
+/// Lines of a declared tolerance stack-up report.
+///
+/// One line per declared gap, one line per gap that could not be analyzed,
+/// then the arithmetic worst case, the root-sum-square total, and the verdict
+/// against the declared limit when the chain declares one. Pure text, so a
+/// whitebox test can pin the shape of `--check` output without running an
+/// example.
+fn stack_up_lines(stack : @cad.StackUp) -> Array[String] {
+  let lines : Array[String] = []
+  for gap in stack.gaps {
+    lines.push(
+      "stack-up gap '" +
+      gap.name +
+      "': nominal " +
+      analysis_number(gap.nominal_mm) +
+      " mm, half-range " +
+      analysis_number(gap.half_range_mm) +
+      " mm",
+    )
+  }
+  for error in stack.errors {
+    lines.push("stack-up error: " + error)
+  }
+  lines.push(
+    "stack-up worst case: " + analysis_number(stack.worst_case_mm) + " mm",
+  )
+  lines.push("stack-up RSS: " + analysis_number(stack.rss_mm) + " mm")
+  match stack.limit_mm {
+    Some(limit) =>
+      lines.push(
+        "stack-up limit: " +
+        analysis_number(limit) +
+        " mm, worst case " +
+        (if stack.worst_case_mm <= limit {
+          "within the limit"
+        } else {
+          "exceeds the limit"
+        }),
+      )
+    None => ()
+  }
+
+  //
+  lines
+}
+
+///|
+/// Prints the component's declared tolerance stack-up to stderr, one report
+/// line at a time, and returns the number of failures.
+///
+/// A failure is one reported error (a chain name with no fit, or a fit whose
+/// range is inverted) plus one when the arithmetic worst case exceeds the
+/// declared limit. Does nothing when no chain is declared, so `--check` output
+/// is unchanged for every component that does not declare one.
+async fn print_stack_up(comp : @cad.Component) -> Int32 {
+  let mut failures = 0
+  match comp.stack_chain {
+    Some(_) => {
+      let stack = comp.stack_up()
+      for line in stack_up_lines(stack) {
+        @cli.eprintln(line)
+      }
+      for _ in stack.errors {
+        failures = failures + 1
+      }
+      match stack.limit_mm {
+        Some(limit) =>
+          if stack.worst_case_mm > limit {
+            failures = failures + 1
+          }
+        None => ()
+      }
+    }
+    None => ()
+  }
+
+  //
+  failures
+}
+
+///|
 /// Validates the component's robot, then writes every requested output.
 ///
 /// When `example_dir` is given, the shared supplier catalog and that example's
@@ -1065,12 +1290,21 @@ pub async fn write_output(
   }
   let robot = comp.to_robot()
   if robot.has_errors() {
+    let messages : Array[String] = []
     for diagnostic in robot.diagnostics() {
       if diagnostic.severity().is_error() {
-        @cli.eprintln("error: " + diagnostic.message())
+        messages.push(diagnostic.message())
       }
     }
-    abort("")
+    if messages.is_empty() {
+      messages.push("the assembled robot tree has errors")
+    }
+    report_failure(
+      output.json_errors,
+      EXIT_FAILURE,
+      "design_check_failed",
+      messages,
+    )
   }
   if output.collisions {
     let reports = comp.collision_reports(joint_positions~)
@@ -1131,11 +1365,14 @@ pub async fn write_output(
   if output.fit && !run_fit_check(comp, robot, joint_positions~) {
     design_errors = design_errors + 1
   }
+  if output.check {
+    let stack_failures = print_stack_up(comp)
+    design_errors = design_errors + stack_failures
+  }
   if design_errors > 0 {
-    @cli.eprintln(
-      "error: design checks found " + design_errors.to_string() + " error(s)",
-    )
-    abort("")
+    report_failure(output.json_errors, EXIT_FAILURE, "design_check_failed", [
+      "design checks found " + design_errors.to_string() + " error(s)",
+    ])
   }
   let bed = output.print_bed()
   if output.inspect_json {
@@ -1149,10 +1386,10 @@ pub async fn write_output(
         if output.build_package is None {
           println(comp.rl_task_json(joint_positions~))
         }
-      None => {
-        @cli.eprintln("error: this component has no RL task")
-        abort("")
-      }
+      None =>
+        report_failure(output.json_errors, EXIT_FAILURE, "no_rl_task", [
+          "this component has no RL task",
+        ])
     }
   }
   if output.analyze {
@@ -1439,8 +1676,12 @@ pub async fn write_output(
       if comp.has_explode_spec() {
         let diag = comp.explode_diagnostics(joint_positions~)
         if output.check_explode && !diag.is_ok() {
-          @cli.eprintln(diag.message())
-          abort("")
+          report_failure(
+            output.json_errors,
+            EXIT_FAILURE,
+            "explode_check_failed",
+            [diag.message()],
+          )
         }
         @step_cad.write_text_file(
           diag.to_json(),
@@ -1483,10 +1724,9 @@ pub async fn write_output(
     let step_path = match output.step {
       Some(path) =>
         if path == "-" {
-          @cli.eprintln(
-            "error: --validate cannot check a STEP stream on stdout",
-          )
-          abort("")
+          report_failure(output.json_errors, EXIT_USAGE, "bad_output_path", [
+            "--validate cannot check a STEP stream on stdout",
+          ])
         } else {
           path
         }
@@ -1509,31 +1749,32 @@ pub async fn write_output(
       if temp_step {
         @fs.remove(step_path, allow_missing=true)
       }
-      // One line, then a plain non-zero exit: panicking here would print a
-      // PanicError stack and exit 134, which no script can tell apart from
+      // Exit 1 through the shared error contract: panicking here would print
+      // a PanicError stack and exit 134, which no script can tell apart from
       // a crash.
-      @cli.eprintln("error: STEP validation failed: " + step_path)
-      @env.exit(1)
+      report_failure(
+        output.json_errors,
+        EXIT_FAILURE,
+        "step_validation_failed",
+        ["STEP validation failed: " + step_path],
+      )
     }
     let mut temp_urdf = false
     let urdf_path = if output.validate_meshes {
       match output.bundle {
         Some(dir) => dir + "/urdf/" + robot.name + ".urdf"
-        None => {
-          @cli.eprintln(
-            "error: --validate-meshes needs --bundle <dir> so the meshes exist",
-          )
-          abort("")
-        }
+        None =>
+          report_failure(output.json_errors, EXIT_USAGE, "bad_output_path", [
+            "--validate-meshes needs --bundle <dir> so the meshes exist",
+          ])
       }
     } else {
       match output.urdf {
         Some(path) =>
           if path == "-" {
-            @cli.eprintln(
-              "error: --validate cannot check a URDF stream on stdout",
-            )
-            abort("")
+            report_failure(output.json_errors, EXIT_USAGE, "bad_output_path", [
+              "--validate cannot check a URDF stream on stdout",
+            ])
           } else {
             path
           }
@@ -1561,8 +1802,12 @@ pub async fn write_output(
       @fs.remove(urdf_path, allow_missing=true)
     }
     if urdf_code != 0 {
-      @cli.eprintln("error: URDF validation failed")
-      abort("")
+      report_failure(
+        output.json_errors,
+        EXIT_FAILURE,
+        "urdf_validation_failed",
+        ["URDF validation failed"],
+      )
     }
   }
   // Derive a validated explode plan for every package from the declared
@@ -1573,16 +1818,27 @@ pub async fn write_output(
     Some(dir) =>
       if @fs.exists(dir + "/exploded.step") &&
         @fs.exists(dir + "/explode-offsets.json") {
-        if !derive_explode_plan(dir) {
-          abort("")
+        match explode_plan_problem(dir) {
+          Some(message) =>
+            report_failure(
+              output.json_errors,
+              EXIT_FAILURE,
+              "explode_check_failed",
+              [message],
+            )
+          None => ()
         }
         if output.check_explode {
           let code = @process.run("moon", [
             "run", "scripts/check-explode", "--", dir,
           ])
           if code != 0 {
-            @cli.eprintln("error: explode plan validation failed")
-            abort("")
+            report_failure(
+              output.json_errors,
+              EXIT_FAILURE,
+              "explode_check_failed",
+              ["explode plan validation failed"],
+            )
           }
         }
       }

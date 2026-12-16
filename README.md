@@ -121,6 +121,10 @@ B-Rep file that any STEP viewer or CAD tool opens. Replace the body with
 `cylinder_mm`, `extruded_sketch_mm`, `imported_step`, or a component from
 `gmlewis/cad/components`, and attach parts under named mates to grow the model.
 
+Next: the [getting-started tutorial](docs/getting-started.mbt.md) builds a
+two-part assembly with a mate and a revolute joint, then inspects a build
+package.
+
 ## Explore the examples
 
 This repository's own showcase walks the whole pipeline; it uses the tier (b)
@@ -184,6 +188,9 @@ prints the full list, including the example-specific options.
   writes the same document to `inspect.json`.
 - `--rl-task` — print the RL observation/action/reward contract (also written
   to `rl_task.json` by `--package`).
+- `--json-errors` — report a failure as one
+  `{"schema":"gmlewis/cad/error@1", …}` line on stderr instead of `error: …`
+  prose, so a script can branch on a stable code.
 - `-o`, `--assembly`, `--assembly-instanced`, `--gltf`, `--blender`, `--urdf`,
   `--bundle`, `--package`, `--bom`, `--plan`, `--report`, `--control`,
   `--pins`, and `--check`.
@@ -227,7 +234,7 @@ together so they cannot drift.
 
 Three tiers: `gmlewis/step/components/*` (hardware primitives),
 `gmlewis/cad/components` (reusable mechatronic subassemblies), and `examples/`
-(end-to-end models). Every builder accepts `detail~` and, for threaded
+(complete models). Every builder accepts `detail~` and, for threaded
 hardware, `threads?`. See [`docs/architecture.md`](docs/architecture.md) for
 the layer boundaries.
 
@@ -250,6 +257,11 @@ the layer boundaries.
 | `moon run scripts/fea-check -- build/<n>` | Optional gmsh/CalculiX structural check. |
 | `./view-md.sh <file.md>` | Render Markdown to a self-contained HTML page. |
 | `./tools/actuator-studio/run.sh` | Launch the native GPUI Actuator & Gearbox Studio. |
+
+Every example exits `0` on success, `1` when a design check, validation, or
+file step fails, and `2` on a usage error such as an unknown flag. Add
+`--json-errors` to replace the `error: …` prose on stderr with one
+machine-readable failure line carrying a stable code.
 
 Validation and rendering helpers live in `scripts/`; the
 [Prerequisites](#prerequisites) section lists what each one needs.

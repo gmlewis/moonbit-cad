@@ -318,6 +318,29 @@ fn gltf_safe_bounding_box(node : @step_cad.SceneNode) -> @step_cad.SceneNode {
 }
 
 ///|
+/// True when `gltf_safe_node` substitutes a proxy solid for `shape`.
+///
+/// Mirrors the dispatch in `gltf_safe_node`: cuboids, cylinders, and extruded
+/// profiles pass through unchanged, booleans and fillets keep their own node
+/// but are rebuilt from their children (so this recurses into them), and every
+/// other shape is replaced by a coaxial cylinder, tube, or bounding box.
+pub fn gltf_needs_proxy(shape : @step_cad.Shape) -> Bool {
+  match shape {
+    @step_cad.Shape::Cuboid(_)
+    | @step_cad.Shape::Cylinder(_)
+    | @step_cad.Shape::ExtrudedProfile(_) => false
+    @step_cad.Shape::Fillet(f) => gltf_needs_proxy(f.base.shape)
+    @step_cad.Shape::Chamfer(c) => gltf_needs_proxy(c.base.shape)
+    @step_cad.Shape::Union(u) =>
+      u.nodes.any(fn(child) { gltf_needs_proxy(child.shape) })
+    @step_cad.Shape::Difference(d) =>
+      gltf_needs_proxy(d.base.shape) ||
+      d.cutters.any(fn(cutter) { gltf_needs_proxy(cutter.shape) })
+    _ => true
+  }
+}
+
+///|
 /// Makes a scene node safe for the glTF tessellator.
 ///
 /// Revolved profiles (bearing rings and balls, button and countersunk heads,

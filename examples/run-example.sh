@@ -432,7 +432,10 @@ open_in_solidcraft() {
     echo "Error: no STEP was written at $step_path; cannot open it in SolidCraft." >&2
     exit 1
   fi
-  local sc_helper="${SOLIDCRAFT_MCP_HELPER:-$HOME/.claude/skills/solidcraft-app/scripts/sc_mcp.py}"
+  # Optional: a local helper that can open a file in the running app. It is not
+  # part of this repository, so no location is assumed; without it the fallback
+  # below uses `open -a`.
+  local sc_helper="${SOLIDCRAFT_MCP_HELPER:-}"
   local output=""
   if [[ -f "$sc_helper" ]] && command -v python3 >/dev/null 2>&1 &&
     python3 -I "$sc_helper" port >/dev/null 2>&1; then

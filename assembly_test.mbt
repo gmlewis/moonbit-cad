@@ -218,6 +218,166 @@ test "revolute_deg converts degrees to radians" {
 }
 
 ///|
+/// The four-gap fixture: every fit is a range whose nominal sits inside it, so
+/// its half-range is `(max_mm - min_mm) / 2`.
+fn stack_up_fixture() -> @cad.Component {
+  @cad.Component::new("stack")
+  .add_fit(
+    @cad.Fit::new(
+      "bore",
+      @cad.FitClass::Clearance,
+      nominal_mm=10.02,
+      min_mm=10.00,
+      max_mm=10.04,
+    ),
+  )
+  .add_fit(
+    @cad.Fit::new(
+      "pin",
+      @cad.FitClass::Clearance,
+      nominal_mm=10.01,
+      min_mm=9.96,
+      max_mm=10.06,
+    ),
+  )
+  .add_fit(
+    @cad.Fit::new(
+      "spacer",
+      @cad.FitClass::Nominal,
+      nominal_mm=5.00,
+      min_mm=4.99,
+      max_mm=5.01,
+    ),
+  )
+  .add_fit(
+    @cad.Fit::new(
+      "washer",
+      @cad.FitClass::Transition,
+      nominal_mm=1.44,
+      min_mm=1.40,
+      max_mm=1.48,
+    ),
+  )
+}
+
+///|
+test "stack up reports per-gap half ranges and both totals" {
+  // Hand arithmetic for the four declared gaps:
+  //   bore   [10.00, 10.04]  half-range (10.04 - 10.00) / 2 = 0.02
+  //   pin    [ 9.96, 10.06]  half-range (10.06 -  9.96) / 2 = 0.05
+  //   spacer [ 4.99,  5.01]  half-range ( 5.01 -  4.99) / 2 = 0.01
+  //   washer [ 1.40,  1.48]  half-range ( 1.48 -  1.40) / 2 = 0.04
+  // Worst case is the arithmetic sum:
+  //   0.02 + 0.05 + 0.01 + 0.04 = 0.12 mm
+  // RSS is the root sum square:
+  //   sqrt(0.02^2 + 0.05^2 + 0.01^2 + 0.04^2)
+  //   = sqrt(0.0004 + 0.0025 + 0.0001 + 0.0016)
+  //   = sqrt(0.0046) = 0.0678233... mm
+  let declared_ranges = [
+    (10.00, 10.04),
+    (9.96, 10.06),
+    (4.99, 5.01),
+    (1.40, 1.48),
+  ]
+  let half_ranges = [0.02, 0.05, 0.01, 0.04]
+  let expected_worst_case = half_ranges.fold(init=0.0, fn(sum, h) { sum + h })
+  let expected_rss = half_ranges
+    .fold(init=0.0, fn(sum, h) { sum + h * h })
+    .sqrt()
+  let stack = stack_up_fixture()
+    .with_stack_chain(names=["bore", "pin", "spacer", "washer"], limit_mm=0.15)
+    .stack_up()
+  let gaps = stack.gaps
+  assert_eq(gaps.length(), 4)
+  assert_eq(gaps[0].name, "bore")
+  assert_eq(gaps[1].name, "pin")
+  assert_eq(gaps[2].name, "spacer")
+  assert_eq(gaps[3].name, "washer")
+  assert_eq(stack.errors, [])
+  for i, gap in gaps {
+    // The half-range is the interval width about the nominal, which is the
+    // contribution each gap adds to both totals.
+    assert_true((gap.half_range_mm - half_ranges[i]).abs() < 1.0e-12)
+    let (min_mm, max_mm) = declared_ranges[i]
+    assert_true((gap.half_range_mm - (max_mm - min_mm) / 2.0).abs() < 1.0e-12)
+  }
+  assert_true((gaps[0].nominal_mm - 10.02).abs() < 1.0e-12)
+  assert_true((stack.worst_case_mm - expected_worst_case).abs() < 1.0e-12)
+  assert_true((stack.worst_case_mm - 0.12).abs() < 1.0e-12)
+  assert_true((stack.rss_mm - expected_rss).abs() < 1.0e-12)
+  assert_true((stack.rss_mm - 0.0046.sqrt()).abs() < 1.0e-9)
+  // RSS is always below the arithmetic worst case for more than one gap.
+  assert_true(stack.rss_mm < stack.worst_case_mm)
+  match stack.limit_mm {
+    Some(limit) => assert_true((limit - 0.15).abs() < 1.0e-12)
+    None => fail("expected the declared limit to be reported")
+  }
+  // 0.12 mm worst case is inside the declared 0.15 mm limit.
+  assert_true(stack.ok)
+}
+
+///|
+test "stack up fails the verdict when the worst case exceeds the limit" {
+  let stack = stack_up_fixture()
+    .with_stack_chain(names=["bore", "pin", "spacer", "washer"], limit_mm=0.10)
+    .stack_up()
+  assert_true((stack.worst_case_mm - 0.12).abs() < 1.0e-12)
+  assert_true(stack.worst_case_mm > 0.10)
+  assert_false(stack.ok)
+}
+
+///|
+test "stack up reports a missing or inverted fit instead of a silent zero" {
+  let comp = @cad.Component::new("broken_stack")
+    .add_fit(
+      @cad.Fit::new(
+        "good",
+        @cad.FitClass::Clearance,
+        nominal_mm=10.00,
+        min_mm=9.98,
+        max_mm=10.02,
+      ),
+    )
+    .add_fit(
+      @cad.Fit::new(
+        "inverted",
+        @cad.FitClass::Interference,
+        nominal_mm=5.03,
+        min_mm=5.06,
+        max_mm=5.00,
+      ),
+    )
+    .with_stack_chain(names=["good", "missing", "inverted"])
+  let stack = comp.stack_up()
+  // Only the well-formed gap contributes: a name with no fit and a range with
+  // min above max are reported errors, not zeros that quietly shrink the
+  // totals.
+  assert_eq(stack.gaps.length(), 1)
+  assert_eq(stack.gaps[0].name, "good")
+  assert_eq(stack.errors.length(), 2)
+  let mentions = fn(name : String) -> Bool {
+    stack.errors.fold(init=false, fn(acc, error) { acc || error.contains(name) })
+  }
+  assert_true(mentions("missing"))
+  assert_true(mentions("inverted"))
+  assert_true((stack.worst_case_mm - 0.02).abs() < 1.0e-12)
+  assert_true((stack.rss_mm - 0.02).abs() < 1.0e-12)
+  assert_false(stack.ok)
+}
+
+///|
+test "stack up without a declared chain reports nothing" {
+  let stack = stack_up_fixture().stack_up()
+  assert_eq(stack.gaps.length(), 0)
+  assert_eq(stack.errors, [])
+  assert_true(stack.limit_mm is None)
+  // Nothing is auto-discovered from the component's fits.
+  assert_eq(stack.worst_case_mm, 0.0)
+  assert_eq(stack.rss_mm, 0.0)
+  assert_true(stack.ok)
+}
+
+///|
 test "continuous_limit builds an unbounded continuous joint" {
   let spec = @cad.JointSpec::continuous_limit(effort=12.0, velocity=3.0)
   match spec.kind {
