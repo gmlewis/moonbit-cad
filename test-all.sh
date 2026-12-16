@@ -28,23 +28,24 @@ moon info
 moon test -j 12 --deny-warn
 moon doc
 
-# Explode tooling and committed-Markdown lint. Each test file is a standalone
-# unittest runner; keep them fast (no SolidCraft, no example rebuilds except
-# bake_test.py, which builds one example and skips without OCCT/OCP).
-# onboarding_test.py builds a throwaway module from the registry and skips
-# itself when the registry is unreachable or MOONBIT_OFFLINE is set.
-python3 scripts/check_explode_test.py
-python3 scripts/explode_wiring_test.py
-python3 scripts/plan_files_test.py
-python3 scripts/plan_outputs_test.py
-python3 scripts/dev_ux_test.py
-python3 scripts/onboarding_test.py
+# Explode tooling and committed-Markdown lint. Each test is a standalone
+# MoonBit package under scripts/ except the Python harnesses that need OCCT or
+# MuJoCo. They stay fast (no SolidCraft; bake_test.py builds one example and
+# skips without OCCT/OCP). The onboarding test builds a throwaway module from
+# the registry and skips itself when the registry is unreachable or
+# MOONBIT_OFFLINE is set.
+moon run --quiet scripts/check-explode-test
+moon run --quiet scripts/explode-wiring-test
+moon run --quiet scripts/plan-files-test
+moon run --quiet scripts/plan-outputs-test
+moon run --quiet scripts/dev-ux-test
+moon run --quiet scripts/onboarding-test
 moon run scripts/check-doc-coverage --all
-python3 scripts/lqr_model_test.py
 python3 scripts/simulate_test.py
-python3 scripts/doc_commands_test.py
-python3 scripts/schema_test.py
-python3 scripts/mcp_test.py
+moon run --quiet scripts/doc-commands-test
+moon run --quiet scripts/schema-test
+moon run --quiet scripts/mcp-test
+moon run --quiet scripts/cli-contract-test
 python3 scripts/bake_test.py
 moon run scripts/check-docs
 moon run scripts/check-explode -- --all

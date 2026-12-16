@@ -747,6 +747,7 @@ async fn build_provenance(
   command_override : String?,
 ) -> Map[String, @json.Json] {
   let prov : Map[String, @json.Json] = Map([])
+  prov.set("schema", @json.Json::string("gmlewis/cad/mesh-provenance@1"))
   prov.set("schema_version", @json.Json::number(1.0))
   prov.set("created_utc", @json.Json::string(utc_now_iso()))
   prov.set("source_step", @json.Json::string(path_basename(step_path)))

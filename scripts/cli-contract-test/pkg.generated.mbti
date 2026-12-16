@@ -1,0 +1,15 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "gmlewis/cad/scripts/cli-contract-test"
+
+// Values
+
+// Errors
+
+// Types and methods
+type FlagSpec
+
+type Probe
+
+// Type aliases
+
+// Traits

@@ -1,0 +1,198 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/gmlewis/moonbit-cad/schemas/rl-task.schema.json",
+  "title": "gmlewis/cad rl-task document",
+  "description": "RL observation/action/reward contract written to `rl_task.json` in a build package when a component carries an `RlTaskSpec`. The `schema` key is always first so a consumer can version-check before reading anything else.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "name",
+    "kind",
+    "mjcf_path",
+    "control_dt_s",
+    "episode_len_s",
+    "target_base_height_m",
+    "target_vel_x_mps",
+    "termination",
+    "imu_link",
+    "wheel_links",
+    "hip_joints",
+    "wheel_joints",
+    "home_qpos",
+    "actuators",
+    "obs_spec",
+    "action_spec",
+    "rewards",
+    "domain_rand"
+  ],
+  "properties": {
+    "schema": {
+      "type": "string",
+      "const": "gmlewis/cad/rl-task@1",
+      "description": "Versioned artifact tag; always the first key of the document."
+    },
+    "name": { "type": "string", "description": "Display name of the component." },
+    "kind": {
+      "type": "string",
+      "description": "Training objective identifier (for example balance, wheeled_locomotion, quadruped_walk, jump_and_level, or a custom name)."
+    },
+    "mjcf_path": {
+      "type": "string",
+      "description": "Package-relative path to the MJCF model describing the robot."
+    },
+    "control_dt_s": { "type": "number", "minimum": 0 },
+    "episode_len_s": { "type": "number", "minimum": 0 },
+    "target_base_height_m": { "type": "number" },
+    "target_vel_x_mps": { "type": "number" },
+    "termination": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tilt_deg", "min_z_m"],
+      "properties": {
+        "tilt_deg": { "type": "number", "minimum": 0 },
+        "min_z_m": { "type": "number", "minimum": 0 }
+      }
+    },
+    "imu_link": { "type": "string" },
+    "wheel_links": { "type": "array", "items": { "type": "string" } },
+    "hip_joints": { "type": "array", "items": { "type": "string" } },
+    "wheel_joints": { "type": "array", "items": { "type": "string" } },
+    "home_qpos": {
+      "type": "object",
+      "description": "Joint name to home position in radians or meters.",
+      "additionalProperties": { "type": "number" }
+    },
+    "actuators": {
+      "type": "array",
+      "description": "One record per commandable actuator binding.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["joint", "name", "kind", "ctrl_min", "ctrl_max", "scale"],
+        "properties": {
+          "joint": { "type": "string" },
+          "name": { "type": "string" },
+          "kind": { "type": "string" },
+          "ctrl_min": { "type": "number" },
+          "ctrl_max": { "type": "number" },
+          "scale": { "type": "number" },
+          "kp": { "type": "number" },
+          "kv": { "type": "number" },
+          "forcerange": { "type": "number" }
+        }
+      }
+    },
+    "obs_spec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "base_height",
+        "projected_gravity",
+        "base_ang_vel",
+        "base_lin_vel",
+        "joint_pos",
+        "joint_vel",
+        "prev_action",
+        "dim"
+      ],
+      "properties": {
+        "base_height": { "type": "number" },
+        "projected_gravity": { "type": "number" },
+        "base_ang_vel": { "type": "number" },
+        "base_lin_vel": { "type": "number" },
+        "joint_pos": { "type": "number" },
+        "joint_vel": { "type": "number" },
+        "prev_action": { "type": "number" },
+        "dim": { "type": "number" }
+      }
+    },
+    "action_spec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["dim", "joints"],
+      "properties": {
+        "dim": { "type": "number" },
+        "joints": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "joint",
+              "name",
+              "kind",
+              "ctrl_min",
+              "ctrl_max",
+              "scale"
+            ],
+            "properties": {
+              "joint": { "type": "string" },
+              "name": { "type": "string" },
+              "kind": { "type": "string" },
+              "ctrl_min": { "type": "number" },
+              "ctrl_max": { "type": "number" },
+              "scale": { "type": "number" },
+              "kp": { "type": "number" },
+              "kv": { "type": "number" },
+              "forcerange": { "type": "number" }
+            }
+          }
+        }
+      }
+    },
+    "rewards": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "forward_vel",
+        "target_height",
+        "upright",
+        "energy",
+        "smoothness",
+        "alive"
+      ],
+      "properties": {
+        "forward_vel": { "type": "number" },
+        "target_height": { "type": "number" },
+        "upright": { "type": "number" },
+        "energy": { "type": "number" },
+        "smoothness": { "type": "number" },
+        "alive": { "type": "number" }
+      }
+    },
+    "domain_rand": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mass_scale_range",
+        "friction_range",
+        "kp_scale_range",
+        "push_impulse_ns",
+        "obs_noise_std"
+      ],
+      "properties": {
+        "mass_scale_range": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": { "type": "number" }
+        },
+        "friction_range": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": { "type": "number" }
+        },
+        "kp_scale_range": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": { "type": "number" }
+        },
+        "push_impulse_ns": { "type": "number", "minimum": 0 },
+        "obs_noise_std": { "type": "number", "minimum": 0 }
+      }
+    }
+  }
+}

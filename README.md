@@ -36,7 +36,7 @@ paths need the tools listed:
 
 | Tool | Used for |
 | --- | --- |
-| Python 3 (3.11–3.14 with current `cadquery-ocp` wheels) | `scripts/step_to_glb.py`, `scripts/check_interferences.py`, and the test scripts. |
+| Python 3 (3.11–3.14 with current `cadquery-ocp` wheels) | `scripts/step_to_glb.py`, `scripts/check_interferences.py`, and the OCCT/OCP, MuJoCo, and RL test harnesses. |
 | Python OCP (`cadquery-ocp`) | `--bake` and `--eval` headless boolean evaluation to a flat, trimmed B-Rep STEP via `scripts/csg_eval.py`; multi-edge and bottom-face chamfers and per-solid colors in the same script; and `scripts/step_to_glb.py`. |
 | Open CASCADE (`occt-draw` on Debian/Ubuntu, `DRAWEXE` on macOS) | OCCT `checkshape` and tessellation in `scripts/validate-step`, interference checks, and the DRAW fallback for edge features in `scripts/csg_eval.py` when SolidCraft is absent. |
 
@@ -277,7 +277,7 @@ the layer boundaries.
 | `moon run scripts/validate-urdf -- --check-meshes <file.urdf>` | URDF structural and mesh checks. |
 | `scripts/check_interferences.py --parts-dir <dir>` | OCCT solid-solid interference. |
 | `moon run scripts/make-drawings -- build/<n>` | A3 drawing sheets with nominal dimensions, top-view hole callouts, and `dimensions.json` including modeled print clearances and component parameters; GD&T stays with the CAD engine. |
-| `python3 scripts/cad_mcp.py` | Stdio MCP server exposing `inspect`, `export_step`, `measure`, `validate`, and `snapshot` over the CLI; missing OCCT or SolidCraft returns a tool error. |
+| `moon run scripts/cad-mcp` | Stdio MCP server exposing `inspect`, `export_step`, `measure`, `validate`, and `snapshot` over the CLI; missing OCCT or SolidCraft returns a tool error. |
 | `moon run scripts/fea-check -- build/<n>` | Optional gmsh/CalculiX structural check. |
 | `./view-md.sh <file.md>` | Render Markdown to a self-contained HTML page. |
 | `./tools/actuator-studio/run.sh` | Launch the native GPUI Actuator & Gearbox Studio. |

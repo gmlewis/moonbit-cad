@@ -70,6 +70,12 @@ jobs:
         run: |
           moon test -j 12
 
+      - name: schema contracts
+        run: moon run --quiet scripts/schema-test
+
+      - name: CLI contract
+        run: moon run --quiet scripts/cli-contract-test
+
       - name: format diff
         run: |
           moon fmt

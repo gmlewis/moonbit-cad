@@ -222,11 +222,11 @@ The `cad` package follows an **intent-based architecture**. Do not revert to eag
 - `scripts/snap <file.step> <name fragment> [--section x|y|z] [--flip]
   [--zoom F] [--out DIR]`: `solidcraft-cli snapshot` aimed at the named
   bodies, cut open through their center by default so interior parts show.
-- `python3 scripts/cad_mcp.py`: stdio MCP server over the existing CLI exposing
+- `moon run scripts/cad-mcp`: stdio MCP server over the existing CLI exposing
   `inspect`, `export_step`, `measure`, `validate`, and `snapshot`. It never
   imports the library, returns `inspect@1` documents as its inspect contract,
   and turns missing OCCT or SolidCraft into a clear MCP tool error.
-  `python3 scripts/mcp_test.py` is the hermetic round-trip contract test.
+  `moon run scripts/mcp-test` is the hermetic round-trip contract test.
 - Note that an agent should _NEVER_ have to call `./update.sh` as that is used
   by the package maintainer when it is known that external dependencies have been updated.
 
@@ -278,7 +278,7 @@ A shared helper several frames below `main` has no `OutputPaths` to read, so
 it takes the flag from `@common.json_errors_flag()` instead of threading it
 through every signature.
 
-`scripts/dev_ux_test.py` walks `examples/**/*.mbt` and fails on any `abort(`
+`moon run scripts/dev-ux-test` walks `examples/**/*.mbt` and fails on any `abort(`
 that is not in its allow-list, and fails on an allow-list entry that no longer
 matches anything. A new panic site therefore cannot slip back in. The
 allow-list is for internal invariants only, such as a lookup whose argument is
@@ -384,9 +384,9 @@ numbers without an explicit decision to change the STEP size contract.
   typing the Quick start program: its own `moon.mod`, its own small CLI, and no
   import of `examples/common`. Its `gmlewis/cad@<version>` pin must equal the
   latest release, the newest `## [v<version>]` heading in `CHANGELOG.md`;
-  `scripts/onboarding_test.py` fails when they drift, so a release updates the
-  pin with the changelog and the template keeps compiling against a published
-  version.
+  `moon run scripts/onboarding-test` updates a stale pin in place and reports
+  the change instead of failing, so a release updates the pin with the
+  changelog and the template keeps compiling against a published version.
 - Never restate quantities, dimensions, ratios, masses, volumes, part counts,
   layer orders, or vendor status in committed Markdown. Those come from the
   generated `build/<n>/` output and from the code.
@@ -479,7 +479,7 @@ numbers without an explicit decision to change the STEP size contract.
   a design, validation, or I/O failure and 2 for a usage error, so the exit
   code and the `--json-errors` line stay documented. `@cli.eprintln` plus
   `abort("")` is only for an internal invariant a flag cannot reach, and every
-  such site belongs in the allow-list in `scripts/dev_ux_test.py`.
+  such site belongs in the allow-list in `scripts/dev-ux-test`.
 - **Library**: Use `Result` or `raise` for internal logic errors.
 
 ## Geometry Pitfalls (`@step_cad.SceneNode` Transform Order)

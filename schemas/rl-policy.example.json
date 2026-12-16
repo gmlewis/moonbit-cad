@@ -1,0 +1,17 @@
+{
+  "schema": "gmlewis/cad/rl-policy@1",
+  "algo": "ars",
+  "policy": "linear",
+  "obs_dim": 2,
+  "act_dim": 1,
+  "obs_mean": [0, 0],
+  "obs_std": [1, 1],
+  "W": [[0, 0]],
+  "b": [0],
+  "meta": {
+    "build_dir": "build/08",
+    "kind": "balance",
+    "iterations": 2,
+    "seed": 1
+  }
+}

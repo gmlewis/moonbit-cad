@@ -157,6 +157,13 @@ test "build package emits rl_task.json only when a task is attached" {
   }
   assert_true(found != "")
   let json = @json.parse(found)
+  let keys : Array[String] = []
+  match json {
+    @json.Json::Object(map) => map.each(fn(key, _) { keys.push(key) })
+    _ => abort("expected a JSON object")
+  }
+  assert_eq(keys[0], "schema")
+  assert_eq(jstr(jfield(json, "schema")), "gmlewis/cad/rl-task@1")
   assert_eq(jstr(jfield(json, "kind")), "balance")
 
   let plain = rl_fixture().build_package_files()

@@ -1,0 +1,6 @@
+import {
+  "gmlewis/cad/scripts/test-support" @support,
+  "moonbitlang/async/fs",
+}
+
+pkgtype(kind: "executable")

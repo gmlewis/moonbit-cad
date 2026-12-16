@@ -227,6 +227,6 @@ covers the checker itself.
   functional style; sort imports and dependencies lexicographically.
 - CLI errors: `@common.report_failure(json_errors, status, code, [msg])` — exit
   1 for a design, validation, or I/O failure, 2 for a usage error — never
-  `println`, and `abort` only for an internal invariant (`scripts/dev_ux_test.py`
+  `println`, and `abort` only for an internal invariant (`scripts/dev-ux-test`
   fails on any other `abort(`). A deep shared helper takes the flag from
   `@common.json_errors_flag()`.

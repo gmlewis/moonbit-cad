@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/gmlewis/moonbit-cad/schemas/rl-policy.schema.json",
+  "title": "gmlewis/cad rl-policy document",
+  "description": "Trained RL policy written to `policy.json` by `scripts/train_rl.py`. The `schema` key identifies the contract; linear policies carry `W`/`b`, MLP policies carry `hidden`/`W1`/`b1`/`W2`/`b2`.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "schema",
+    "algo",
+    "policy",
+    "obs_dim",
+    "act_dim",
+    "obs_mean",
+    "obs_std",
+    "meta"
+  ],
+  "properties": {
+    "schema": {
+      "type": "string",
+      "const": "gmlewis/cad/rl-policy@1"
+    },
+    "algo": { "type": "string" },
+    "policy": { "type": "string", "enum": ["linear", "mlp"] },
+    "obs_dim": { "type": "integer", "minimum": 1 },
+    "act_dim": { "type": "integer", "minimum": 1 },
+    "hidden": { "type": "integer", "minimum": 1 },
+    "obs_mean": { "type": "array", "items": { "type": "number" } },
+    "obs_std": { "type": "array", "items": { "type": "number" } },
+    "W": {
+      "type": "array",
+      "items": { "type": "array", "items": { "type": "number" } }
+    },
+    "b": { "type": "array", "items": { "type": "number" } },
+    "W1": {
+      "type": "array",
+      "items": { "type": "array", "items": { "type": "number" } }
+    },
+    "b1": { "type": "array", "items": { "type": "number" } },
+    "W2": {
+      "type": "array",
+      "items": { "type": "array", "items": { "type": "number" } }
+    },
+    "b2": { "type": "array", "items": { "type": "number" } },
+    "meta": { "type": "object", "additionalProperties": true }
+  }
+}

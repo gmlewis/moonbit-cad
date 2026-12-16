@@ -265,3 +265,23 @@ test "default component emits a single-pose fallback" {
   assert_true(py.contains("POSES = ("))
   assert_true(py.contains("(\"default\","))
 }
+
+///|
+test "lqr model k_at_height implements the documented interpolation contract" {
+  let py = lqr_fixture().lqr_model_python()
+  for
+    expected in [
+      "if len(POSES) == 0:", "raise ValueError(\"no LQR operating points were generated\")",
+      "if len(POSES) == 1:", "return POSES[0][2]", "first, last = POSES[0], POSES[-1]",
+      "if com_height_m <= first[1]:", "return first[2]", "if com_height_m >= last[1]:",
+      "return last[2]", "for lo, hi in zip(POSES, POSES[1:]):", "span = hi[1] - lo[1]",
+      "t = 0.0 if span <= 0.0 else (com_height_m - lo[1]) / span", "return tuple(a + t * (b - a) for a, b in zip(lo[2], hi[2]))",
+    ] {
+    assert_true(py.contains(expected))
+  }
+  assert_true(py.contains("(\"low\","))
+  assert_true(py.contains("(\"high\","))
+  let single = analysis_arm(30.0).lqr_model_python()
+  assert_true(single.contains("if len(POSES) == 1:"))
+  assert_true(single.contains("(\"default\","))
+}

@@ -3,7 +3,7 @@ name = "gmlewis/cad-starter"
 version = "0.0.0"
 
 import {
-  "gmlewis/cad@0.2.72",
+  "gmlewis/cad@0.2.69",
 }
 
 readme = "README.md"

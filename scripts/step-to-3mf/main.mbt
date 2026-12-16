@@ -821,7 +821,7 @@ async fn main {
   } else {
     "unknown"
   }
-  let prov_json = "{\n  \"schema_version\": 1,\n  \"source_step\": \"\{json_escape(step_path)}\",\n  \"version\": \"\{json_escape(prov_version)}\",\n  \"command\": \"\{json_escape(command_str)}\",\n  \"mesh_export\": {\n    \"tool\": \"moonbit+occt (deflection=\{deflection}mm)\",\n    \"quality\": \"deflection=\{deflection}mm\",\n    \"lay_on_print_faces\": false\n  }\n}\n"
+  let prov_json = "{\n  \"schema\": \"gmlewis/cad/mesh-provenance@1\",\n  \"schema_version\": 1,\n  \"source_step\": \"\{json_escape(step_path)}\",\n  \"version\": \"\{json_escape(prov_version)}\",\n  \"command\": \"\{json_escape(command_str)}\",\n  \"mesh_export\": {\n    \"tool\": \"moonbit+occt (deflection=\{deflection}mm)\",\n    \"quality\": \"deflection=\{deflection}mm\",\n    \"lay_on_print_faces\": false\n  }\n}\n"
 
   @fs.write_file(stage_dir + "/[Content_Types].xml", content_types) catch {
     _ => ()

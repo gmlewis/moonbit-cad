@@ -351,6 +351,7 @@ async fn write_provenance_json(dir : String, comp : @cad.Component) -> Unit {
   let params_json = "{" + params_entries.join(", ") + "}"
   let doc =
     $|{
+    $|  "schema": "gmlewis/cad/provenance@1",
     $|  "component": \{json_quote(comp.display_name())},
     $|  "command": \{json_quote(shell_cmd)},
     $|  "version": \{json_quote(@cad.get_version())},

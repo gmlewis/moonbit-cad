@@ -3,7 +3,7 @@
 ## Build and test
 
 `./test-all.sh` is the whole gate: format, `moon check`, `moon info`, the MoonBit
-suite, the documentation checks, and every Python harness. When it passes
+suite, the documentation checks, and every test harness. When it passes
 locally, CI passes.
 
 ```sh
@@ -26,7 +26,7 @@ test rather than hiding it behind a constant.
 - `*_wbtest.mbt`: private helpers, golden strings, and offsets.
 - `mbt check` fences in `README.mbt.md` and `docs/*.mbt.md`: anything a reader
   copies, compiled by `moon test`.
-- `scripts/dev_ux_test.py`: CLI and output contracts no MoonBit package can see.
+- `moon run scripts/dev-ux-test`: CLI and output contracts no MoonBit package can see.
 
 ## Documentation
 

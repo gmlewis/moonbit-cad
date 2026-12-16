@@ -384,6 +384,7 @@ def train_ars(args, runner, build_dir):
         log_rows.append([iteration, mean_return, best_return, mean_forward, survival])
 
     payload = {
+        "schema": "gmlewis/cad/rl-policy@1",
         "algo": "ars",
         "obs_dim": runner.obs_dim,
         "act_dim": runner.act_dim,

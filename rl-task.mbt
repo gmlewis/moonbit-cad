@@ -410,6 +410,7 @@ pub fn Component::rl_task_json(
 
   //
   inspect_object([
+    ("schema", @json.Json::string("gmlewis/cad/rl-task@1")),
     ("name", @json.Json::string(self.display_name())),
     ("kind", @json.Json::string(spec.kind.to_string())),
     (

@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/gmlewis/moonbit-cad/schemas/mesh-provenance.schema.json",
+  "title": "gmlewis/cad mesh-provenance document",
+  "description": "Provenance written into `Metadata/provenance.json` inside a `.3mf` archive by the 3MF exporters. The `schema` key identifies the contract; fields from the package provenance (component, argv, parameters) may also be present.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": ["schema", "version", "command", "source_step", "mesh_export"],
+  "properties": {
+    "schema": {
+      "type": "string",
+      "const": "gmlewis/cad/mesh-provenance@1"
+    },
+    "schema_version": { "type": "number" },
+    "created_utc": { "type": "string" },
+    "source_step": { "type": "string" },
+    "source_step_sha256": { "type": "string" },
+    "version": { "type": "string" },
+    "command": { "type": "string" },
+    "mesh_export": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["tool", "quality"],
+      "properties": {
+        "tool": { "type": "string" },
+        "quality": { "type": "string" },
+        "lay_on_print_faces": { "type": "boolean" }
+      }
+    }
+  }
+}

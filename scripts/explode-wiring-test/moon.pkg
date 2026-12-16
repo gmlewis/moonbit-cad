@@ -1,0 +1,5 @@
+import {
+  "gmlewis/cad/scripts/test-support" @support,
+}
+
+pkgtype(kind: "executable")

@@ -52,7 +52,7 @@ jobs:
         run: python3 scripts/bake_test.py
 
       - name: quick-start onboarding (fresh module from the registry)
-        run: python3 scripts/onboarding_test.py
+        run: moon run --quiet scripts/onboarding-test
 
       - name: generate example STEP and URDF files
         run: |
@@ -108,7 +108,7 @@ jobs:
         run: python3 scripts/bake_test.py
 
       - name: quick-start onboarding (fresh module from the registry)
-        run: python3 scripts/onboarding_test.py
+        run: moon run --quiet scripts/onboarding-test
 
       - name: generate example STEP and URDF files
         run: |

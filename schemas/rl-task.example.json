@@ -1,0 +1,93 @@
+{
+  "schema": "gmlewis/cad/rl-task@1",
+  "name": "base",
+  "kind": "balance",
+  "mjcf_path": "bundle/mjcf/base.xml",
+  "control_dt_s": 0.01,
+  "episode_len_s": 10,
+  "target_base_height_m": 0.3,
+  "target_vel_x_mps": 0.5,
+  "termination": {
+    "tilt_deg": 55,
+    "min_z_m": 0.15
+  },
+  "imu_link": "base",
+  "wheel_links": ["wheel"],
+  "hip_joints": ["arm_joint"],
+  "wheel_joints": ["wheel_joint"],
+  "home_qpos": {},
+  "actuators": [
+    {
+      "joint": "arm_joint",
+      "name": "arm_drive",
+      "kind": "position",
+      "ctrl_min": -1,
+      "ctrl_max": 1,
+      "scale": 0.5,
+      "kp": 70,
+      "kv": 3,
+      "forcerange": 30
+    },
+    {
+      "joint": "wheel_joint",
+      "name": "wheel_drive",
+      "kind": "velocity",
+      "ctrl_min": -30,
+      "ctrl_max": 30,
+      "scale": 4,
+      "kv": 2,
+      "forcerange": 20
+    }
+  ],
+  "obs_spec": {
+    "base_height": 1,
+    "projected_gravity": 3,
+    "base_ang_vel": 3,
+    "base_lin_vel": 3,
+    "joint_pos": 2,
+    "joint_vel": 2,
+    "prev_action": 2,
+    "dim": 16
+  },
+  "action_spec": {
+    "dim": 2,
+    "joints": [
+      {
+        "joint": "arm_joint",
+        "name": "arm_drive",
+        "kind": "position",
+        "ctrl_min": -1,
+        "ctrl_max": 1,
+        "scale": 0.5,
+        "kp": 70,
+        "kv": 3,
+        "forcerange": 30
+      },
+      {
+        "joint": "wheel_joint",
+        "name": "wheel_drive",
+        "kind": "velocity",
+        "ctrl_min": -30,
+        "ctrl_max": 30,
+        "scale": 4,
+        "kv": 2,
+        "forcerange": 20
+      }
+    ]
+  },
+  "rewards": {
+    "forward_vel": 1,
+    "target_height": 1,
+    "upright": 1,
+    "energy": -0.01,
+    "smoothness": -0.01,
+    "alive": 0.5
+  },
+  "domain_rand": {
+    "mass_scale_range": [0.9, 1.1],
+    "friction_range": [0.7, 1.3],
+    "kp_scale_range": [0.9, 1.1],
+    "push_impulse_ns": 2,
+    "obs_noise_std": 0.01
+  }
+}

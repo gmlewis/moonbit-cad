@@ -1,0 +1,7 @@
+import {
+  "gmlewis/cad/scripts/test-support" @support,
+  "moonbitlang/core/env",
+  "moonbitlang/core/json",
+}
+
+pkgtype(kind: "executable")

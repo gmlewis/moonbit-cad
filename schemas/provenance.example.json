@@ -1,0 +1,18 @@
+{
+  "schema": "gmlewis/cad/provenance@1",
+  "component": "demo_gearbox",
+  "command": "moon run examples/02-planetary-actuator -- --package build/02",
+  "version": "0.2.69",
+  "argv": [
+    "moon",
+    "run",
+    "examples/02-planetary-actuator",
+    "--",
+    "--package",
+    "build/02"
+  ],
+  "elephant_foot_chamfer_mm": 0.2,
+  "parameters": {
+    "tolerance_mm": "0.002"
+  }
+}

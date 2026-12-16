@@ -1,0 +1,12 @@
+{
+  "schema": "gmlewis/cad/mesh-provenance@1",
+  "schema_version": 1,
+  "source_step": "/tmp/part.step",
+  "version": "0.2.69",
+  "command": "moon run examples/02-planetary-actuator -- --package build/02",
+  "mesh_export": {
+    "tool": "moonbit+occt (deflection=0.05mm)",
+    "quality": "deflection=0.05mm",
+    "lay_on_print_faces": false
+  }
+}

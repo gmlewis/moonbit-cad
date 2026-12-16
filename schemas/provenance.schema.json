@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/gmlewis/moonbit-cad/schemas/provenance.schema.json",
+  "title": "gmlewis/cad provenance document",
+  "description": "Package provenance written to `provenance.json` next to exported printable STEP files by the example CLI. The `schema` key is always first so a consumer can version-check before reading anything else. It records the component name, exact command line, repository version, argv, elephant-foot chamfer, and component parameters used to generate the parts.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "schema",
+    "component",
+    "command",
+    "version",
+    "argv",
+    "elephant_foot_chamfer_mm",
+    "parameters"
+  ],
+  "properties": {
+    "schema": {
+      "type": "string",
+      "const": "gmlewis/cad/provenance@1",
+      "description": "Versioned artifact tag; always the first key of the document."
+    },
+    "component": {
+      "type": "string",
+      "description": "Display name of the component that generated the package."
+    },
+    "command": {
+      "type": "string",
+      "description": "Human-readable command line used to generate the package."
+    },
+    "version": {
+      "type": "string",
+      "description": "Repository version recorded by the generator."
+    },
+    "argv": {
+      "type": "array",
+      "description": "Exact argument vector of the generator invocation.",
+      "items": { "type": "string" }
+    },
+    "elephant_foot_chamfer_mm": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Modeled bottom-face elephant-foot chamfer applied to printable STEP parts, in millimeters."
+    },
+    "parameters": {
+      "type": "object",
+      "description": "Component design/build parameters, including modeled print-in-place clearances such as `tolerance_mm`; values are strings as recorded by the component.",
+      "additionalProperties": { "type": "string" }
+    }
+  }
+}

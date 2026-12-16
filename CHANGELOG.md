@@ -8,35 +8,12 @@ Entries start with the most recent releases.
 
 ### Added
 
-- Imported STEP query/edit layer on `BodyPart` and `Component`:
-  `imported_step_summary`, `imported_step_products`, `imported_step_colors`,
-  `imported_step_planar_faces`, `imported_step_dangling_references`,
-  `imported_step_entity_ids`, `imported_step_entity_type_name`,
-  `imported_step_references_from`, `imported_step_referrers_of`,
-  `imported_step_text`, `is_imported_step`, and `edit_imported_step` with
-  `ImportedStepEdit` (rename product, change color, update point/direction,
-  remove an unreferenced entity). Edits rebuild the body's bounding box,
-  inertial, and collision primitive while preserving its placement and
-  metadata.
-- A standalone `templates/starter/` project.
-- `--bake <path>` writes the whole component as a flat, trimmed B-Rep STEP
-  through the headless `scripts/csg_eval.py` evaluator, which now falls back to
-  Python OCP (`cadquery-ocp`) alone when SolidCraft and DRAWEXE are absent;
-  `--bake` is the documented path for trimmed B-Rep.
-- Dimensioned drawing sheets: `scripts/make-drawings` annotates nominal overall
-  extents and top-view hole callouts and writes `dimensions.json`
-  (`gmlewis/cad/dimensions@1`), including component parameters from
-  `provenance.json` such as the modeled print-in-place gear clearance
-  `tolerance_mm`; GD&T remains with the CAD engine.
-- The motorized gearbox, planetary-cartridge, and planetary gearbox components
-  record their modeled print-in-place clearance as the `tolerance_mm`
-  parameter, so it reaches the STEP header, `provenance.json`, drawing notes,
-  and `dimensions.json`.
-- An stdio MCP server (`scripts/cad_mcp.py`) exposing `inspect`,
-  `export_step`, `measure`, `validate`, and `snapshot` over the existing CLI.
-- A STEP size-budget test recording the default-detail sizes of the reference
-  actuators and failing above 110%; `--assembly-detail` is documented as the
-  escape hatch.
+- Imported STEP query/edit API on `BodyPart` and `Component`.
+- Headless `--bake` flat trimmed B-Rep STEP export.
+- Dimensioned drawings, `dimensions.json`, and modeled `tolerance_mm` clearances.
+- Versioned JSON contracts under `schemas/` with a MoonBit schema checker.
+- Stdio MCP server, MoonBit tooling, and CLI contract checker.
+- Starter template and STEP size-budget test with `--assembly-detail` escape hatch.
 
 ### Changed
 
