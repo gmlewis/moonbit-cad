@@ -211,6 +211,11 @@ The `cad` package follows an **intent-based architecture**. Do not revert to eag
 - `scripts/snap <file.step> <name fragment> [--section x|y|z] [--flip]
   [--zoom F] [--out DIR]`: `solidcraft-cli snapshot` aimed at the named
   bodies, cut open through their center by default so interior parts show.
+- `python3 scripts/cad_mcp.py`: stdio MCP server over the existing CLI exposing
+  `inspect`, `export_step`, `measure`, `validate`, and `snapshot`. It never
+  imports the library, returns `inspect@1` documents as its inspect contract,
+  and turns missing OCCT or SolidCraft into a clear MCP tool error.
+  `python3 scripts/mcp_test.py` is the hermetic round-trip contract test.
 - Note that an agent should _NEVER_ have to call `./update.sh` as that is used
   by the package maintainer when it is known that external dependencies have been updated.
 
@@ -324,6 +329,23 @@ generated artifacts are disposable.
 - Do not use OCCT/DRAWEXE tessellation or the evaluated export path unless the
   task needs it; they are the slowest and largest steps.
 
+### STEP size budget
+
+Default-detail STEP sizes for the reference actuators are recorded so an
+accidental geometry blow-up fails `moon test` at >110% of the recorded bytes
+(`components/step_budget_test.mbt`):
+
+| Reference | Recorded bytes | Budget (110%) |
+| --- | ---: | ---: |
+| `planetary_bldc_actuator()` default | 37,323,839 | 41,056,223 |
+| example-02 actuator (`a12_8318_100kv`, herringbone) | 33,129,185 | 36,442,104 |
+
+When an assembly is deliberately larger, pass
+`--assembly-detail simplified|detailed|fully-modeled` to cap the
+assembly/exploded STEP export instead of raising the budget. The budget is a
+regression guard, not a geometry requirement: do not change the recorded
+numbers without an explicit decision to change the STEP size contract.
+
 ## Documentation
 
 - [`docs/getting-started.mbt.md`](docs/getting-started.mbt.md) is the user
@@ -350,9 +372,10 @@ generated artifacts are disposable.
 - `templates/starter/` is the standalone project a new user copies instead of
   typing the Quick start program: its own `moon.mod`, its own small CLI, and no
   import of `examples/common`. Its `gmlewis/cad@<version>` pin must equal the
-  version in this repository's `moon.mod`; `scripts/onboarding_test.py` fails
-  when the two drift, so bump both in the same change and keep the template
-  compiling against the API it pins.
+  latest release, the newest `## [v<version>]` heading in `CHANGELOG.md`;
+  `scripts/onboarding_test.py` fails when they drift, so a release updates the
+  pin with the changelog and the template keeps compiling against a published
+  version.
 - Never restate quantities, dimensions, ratios, masses, volumes, part counts,
   layer orders, or vendor status in committed Markdown. Those come from the
   generated `build/<n>/` output and from the code.

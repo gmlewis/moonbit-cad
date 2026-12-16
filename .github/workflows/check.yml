@@ -117,6 +117,7 @@ jobs:
           moon run scripts/check-docs
           python3 scripts/doc_commands_test.py
           python3 scripts/schema_test.py
+          python3 scripts/mcp_test.py
 
       - name: format check
         run: moon fmt --check

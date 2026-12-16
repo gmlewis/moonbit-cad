@@ -28,8 +28,8 @@ project a new user copies instead of typing the Quick start program: the test
 copies that directory to a temporary directory, builds it, and runs the binary
 it produced with ``-o``, ``--inspect-json``, and ``--help``. A separate,
 offline-safe test asserts that the template's ``gmlewis/cad@<version>`` pin
-equals this repository's ``moon.mod`` version, so a release bump cannot leave
-the template stale.
+equals the latest release in ``CHANGELOG.md``, so a copied template always
+builds against a published version and a release cannot leave it stale.
 
 The documentation assertions run unconditionally, so a README that drops the
 registry path fails even offline.
@@ -57,8 +57,8 @@ INSPECT_SCHEMA = "gmlewis/cad/inspect@1"
 # The standalone starter project: `cp -r templates/starter <dir>` and build,
 # exactly as templates/starter/README.md tells the reader to.
 TEMPLATE = REPO / "templates" / "starter"
-VERSION_LINE_RE = re.compile(r'^version\s*=\s*"([^"]+)"', re.MULTILINE)
 TEMPLATE_PIN_RE = re.compile(r'"gmlewis/cad@([^"]+)"')
+CHANGELOG_HEADING_RE = re.compile(r"^## \[v([^\]]+)\]", re.MULTILINE)
 
 # The module name and manifest the onboarding module is created with.
 MODULE_NAME = "audit/onboarding"
@@ -275,11 +275,12 @@ class OnboardingModuleTest(unittest.TestCase):
         self.assertGreater(size, 1000)
 
 
-def parse_top_level_version(text: str) -> str:
-    """The `version = "..."` line of a moon.mod manifest."""
-    match = VERSION_LINE_RE.search(text)
+def latest_released_version() -> str:
+    """The newest release version with a `## [v<version>]` heading."""
+    text = (REPO / "CHANGELOG.md").read_text(encoding="utf-8")
+    match = CHANGELOG_HEADING_RE.search(text)
     if match is None:
-        raise AssertionError('no top-level version = "..." line in the manifest')
+        raise AssertionError("CHANGELOG.md has no '## [v<version>]' release heading")
     return match.group(1)
 
 
@@ -299,14 +300,21 @@ def copy_template(destination: Path) -> None:
     shutil.copytree(
         TEMPLATE,
         destination,
-        ignore=shutil.ignore_patterns("_build", ".mooncakes", "pkg.generated.mbti"),
+        ignore=shutil.ignore_patterns(
+            "_build", ".mooncakes", "pkg.generated.mbti", "*.step"
+        ),
     )
 
 
 def built_binary(build_dir: Path) -> Path:
     """The native executable `moon build` produced for the template."""
     for pattern in ("src.exe", "*.exe", "src"):
-        found = sorted(path for path in build_dir.rglob(pattern) if path.is_file())
+        found = sorted(
+            path
+            for path in build_dir.rglob(pattern)
+            if path.is_file()
+            and not any(part.endswith(".dSYM") for part in path.parts)
+        )
         if found:
             return found[0]
     raise AssertionError(f"`moon build` left no executable under {build_dir}")
@@ -315,16 +323,15 @@ def built_binary(build_dir: Path) -> Path:
 class StarterTemplateSourceTest(unittest.TestCase):
     """The template's own text: its pin, its imports, and its README."""
 
-    def test_pin_tracks_the_repository_version(self):
-        repository = parse_top_level_version(
-            (REPO / "moon.mod").read_text(encoding="utf-8")
-        )
+    def test_pin_tracks_the_latest_release(self):
+        released = latest_released_version()
         self.assertEqual(
             template_pin_version(),
-            repository,
+            released,
             "templates/starter/moon.mod must pin "
-            f'"gmlewis/cad@{repository}" to match moon.mod: a release bump has '
-            "to update the starter template in the same change",
+            f'"gmlewis/cad@{released}", the latest release in CHANGELOG.md: a '
+            "copied template builds from the registry, so it cannot pin an "
+            "unpublished version",
         )
 
     def test_template_does_not_import_the_example_harness(self):
@@ -343,12 +350,13 @@ class StarterTemplateSourceTest(unittest.TestCase):
             "the starter template imports this repository's example harness",
         )
 
-    def test_readme_documents_copy_build_and_export(self):
+    def test_readme_documents_copy_update_and_export(self):
         body = (TEMPLATE / "README.md").read_text(encoding="utf-8")
         for token in (
             "cp -r templates/starter",
-            "moon build",
-            "moon run src -- -o",
+            "moon update",
+            "moon run . -- -o",
+            "moon run . > bracket.step",
             "theoretical design",
         ):
             self.assertIn(
@@ -361,6 +369,7 @@ class StarterTemplateBuildTest(unittest.TestCase):
 
     tmpdir: Path
     project: Path
+    update_output: subprocess.CompletedProcess
     build_output: subprocess.CompletedProcess
 
     @classmethod
@@ -376,6 +385,18 @@ class StarterTemplateBuildTest(unittest.TestCase):
         cls.tmpdir = Path(tempfile.mkdtemp(prefix="cad-starter-"))
         cls.project = cls.tmpdir / "cad-starter"
         copy_template(cls.project)
+        try:
+            cls.update_output = run(["moon", "update"], cls.project, BUILD_TIMEOUT_S)
+        except subprocess.TimeoutExpired:
+            raise unittest.SkipTest(
+                f"`moon update` did not finish within {BUILD_TIMEOUT_S}s; "
+                "treating the registry as unreachable"
+            )
+        if cls.update_output.returncode != 0 and looks_offline(cls.update_output):
+            raise unittest.SkipTest(
+                "gmlewis/cad registry entry is unreachable: "
+                + combined(cls.update_output).strip().splitlines()[-1][:300]
+            )
         try:
             cls.build_output = run(["moon", "build"], cls.project, BUILD_TIMEOUT_S)
         except subprocess.TimeoutExpired:

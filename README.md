@@ -177,6 +177,9 @@ Every example accepts the same output flags. `./run-example.sh <n> --help`
 prints the full list, including the example-specific options.
 
 - `--detail simplified|detailed|fully-modeled` — geometry detail.
+- `--assembly-detail simplified|detailed|fully-modeled` — cap assembly and
+  exploded STEP detail independently of `--detail`; use it to keep very large
+  assemblies small without changing printable parts.
 - `--threads none|cosmetic|helical` — thread representation override.
 - `--print-parts <dir>` — standalone 3D-printable STEP parts and
   `print-list.csv`, each in its own local datum frame, with purchased motors,
@@ -257,7 +260,8 @@ the layer boundaries.
 | `moon run scripts/validate-step -- --no-mesh <file.step>` | STEP topology and OCCT `checkshape`; omit `--no-mesh` for tessellation. |
 | `moon run scripts/validate-urdf -- --check-meshes <file.urdf>` | URDF structural and mesh checks. |
 | `scripts/check_interferences.py --parts-dir <dir>` | OCCT solid-solid interference. |
-| `moon run scripts/make-drawings -- build/<n>` | A3 drawing sheets. |
+| `moon run scripts/make-drawings -- build/<n>` | A3 drawing sheets with nominal dimensions, top-view hole callouts, and `dimensions.json`; GD&T stays with the CAD engine. |
+| `python3 scripts/cad_mcp.py` | Stdio MCP server exposing `inspect`, `export_step`, `measure`, `validate`, and `snapshot` over the CLI; missing OCCT or SolidCraft returns a tool error. |
 | `moon run scripts/fea-check -- build/<n>` | Optional gmsh/CalculiX structural check. |
 | `./view-md.sh <file.md>` | Render Markdown to a self-contained HTML page. |
 | `./tools/actuator-studio/run.sh` | Launch the native GPUI Actuator & Gearbox Studio. |

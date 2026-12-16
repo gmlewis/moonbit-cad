@@ -6,6 +6,10 @@ package "gmlewis/cad/scripts/make-drawings"
 // Errors
 
 // Types and methods
+type HoleCallout
+
+type SheetDimensions
+
 type SheetRow
 
 // Type aliases

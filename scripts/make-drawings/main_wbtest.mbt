@@ -77,6 +77,93 @@ test "fit_text truncates cleanly" {
 }
 
 ///|
+test "sheet_svg annotates nominal dimensions and the bore diameter" {
+  let views : Map[String, Array[Array[(Double, Double)]]] = Map([
+    ("top", [[(0.0, 0.0), (40.0, 0.0), (40.0, 20.0), (0.0, 20.0)]]),
+    ("front", [[(0.0, 0.0), (40.0, 0.0), (40.0, 10.0), (0.0, 10.0)]]),
+  ])
+  let dimensions : SheetDimensions = {
+    width_mm: 40.0,
+    depth_mm: 20.0,
+    height_mm: 10.0,
+    holes: [{ diameter_mm: 8.0, x_mm: 20.0, y_mm: 10.0, }],
+  }
+  let svg = sheet_svg("plate", 1, [], None, views, dimensions=Some(dimensions))
+  // Overall length, depth, height, and the bore diameter measured from the
+  // STEP model all appear on the sheet.
+  assert_true(svg.contains("40.000"))
+  assert_true(svg.contains("20.000"))
+  assert_true(svg.contains("10.000"))
+  assert_true(svg.contains("Ø8.000"))
+  assert_true(svg.contains("Nominal dimensions"))
+  assert_true(svg.contains("GD&amp;T"))
+}
+
+///|
+test "parse_dxf_circles extracts CIRCLE entities only" {
+  let dxf =
+    #|0
+    #|LINE
+    #|10
+    #|0
+    #|20
+    #|0
+    #|11
+    #|1
+    #|21
+    #|1
+    #|0
+    #|CIRCLE
+    #|10
+    #|20
+    #|20
+    #|10
+    #|40
+    #|8
+    #|
+  let circles = parse_dxf_circles(dxf)
+  assert_eq(circles.length(), 1)
+  assert_eq(circles[0].0, 20.0)
+  assert_eq(circles[0].1, 10.0)
+  assert_eq(circles[0].2, 8.0)
+}
+
+///|
+test "holes_from_circles keeps interior holes and drops the outer silhouette" {
+  let circles = [(20.0, 10.0, 4.0), (20.0, 10.0, 20.0)]
+  let polylines = [[(0.0, 0.0), (40.0, 0.0), (40.0, 20.0), (0.0, 20.0)]]
+  let holes = holes_from_circles(circles, polylines)
+  assert_eq(holes.length(), 1)
+  assert_eq(holes[0].diameter_mm, 8.0)
+  assert_eq(holes[0].x_mm, 20.0)
+  assert_eq(holes[0].y_mm, 10.0)
+}
+
+///|
+test "dimensions_json carries the schema and measured values" {
+  let row : SheetRow = {
+    sheet: 1,
+    link: "plate",
+    numbers: ["P-1"],
+    settings: None,
+    dimensions: {
+      width_mm: 40.0,
+      depth_mm: 20.0,
+      height_mm: 10.0,
+      holes: [{ diameter_mm: 8.0, x_mm: 20.0, y_mm: 10.0, }],
+    },
+    svg_name: "plate.svg",
+    svg_stem: "plate",
+    has_pdf: false,
+    dxf_names: [],
+  }
+  let json = dimensions_json([row])
+  assert_true(json.has_prefix("{\n  \"schema\": \"gmlewis/cad/dimensions@1\""))
+  assert_true(json.contains("\"x\": 40.000"))
+  assert_true(json.contains("\"diameter_mm\": 8.000"))
+}
+
+///|
 test "sheet_svg renders views, title block, and notes" {
   let views : Map[String, Array[Array[(Double, Double)]]] = Map([
     ("front", [[(0.0, 0.0), (10.0, 0.0), (10.0, 5.0)]]),

@@ -9,10 +9,20 @@ Entries start with the most recent releases.
 ### Added
 
 - A standalone `templates/starter/` project.
+- Dimensioned drawing sheets: `scripts/make-drawings` annotates nominal overall
+  extents and top-view hole callouts and writes `dimensions.json`
+  (`gmlewis/cad/dimensions@1`); GD&T remains with the CAD engine.
+- An stdio MCP server (`scripts/cad_mcp.py`) exposing `inspect`,
+  `export_step`, `measure`, `validate`, and `snapshot` over the existing CLI.
+- A STEP size-budget test recording the default-detail sizes of the reference
+  actuators and failing above 110%; `--assembly-detail` is documented as the
+  escape hatch.
 
 ### Changed
 
 - Fix error reporting.
+- The starter template pins the latest released `gmlewis/cad` version and runs
+  from the project root.
 
 ## [v0.2.69] - 2026-12-15
 

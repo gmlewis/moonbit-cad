@@ -5,8 +5,10 @@
 /// * measures the link's STEP part,
 /// * asks SolidCraft to export front, top, right, and isometric DXF views
 ///   (near-orthographic cameras at a large distance),
-/// * composes an A3 drawing sheet as SVG with a title block, part data, and
-///   print settings, and
+/// * composes an A3 drawing sheet as SVG with a title block, part data,
+///   print settings, nominal overall dimensions, and top-view hole callouts,
+/// * writes the measured extents and hole callouts to `dimensions.json`
+///   (`gmlewis/cad/dimensions@1`; GD&T remains with the CAD engine), and
 /// * converts the sheet to PDF when VectorCraft or Inkscape is available.
 ///
 /// Usage:
@@ -305,7 +307,7 @@ fn json_point3(value : @json.Json?) -> (Double, Double, Double)? {
 async fn measure_bbox(
   step : String,
   solidcraft : String,
-) -> ((Double, Double, Double), Double) {
+) -> ((Double, Double, Double), (Double, Double, Double)) {
   let tmpdir = @fs.tmpdir(prefix="make-drawings-eval-") catch {
     err => fail("cannot create temp dir: \{err}")
   }
@@ -396,8 +398,7 @@ async fn measure_bbox(
   let dx = max_x - min_x
   let dy = max_y - min_y
   let dz = max_z - min_z
-  let size = if dx >= dy && dx >= dz { dx } else if dy >= dz { dy } else { dz }
-  (center, size)
+  (center, (dx, dy, dz))
 }
 
 ///|
@@ -634,12 +635,6 @@ fn parse_dxf_text(text : String) -> Array[Array[(Double, Double)]] {
 }
 
 ///|
-async fn parse_dxf(path : String) -> Array[Array[(Double, Double)]] {
-  let text = @fs.read_file(path).text() catch { _ => return [] }
-  parse_dxf_text(text)
-}
-
-///|
 fn fit_text(text : String, max_chars : Int32) -> String {
   if text.length() <= max_chars {
     return text
@@ -716,6 +711,7 @@ fn sheet_svg(
   parts : Array[Map[String, String]],
   settings : Map[String, String]?,
   views : Map[String, Array[Array[(Double, Double)]]],
+  dimensions~ : SheetDimensions? = None,
 ) -> String {
   let view_defs : Array[(String, String, (Double, Double, Double, Double))] = [
     ("front", "FRONT (XZ)", (16.0, 16.0, 188.0, 104.0)),
@@ -750,6 +746,42 @@ fn sheet_svg(
       out.push(
         "<text x=\"\{x0 + w / 2.0}\" y=\"\{y0 + h / 2.0}\" text-anchor=\"middle\" font-family=\"Helvetica, Arial, sans-serif\" font-size=\"4\" fill=\"#777777\">NO GEOMETRY</text>",
       )
+    }
+    match dimensions {
+      Some(dim) => {
+        let dim_label = match view {
+          "front" =>
+            "W \{fmt_fixed3(dim.width_mm)}   H \{fmt_fixed3(dim.height_mm)}"
+          "top" =>
+            "L \{fmt_fixed3(dim.width_mm)}   D \{fmt_fixed3(dim.depth_mm)}"
+          "right" =>
+            "D \{fmt_fixed3(dim.depth_mm)}   H \{fmt_fixed3(dim.height_mm)}"
+          _ =>
+            "\{fmt_fixed3(dim.width_mm)} x \{fmt_fixed3(dim.depth_mm)} x \{fmt_fixed3(dim.height_mm)}"
+        }
+        out.push(
+          "<text x=\"\{x0 + w - 2.0}\" y=\"\{y0 + 5.0}\" text-anchor=\"end\" font-family=\"Helvetica, Arial, sans-serif\" font-size=\"3.0\" fill=\"#333333\">\{xml_escape(dim_label)}</text>",
+        )
+        if view == "top" && !dim.holes.is_empty() {
+          match polylines_bounds(raw_lines) {
+            Some(bounds) =>
+              for hole in dim.holes {
+                let (px, py) = fit_view_point(
+                  hole.x_mm,
+                  hole.y_mm,
+                  bounds,
+                  box,
+                  9.0,
+                )
+                out.push(
+                  "<text x=\"\{fmt_fixed3(px + 1.2)}\" y=\"\{fmt_fixed3(py - 1.2)}\" font-family=\"Helvetica, Arial, sans-serif\" font-size=\"2.6\" fill=\"#444444\">Ø\{fmt_fixed3(hole.diameter_mm)}</text>",
+                )
+              }
+            None => ()
+          }
+        }
+      }
+      None => ()
     }
   }
 
@@ -851,6 +883,21 @@ fn sheet_svg(
     }
     None => ()
   }
+  match dimensions {
+    Some(dim) => {
+      notes.push(
+        "Nominal dimensions: \{fmt_fixed3(dim.width_mm)} x \{fmt_fixed3(dim.depth_mm)} x \{fmt_fixed3(dim.height_mm)} mm.",
+      )
+      if !dim.holes.is_empty() {
+        let diams = dim.holes.map(fn(h) { "Ø" + fmt_fixed3(h.diameter_mm) })
+        notes.push("Hole diameters (top view): \{diams.join(", ")}.")
+      }
+      notes.push(
+        "Dimensions are nominal; GD&T tolerances remain with the CAD engine.",
+      )
+    }
+    None => ()
+  }
   for idx in 0..<notes.length() {
     let weight = if idx == 0 { "bold" } else { "normal" }
     let y = ny + 5.0 + idx.to_double() * 5.0
@@ -900,6 +947,7 @@ struct SheetRow {
   link : String
   numbers : Array[String]
   settings : Map[String, String]?
+  dimensions : SheetDimensions
   svg_name : String
   svg_stem : String
   has_pdf : Bool
@@ -1055,6 +1103,8 @@ async fn main {
     }
 
     let views : Map[String, Array[Array[(Double, Double)]]] = Map([])
+    let circles : Map[String, Array[(Double, Double, Double)]] = Map([])
+    let mut bbox_extents = (0.0, 0.0, 0.0)
     let dxf_names : Array[(String, String)] = []
     let mut failed_msg = ""
     let tmpdir = @fs.tmpdir(prefix="make-drawings-dxf-") catch {
@@ -1064,7 +1114,8 @@ async fn main {
       }
     }
     let work_res : Result[Unit, Error] = try {
-      let (center, _) = measure_bbox(step, solidcraft)
+      let (center, extents) = measure_bbox(step, solidcraft)
+      bbox_extents = extents
       let dxf_paths = export_dxf_views(step, tmpdir, center, solidcraft)
       let dxf_dir = out_dir + "/dxf"
       @fs.mkdir(dxf_dir, recursive=true, allow_exist=true) catch {
@@ -1072,11 +1123,15 @@ async fn main {
       }
       for item in dxf_paths {
         let (view, path) = item
-        views.set(view, parse_dxf(path))
         let name = "\{link}-\{view}.dxf"
         let raw_bytes = @fs.read_file(path) catch {
           err => fail("cannot read dxf \{path}: \{err}")
         }
+        let dxf_text = raw_bytes.text() catch {
+          err => fail("cannot decode dxf \{path}: \{err}")
+        }
+        views.set(view, parse_dxf_text(dxf_text))
+        circles.set(view, parse_dxf_circles(dxf_text))
         @fs.write_file(
           dxf_dir + "/" + name,
           raw_bytes.binary(),
@@ -1109,8 +1164,25 @@ async fn main {
       continue
     }
 
+    let sheet_dimensions : SheetDimensions = {
+      width_mm: bbox_extents.0,
+      depth_mm: bbox_extents.1,
+      height_mm: bbox_extents.2,
+      holes: holes_from_circles(
+        circles.get("top").unwrap_or([]),
+        views.get("top").unwrap_or([]),
+      ),
+    }
+
     sheet_index += 1
-    let svg_text = sheet_svg(link, sheet_index, part_rows, settings, views)
+    let svg_text = sheet_svg(
+      link,
+      sheet_index,
+      part_rows,
+      settings,
+      views,
+      dimensions=Some(sheet_dimensions),
+    )
     let svg_name = link + ".svg"
     let svg_path = out_dir + "/" + svg_name
     @fs.write_file(svg_path, svg_text, create_mode=CreateOrTruncate) catch {
@@ -1126,6 +1198,7 @@ async fn main {
       link,
       numbers: part_numbers,
       settings,
+      dimensions: sheet_dimensions,
       svg_name,
       svg_stem: link,
       has_pdf,
@@ -1171,7 +1244,7 @@ async fn main {
   }
   index.push("")
   index.push(
-    "Orthographic views are exported from the STEP model; sheets are A3, units mm, not to scale.  The four DXF views for each sheet are in `dxf/`.",
+    "Orthographic views are exported from the STEP model; sheets are A3, units mm, not to scale.  Nominal overall dimensions and top-view hole callouts are in `dimensions.json`; GD&T tolerances remain with the CAD engine.  The four DXF views for each sheet are in `dxf/`.",
   )
   @fs.write_file(
     out_dir + "/index.md",
@@ -1184,6 +1257,17 @@ async fn main {
       return
     }
   }
+  @fs.write_file(
+    out_dir + "/dimensions.json",
+    dimensions_json(rows),
+    create_mode=CreateOrTruncate,
+  ) catch {
+    err => {
+      eprintln("Error: cannot write dimensions.json: \{err}")
+      @env.exit(1)
+      return
+    }
+  }
   println("Wrote \{rows.length()} drawing sheet(s) to \{out_dir}")
   let has_vc = find_executable("vectorcraft-cli") is Some(_)
   let has_inc = find_executable("inkscape") is Some(_)
@@ -1192,4 +1276,249 @@ async fn main {
       "Note: neither vectorcraft-cli nor Inkscape was found; SVG sheets were kept, PDFs skipped.",
     )
   }
+}
+
+///|
+/// One circular hole feature measured from a top-view DXF export.
+struct HoleCallout {
+  diameter_mm : Double
+  x_mm : Double
+  y_mm : Double
+}
+
+///|
+/// Nominal overall extents and hole callouts for one drawing sheet.
+struct SheetDimensions {
+  width_mm : Double
+  depth_mm : Double
+  height_mm : Double
+  holes : Array[HoleCallout]
+}
+
+///|
+/// Bounding box of a set of DXF polylines, or `None` when there are none.
+fn polylines_bounds(
+  polylines : Array[Array[(Double, Double)]],
+) -> (Double, Double, Double, Double)? {
+  let mut has_any = false
+  let mut min_x = 0.0
+  let mut max_x = 0.0
+  let mut min_y = 0.0
+  let mut max_y = 0.0
+  for line in polylines {
+    for pt in line {
+      let (x, y) = pt
+      if !has_any {
+        min_x = x
+        max_x = x
+        min_y = y
+        max_y = y
+        has_any = true
+      } else {
+        if x < min_x {
+          min_x = x
+        }
+        if x > max_x {
+          max_x = x
+        }
+        if y < min_y {
+          min_y = y
+        }
+        if y > max_y {
+          max_y = y
+        }
+      }
+    }
+  }
+  if has_any {
+    Some((min_x, min_y, max_x, max_y))
+  } else {
+    None
+  }
+}
+
+///|
+/// Map one model point into the same fitted box `fit_polylines` uses.
+fn fit_view_point(
+  x : Double,
+  y : Double,
+  bounds : (Double, Double, Double, Double),
+  box : (Double, Double, Double, Double),
+  padding : Double,
+) -> (Double, Double) {
+  let (min_x, min_y, max_x, max_y) = bounds
+  let width = max_x - min_x
+  let height = max_y - min_y
+  let (x0, y0, w, h) = box
+  let usable_w = if w - 2.0 * padding > 1.0 { w - 2.0 * padding } else { 1.0 }
+  let usable_h = if h - 2.0 * padding > 1.0 { h - 2.0 * padding } else { 1.0 }
+  let safe_w = if width > 1.0e-6 { width } else { 1.0e-6 }
+  let safe_h = if height > 1.0e-6 { height } else { 1.0e-6 }
+  let sx = usable_w / safe_w
+  let sy = usable_h / safe_h
+  let scale = if sx < sy { sx } else { sy }
+  let off_x = x0 + (w - width * scale) / 2.0
+  let off_y = y0 + (h - height * scale) / 2.0
+  (off_x + (x - min_x) * scale, off_y + (max_y - y) * scale)
+}
+
+///|
+/// Parse CIRCLE entities from a DXF document as `(cx, cy, radius)`.
+fn parse_dxf_circles(text : String) -> Array[(Double, Double, Double)] {
+  let lines : Array[String] = []
+  for raw in text.split("\n") {
+    let s = raw.to_owned()
+    let cleaned = if s.has_suffix("\r") {
+      s.unsafe_substring(start=0, end=s.length() - 1)
+    } else {
+      s
+    }
+    lines.push(cleaned)
+  }
+  let pairs : Array[(String, String)] = []
+  let mut i = 0
+  while i + 1 < lines.length() {
+    pairs.push((lines[i].trim().to_owned(), lines[i + 1].trim().to_owned()))
+    i += 2
+  }
+  let circles : Array[(Double, Double, Double)] = []
+  let mut idx = 0
+  while idx < pairs.length() {
+    let (code, value) = pairs[idx]
+    if code == "0" {
+      let entity_type = value
+      idx += 1
+      let data : Array[(String, String)] = []
+      while idx < pairs.length() && pairs[idx].0 != "0" {
+        data.push(pairs[idx])
+        idx += 1
+      }
+      if entity_type == "CIRCLE" {
+        match
+          (
+            parse_number(dxf_code_value(data, "10")),
+            parse_number(dxf_code_value(data, "20")),
+            parse_number(dxf_code_value(data, "40")),
+          ) {
+          (Some(cx), Some(cy), Some(radius)) =>
+            if radius > 0.0 {
+              circles.push((cx, cy, radius))
+            }
+          _ => ()
+        }
+      }
+    } else {
+      idx += 1
+    }
+  }
+  circles
+}
+
+///|
+/// Top-view circular features that are holes: circles strictly inside the view
+/// bounds, so the part's outer circular silhouette is not reported as a bore.
+fn holes_from_circles(
+  circles : Array[(Double, Double, Double)],
+  polylines : Array[Array[(Double, Double)]],
+) -> Array[HoleCallout] {
+  let bounds = match polylines_bounds(polylines) {
+    Some(b) => b
+    None => return []
+  }
+  let (min_x, min_y, max_x, max_y) = bounds
+  let view_w = max_x - min_x
+  let view_h = max_y - min_y
+  let min_extent = if view_w < view_h { view_w } else { view_h }
+  let holes : Array[HoleCallout] = []
+  for c in circles {
+    let (cx, cy, radius) = c
+    if radius <= 0.0 {
+      continue
+    }
+    let diameter = 2.0 * radius
+    if min_extent > 0.0 && diameter >= 0.98 * min_extent {
+      continue
+    }
+    let mut duplicate = false
+    for h in holes {
+      if (h.x_mm - cx).abs() < 0.5 &&
+        (h.y_mm - cy).abs() < 0.5 &&
+        (h.diameter_mm - diameter).abs() < 0.2 {
+        duplicate = true
+        break
+      }
+    }
+    if !duplicate {
+      holes.push({ diameter_mm: diameter, x_mm: cx, y_mm: cy, })
+    }
+  }
+  holes.sort_by(fn(a, b) {
+    if a.diameter_mm > b.diameter_mm {
+      -1
+    } else if a.diameter_mm < b.diameter_mm {
+      1
+    } else if a.x_mm < b.x_mm {
+      -1
+    } else if a.x_mm > b.x_mm {
+      1
+    } else if a.y_mm < b.y_mm {
+      -1
+    } else if a.y_mm > b.y_mm {
+      1
+    } else {
+      0
+    }
+  })
+  holes
+}
+
+///|
+/// The package-level `dimensions.json` document, schema-tagged first.
+fn dimensions_json(rows : Array[SheetRow]) -> String {
+  let sb = StringBuilder()
+  sb.write_string("{\n")
+  sb.write_string("  \"schema\": \"gmlewis/cad/dimensions@1\",\n")
+  sb.write_string("  \"units\": \"mm\",\n")
+  sb.write_string(
+    "  \"note\": \"Nominal overall extents and top-view circular hole callouts measured from the STEP model; GD&T tolerances remain with the CAD engine.\",\n",
+  )
+  sb.write_string("  \"sheets\": [")
+  if rows.is_empty() {
+    sb.write_string("]\n}\n")
+    return sb.to_string()
+  }
+  sb.write_string("\n")
+  for i in 0..<rows.length() {
+    let row = rows[i]
+    let d = row.dimensions
+    sb.write_string("    {\n")
+    sb.write_string("      \"link\": \"\{json_escape(row.link)}\",\n")
+    sb.write_string("      \"sheet\": \{row.sheet},\n")
+    sb.write_string(
+      "      \"overall_mm\": {\"x\": \{fmt_fixed3(d.width_mm)}, \"y\": \{fmt_fixed3(d.depth_mm)}, \"z\": \{fmt_fixed3(d.height_mm)}},\n",
+    )
+    sb.write_string("      \"holes\": [")
+    if !d.holes.is_empty() {
+      sb.write_string("\n")
+      for j in 0..<d.holes.length() {
+        let h = d.holes[j]
+        sb.write_string(
+          "        {\"diameter_mm\": \{fmt_fixed3(h.diameter_mm)}, \"center_mm\": [\{fmt_fixed3(h.x_mm)}, \{fmt_fixed3(h.y_mm)}]}",
+        )
+        if j + 1 < d.holes.length() {
+          sb.write_string(",")
+        }
+        sb.write_string("\n")
+      }
+      sb.write_string("      ")
+    }
+    sb.write_string("]\n")
+    sb.write_string("    }")
+    if i + 1 < rows.length() {
+      sb.write_string(",")
+    }
+    sb.write_string("\n")
+  }
+  sb.write_string("  ]\n}\n")
+  sb.to_string()
 }

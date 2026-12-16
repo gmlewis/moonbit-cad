@@ -25,8 +25,11 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 SCHEMA_PATH = REPO / "schemas" / "inspect.schema.json"
 EXAMPLE_PATH = REPO / "schemas" / "inspect.example.json"
+DIMENSIONS_SCHEMA_PATH = REPO / "schemas" / "dimensions.schema.json"
+DIMENSIONS_EXAMPLE_PATH = REPO / "schemas" / "dimensions.example.json"
 
 SCHEMA_TAG = "gmlewis/cad/inspect@1"
+DIMENSIONS_TAG = "gmlewis/cad/dimensions@1"
 
 TYPE_CHECKS = {
     "object": lambda value: isinstance(value, dict),
@@ -172,6 +175,52 @@ class InspectSchemaTest(unittest.TestCase):
         self.assertIn("missing required key 'name'", keys)
         self.assertIn("inspect.total_mass_kg", keys)
         self.assertIn("inspect.joints[0].lower", keys)
+        self.assertIn("unexpected key 'unexpected'", keys)
+
+
+class DimensionsSchemaTest(unittest.TestCase):
+    """`dimensions.json` carries the same contract discipline as inspect.json."""
+
+    def setUp(self):
+        self.schema = load(DIMENSIONS_SCHEMA_PATH)
+        self.example = load(DIMENSIONS_EXAMPLE_PATH)
+
+    def test_schema_is_a_published_draft_2020_12_contract(self):
+        self.assertEqual(
+            self.schema["$schema"], "https://json-schema.org/draft/2020-12/schema"
+        )
+        self.assertTrue(self.schema["$id"].startswith("https://"))
+        self.assertTrue(self.schema["title"])
+        self.assertTrue(self.schema["description"])
+        required = self.schema["required"]
+        self.assertEqual(required[0], "schema")
+        for key in required:
+            self.assertIn(key, self.schema["properties"], key)
+        self.assertEqual(
+            self.schema["properties"]["schema"]["const"], DIMENSIONS_TAG
+        )
+
+    def test_example_document_validates(self):
+        problems = validate(self.example, self.schema, "dimensions")
+        for problem in problems:
+            print(f"  {problem}")
+        self.assertEqual(problems, [], f"{len(problems)} schema mismatch(es)")
+
+    def test_example_starts_with_the_schema_tag(self):
+        self.assertEqual(next(iter(self.example)), "schema")
+        self.assertEqual(self.example["schema"], DIMENSIONS_TAG)
+
+    def test_validator_reports_broken_documents(self):
+        broken = json.loads(json.dumps(self.example))
+        del broken["sheets"][0]["link"]
+        broken["sheets"][0]["overall_mm"]["x"] = "wide"
+        broken["sheets"][0]["holes"][0]["diameter_mm"] = -1
+        broken["sheets"][0]["holes"][0]["unexpected"] = True
+        problems = validate(broken, self.schema, "dimensions")
+        keys = "\n".join(problems)
+        self.assertIn("missing required key 'link'", keys)
+        self.assertIn("dimensions.sheets[0].overall_mm.x", keys)
+        self.assertIn("dimensions.sheets[0].holes[0].diameter_mm", keys)
         self.assertIn("unexpected key 'unexpected'", keys)
 
 
