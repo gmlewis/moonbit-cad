@@ -11,6 +11,7 @@ import json
 import re
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -405,6 +406,97 @@ class ErrorContractTest(unittest.TestCase):
         self.assertEqual(records[0]["schema"], ERROR_SCHEMA)
         self.assertEqual(records[0]["code"], "unknown_flag")
 
+    def _missing_dir_target(self, tmp, name):
+        """A path whose parent directory does not exist."""
+        return Path(tmp) / "missing" / name
+
+    def test_file_output_into_a_missing_directory_is_one_error_line(self):
+        """A bad `-o` path is a coded failure, not a bare `@fs.open()` OSError."""
+        with tempfile.TemporaryDirectory() as tmp:
+            target = self._missing_dir_target(tmp, "x.step")
+            out = self._run("-o", str(target))
+            self.assertEqual(out.returncode, 1, out.stderr[-2000:])
+            self.assertNotIn("OSError", out.stderr)
+            self.assertNotIn("PanicError", out.stderr)
+            self.assertNotIn("Traceback", out.stderr)
+            errors = [l for l in out.stderr.splitlines() if l.startswith("error: ")]
+            self.assertEqual(len(errors), 1, out.stderr)
+            self.assertIn(str(target), errors[0])
+
+    def test_file_output_into_a_missing_directory_reports_bad_output_path(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            target = self._missing_dir_target(tmp, "x.step")
+            out = self._run("-o", str(target), "--json-errors")
+            self.assertEqual(out.returncode, 1, out.stderr[-2000:])
+            self.assertNotIn("OSError", out.stderr)
+            lines, records = self._json_records(out.stderr)
+            self.assertEqual(len(lines), 1, out.stderr)
+            self.assertEqual(records[0]["schema"], ERROR_SCHEMA)
+            self.assertEqual(records[0]["code"], "bad_output_path")
+            self.assertIn(str(target), records[0]["message"])
+
+    def test_bom_output_into_a_missing_directory_fails_the_same_way(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            target = self._missing_dir_target(tmp, "bom.csv")
+            out = self._run("--bom", str(target))
+            self.assertEqual(out.returncode, 1, out.stderr[-2000:])
+            self.assertNotIn("OSError", out.stderr)
+            self.assertNotIn("PanicError", out.stderr)
+            errors = [l for l in out.stderr.splitlines() if l.startswith("error: ")]
+            self.assertEqual(len(errors), 1, out.stderr)
+            self.assertIn(str(target), errors[0])
+            as_json = self._run("--bom", str(target), "--json-errors")
+            self.assertEqual(as_json.returncode, 1, as_json.stderr[-2000:])
+            lines, records = self._json_records(as_json.stderr)
+            self.assertEqual(len(lines), 1, as_json.stderr)
+            self.assertEqual(records[0]["code"], "bad_output_path")
+
+    def test_directory_output_that_is_a_regular_file_is_a_coded_failure(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            blocker = Path(tmp) / "not-a-dir"
+            blocker.write_text("x", encoding="utf-8")
+            out = self._run("--package", str(blocker))
+            self.assertEqual(out.returncode, 1, out.stderr[-2000:])
+            self.assertNotIn("OSError", out.stderr)
+            self.assertNotIn("PanicError", out.stderr)
+            errors = [l for l in out.stderr.splitlines() if l.startswith("error: ")]
+            self.assertEqual(len(errors), 1, out.stderr)
+            self.assertIn(str(blocker), errors[0])
+
+    def test_bpy_refuses_a_design_with_an_imported_step_solid(self):
+        """The Blender exporter aborts on ImportedStep, so the CLI refuses first."""
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "x.py"
+            out = self._run("--bpy", str(target))
+            self.assertEqual(out.returncode, 1, out.stderr[-2000:])
+            self.assertNotIn("PanicError", out.stderr)
+            self.assertNotIn("Traceback", out.stderr)
+            errors = [l for l in out.stderr.splitlines() if l.startswith("error: ")]
+            self.assertEqual(len(errors), 1, out.stderr)
+            self.assertIn("imported STEP", errors[0])
+            self.assertIn("export the STEP", errors[0])
+            self.assertFalse(target.exists(), "no script may be written")
+
+    def test_bpy_refusal_reports_bad_export_as_json(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "x.py"
+            out = self._run("--bpy", str(target), "--json-errors")
+            self.assertEqual(out.returncode, 1, out.stderr[-2000:])
+            lines, records = self._json_records(out.stderr)
+            self.assertEqual(len(lines), 1, out.stderr)
+            self.assertEqual(records[0]["schema"], ERROR_SCHEMA)
+            self.assertEqual(records[0]["code"], "bad_export")
+            self.assertIn("imported STEP", records[0]["message"])
+
+    def test_bpy_still_writes_a_design_without_imported_solids(self):
+        """Example 02 without its vendor board keeps exporting a Blender script."""
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "exposed.py"
+            out = self._run("--motor", "exposed", "--bpy", str(target))
+            self.assertEqual(out.returncode, 0, out.stderr[-2000:])
+            self.assertTrue(target.is_file(), out.stderr[-2000:])
+            self.assertGreater(target.stat().st_size, 0)
+
     def test_validate_still_rejects_a_corrupt_step(self):
         """`--validate`'s validator run keeps failing a corrupt STEP."""
         corrupt = Path("/tmp/cad-error-contract-corrupt.step")
@@ -624,8 +716,7 @@ SHARED_FLAG_EXEMPTIONS = {
     "print-parts": "baking a part needs scripts/csg_eval.py and OCCT, so only ./build-part.sh runs it",
     "posed-parts": "scripts/design-check generates posed parts for its interference pass",
     "eval": "the OCCT boolean evaluation needs python3 + OCP; only the build matrix runs it",
-    "bpy": "the step library's Blender writer panics on a design with imported STEP solids",
-    "blender": "alias of the bpy writer, so it inherits the same step-library panic",
+    "blender": "alias of the bpy writer, whose imported-STEP refusal is covered through --bpy",
     "blend": "needs the Blender CLI, which the test environment does not provide",
     "process": "./build-part.sh passes it for the printable package builds",
     "bedSize": "used by the bed-fit check inside a package build, which this harness does not run",
@@ -645,7 +736,16 @@ SHARED_FLAG_EXEMPTIONS = {
 # <<< shared-flag exemptions
 
 
-IGNORED_BUILD_DIRS = {"_build", "_site", "target", "node_modules", ".git"}
+IGNORED_BUILD_DIRS = {
+    "_build",
+    "_site",
+    "target",
+    "node_modules",
+    ".git",
+    # The dependency cache of a module built in place, e.g. templates/starter:
+    # registry sources there are not this repository's tests.
+    ".mooncakes",
+}
 
 
 def test_corpus_text(path):

@@ -233,7 +233,7 @@ prints exactly one line:
 `{"schema":"gmlewis/cad/error@1","code":"<code>","message":"<one line>"}`
 
 The stable codes are `unknown_flag`, `usage_error`, `invalid_value`,
-`bad_output_path`, `input_read_failed`, `part_build_failed`,
+`bad_output_path`, `bad_export`, `input_read_failed`, `part_build_failed`,
 `assembly_failed`, `design_check_failed`, `step_validation_failed`,
 `urdf_validation_failed`, `no_rl_task`, `explode_failed`,
 `explode_check_failed`, and `chamfer_failed`. Branch on `code`, never on the
@@ -241,6 +241,16 @@ message text; the message is one line and may be reworded. Examples call
 `@common.parse_args` rather than `@cli.parse`: `@cli.parse` panics on a usage
 error, while `parse_args` detects an undeclared flag and reports every usage
 error as exit 2.
+
+`bad_output_path` covers every output path in `OutputPaths`: a file output
+whose parent directory is missing or is not a directory, and a directory
+output (`--package`, `--bundle`, `--print-parts`, `--posed-parts`) whose path
+already exists as a regular file. It is reported before anything is written,
+so a rejected path never leaves half a build package behind. `bad_export`
+covers an output the requested format cannot represent: the released Blender
+exporter aborts on an imported vendor STEP solid, so `--bpy`, `--blender` and
+`--blend` reject such a design and name the body; `-o` or `--eval` carry the
+imported B-Rep instead.
 
 The contract covers every example entry point: the shared writer
 (`examples/common/output.mbt`), the gearbox CLI
@@ -337,6 +347,12 @@ generated artifacts are disposable.
   point to it from the example READMEs. Do not describe models as measured,
   exact, precise, or validated against hardware; avoid grandiose claims about
   precision and exactness.
+- `templates/starter/` is the standalone project a new user copies instead of
+  typing the Quick start program: its own `moon.mod`, its own small CLI, and no
+  import of `examples/common`. Its `gmlewis/cad@<version>` pin must equal the
+  version in this repository's `moon.mod`; `scripts/onboarding_test.py` fails
+  when the two drift, so bump both in the same change and keep the template
+  compiling against the API it pins.
 - Never restate quantities, dimensions, ratios, masses, volumes, part counts,
   layer orders, or vendor status in committed Markdown. Those come from the
   generated `build/<n>/` output and from the code.

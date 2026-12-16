@@ -23,6 +23,14 @@ reason when ``MOONBIT_OFFLINE`` is set or the registry cannot be reached;
 ``.github/workflows/step-validation.yml`` runs the test where the network is
 available.
 
+The same registry path is walked for ``templates/starter``, the standalone
+project a new user copies instead of typing the Quick start program: the test
+copies that directory to a temporary directory, builds it, and runs the binary
+it produced with ``-o``, ``--inspect-json``, and ``--help``. A separate,
+offline-safe test asserts that the template's ``gmlewis/cad@<version>`` pin
+equals this repository's ``moon.mod`` version, so a release bump cannot leave
+the template stale.
+
 The documentation assertions run unconditionally, so a README that drops the
 registry path fails even offline.
 
@@ -31,6 +39,7 @@ Run with ``python3 scripts/onboarding_test.py``.
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import shutil
@@ -42,6 +51,14 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 QUICK_START_HEADING = "## Quick start"
 STEP_FILE = "bracket.step"
+STEP_START = "ISO-10303-21;"
+INSPECT_SCHEMA = "gmlewis/cad/inspect@1"
+
+# The standalone starter project: `cp -r templates/starter <dir>` and build,
+# exactly as templates/starter/README.md tells the reader to.
+TEMPLATE = REPO / "templates" / "starter"
+VERSION_LINE_RE = re.compile(r'^version\s*=\s*"([^"]+)"', re.MULTILINE)
+TEMPLATE_PIN_RE = re.compile(r'"gmlewis/cad@([^"]+)"')
 
 # The module name and manifest the onboarding module is created with.
 MODULE_NAME = "audit/onboarding"
@@ -256,6 +273,192 @@ class OnboardingModuleTest(unittest.TestCase):
             f"reported {size} bytes for a {len(text)}-byte document",
         )
         self.assertGreater(size, 1000)
+
+
+def parse_top_level_version(text: str) -> str:
+    """The `version = "..."` line of a moon.mod manifest."""
+    match = VERSION_LINE_RE.search(text)
+    if match is None:
+        raise AssertionError('no top-level version = "..." line in the manifest')
+    return match.group(1)
+
+
+def template_pin_version() -> str:
+    """The `gmlewis/cad@<version>` pin in templates/starter/moon.mod."""
+    text = (TEMPLATE / "moon.mod").read_text(encoding="utf-8")
+    match = TEMPLATE_PIN_RE.search(text)
+    if match is None:
+        raise AssertionError(
+            "templates/starter/moon.mod must pin gmlewis/cad@<version>"
+        )
+    return match.group(1)
+
+
+def copy_template(destination: Path) -> None:
+    """Copy the template out of the repository, minus any build output."""
+    shutil.copytree(
+        TEMPLATE,
+        destination,
+        ignore=shutil.ignore_patterns("_build", ".mooncakes", "pkg.generated.mbti"),
+    )
+
+
+def built_binary(build_dir: Path) -> Path:
+    """The native executable `moon build` produced for the template."""
+    for pattern in ("src.exe", "*.exe", "src"):
+        found = sorted(path for path in build_dir.rglob(pattern) if path.is_file())
+        if found:
+            return found[0]
+    raise AssertionError(f"`moon build` left no executable under {build_dir}")
+
+
+class StarterTemplateSourceTest(unittest.TestCase):
+    """The template's own text: its pin, its imports, and its README."""
+
+    def test_pin_tracks_the_repository_version(self):
+        repository = parse_top_level_version(
+            (REPO / "moon.mod").read_text(encoding="utf-8")
+        )
+        self.assertEqual(
+            template_pin_version(),
+            repository,
+            "templates/starter/moon.mod must pin "
+            f'"gmlewis/cad@{repository}" to match moon.mod: a release bump has '
+            "to update the starter template in the same change",
+        )
+
+    def test_template_does_not_import_the_example_harness(self):
+        """The template is standalone: nothing in it imports examples/common."""
+        offenders = []
+        for path in sorted(TEMPLATE.rglob("*")):
+            relative = path.relative_to(TEMPLATE)
+            if any(part in {"_build", ".mooncakes"} for part in relative.parts):
+                continue
+            if path.is_file() and path.suffix in {".mbt", ".pkg", ".mod"}:
+                if "examples/common" in path.read_text(encoding="utf-8"):
+                    offenders.append(str(path.relative_to(REPO)))
+        self.assertEqual(
+            offenders,
+            [],
+            "the starter template imports this repository's example harness",
+        )
+
+    def test_readme_documents_copy_build_and_export(self):
+        body = (TEMPLATE / "README.md").read_text(encoding="utf-8")
+        for token in (
+            "cp -r templates/starter",
+            "moon build",
+            "moon run src -- -o",
+            "theoretical design",
+        ):
+            self.assertIn(
+                token, body, f"templates/starter/README.md must show {token!r}"
+            )
+
+
+class StarterTemplateBuildTest(unittest.TestCase):
+    """Copying the template out and building it produces a working CLI."""
+
+    tmpdir: Path
+    project: Path
+    build_output: subprocess.CompletedProcess
+
+    @classmethod
+    def setUpClass(cls):
+        if os.environ.get("MOONBIT_OFFLINE"):
+            raise unittest.SkipTest(
+                "MOONBIT_OFFLINE is set; building the starter template needs "
+                "the gmlewis/cad registry entry"
+            )
+        if shutil.which("moon") is None:
+            raise unittest.SkipTest("moon is not on PATH")
+
+        cls.tmpdir = Path(tempfile.mkdtemp(prefix="cad-starter-"))
+        cls.project = cls.tmpdir / "cad-starter"
+        copy_template(cls.project)
+        try:
+            cls.build_output = run(["moon", "build"], cls.project, BUILD_TIMEOUT_S)
+        except subprocess.TimeoutExpired:
+            raise unittest.SkipTest(
+                f"`moon build` did not finish within {BUILD_TIMEOUT_S}s; "
+                "treating the registry as unreachable"
+            )
+        if cls.build_output.returncode != 0 and looks_offline(cls.build_output):
+            raise unittest.SkipTest(
+                "gmlewis/cad registry entry is unreachable: "
+                + combined(cls.build_output).strip().splitlines()[-1][:300]
+            )
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(getattr(cls, "tmpdir", None) or "/nonexistent", True)
+
+    def binary(self) -> Path:
+        self.assertEqual(
+            self.build_output.returncode,
+            0,
+            "`moon build` failed in the copied template:\n"
+            + combined(self.build_output)[-4000:],
+        )
+        return built_binary(self.project / "_build")
+
+    def run_binary(self, *arguments: str) -> subprocess.CompletedProcess:
+        return run([str(self.binary()), *arguments], self.project, BUILD_TIMEOUT_S)
+
+    def test_moon_build_succeeds(self):
+        self.binary()  # asserts the exit code, with the build log attached
+
+    def test_binary_streams_a_step_document_to_stdout(self):
+        out = self.run_binary()
+        self.assertEqual(out.returncode, 0, combined(out)[-4000:])
+        self.assertTrue(
+            out.stdout.startswith(STEP_START),
+            "the template must stream a STEP document, got: "
+            + repr(out.stdout[:80]),
+        )
+        self.assertIn("END-ISO-10303-21;", out.stdout)
+
+    def test_binary_writes_a_step_file_with_out(self):
+        step_path = self.tmpdir / "starter.step"
+        out = self.run_binary("-o", str(step_path))
+        self.assertEqual(out.returncode, 0, combined(out)[-4000:])
+        text = step_path.read_text(encoding="utf-8", errors="replace")
+        self.assertTrue(
+            text.startswith(STEP_START),
+            "STEP output must begin with ISO-10303-21;, got: " + text[:80],
+        )
+        self.assertIn("END-ISO-10303-21;", text)
+        self.assertGreater(len(text), 1000)
+        match = re.search(r"(\d+) bytes", out.stderr)
+        self.assertIsNotNone(match, combined(out)[-2000:])
+        self.assertEqual(int(match.group(1)), len(text))
+
+    def test_inspect_json_reports_the_schema_and_the_name(self):
+        out = self.run_binary("--name", "starter-test", "--inspect-json")
+        self.assertEqual(out.returncode, 0, combined(out)[-4000:])
+        self.assertTrue(out.stdout.startswith("{"), out.stdout[:200])
+        document = json.loads(out.stdout)
+        self.assertEqual(document["schema"], INSPECT_SCHEMA)
+        self.assertEqual(document["name"], "starter-test")
+        self.assertEqual(
+            [link["name"] for link in document["links"]],
+            ["starter-test", "spacer"],
+        )
+        self.assertEqual(
+            [(joint["name"], joint["type"]) for joint in document["joints"]],
+            [("spacer_seat", "fixed")],
+        )
+
+    def test_help_lists_every_option(self):
+        out = self.run_binary("--help")
+        self.assertEqual(out.returncode, 0, combined(out)[-4000:])
+        for option in ("--name", "-o", "--inspect-json", "--help"):
+            self.assertIn(option, out.stdout)
+
+    def test_unknown_option_is_a_usage_error(self):
+        out = self.run_binary("--not-an-option")
+        self.assertEqual(out.returncode, 2, combined(out)[-2000:])
+        self.assertIn("--not-an-option", out.stderr)
 
 
 if __name__ == "__main__":

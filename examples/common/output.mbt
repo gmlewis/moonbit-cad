@@ -247,6 +247,53 @@ fn design_has_boolean(design : @step_cad.Design) -> Bool {
 }
 
 ///|
+/// Collects the names of `node`'s imported vendor STEP solids.
+///
+/// Booleans nest their operands, so the scan recurses: the Blender exporter
+/// walks the same tree and aborts on the first `ImportedStep` it reaches,
+/// nested inside a boolean or not.
+fn collect_imported_bodies(
+  node : @step_cad.SceneNode,
+  names : Array[String],
+) -> Unit {
+  match node.shape {
+    @step_cad.Shape::ImportedStep(_) => names.push(node.name)
+    @step_cad.Shape::Union(union) =>
+      for child in union.nodes {
+        collect_imported_bodies(child, names)
+      }
+    @step_cad.Shape::Difference(difference) => {
+      collect_imported_bodies(difference.base, names)
+      for cutter in difference.cutters {
+        collect_imported_bodies(cutter, names)
+      }
+    }
+    _ => ()
+  }
+}
+
+///|
+/// Names of the bodies in `design` that are exact vendor STEP imports.
+fn imported_step_bodies(design : @step_cad.Design) -> Array[String] {
+  let names : Array[String] = []
+  for node in design.nodes() {
+    collect_imported_bodies(node, names)
+  }
+
+  //
+  names
+}
+
+///|
+/// True when `output` asks for a file the Blender exporter produces.
+///
+/// `--bpy` and `--blender` write the script itself; `--blend` runs the same
+/// exporter and then hands the script to the Blender CLI.
+fn wants_blender_export(output : OutputPaths) -> Bool {
+  output.bpy is Some(_) || output.blender is Some(_) || output.blend is Some(_)
+}
+
+///|
 /// cad_version_line stamps this repository's version, from `get_version()`,
 /// into every generated STEP HEADER. `gmlewis/step` writes the STEP text and
 /// contributes its own version and the exact command line; this line adds the
@@ -1007,6 +1054,126 @@ fn stdout_path(path : String?) -> String? {
 }
 
 ///|
+/// The directory that must exist before `path` can be written as a file.
+///
+/// `"."` when `path` has no separator, so a bare file name is always writable.
+fn path_parent(path : String) -> String {
+  match path.rev_find("/") {
+    Some(0) => "/"
+    Some(slash) => path[0:slash].to_owned()
+    None => "."
+  }
+}
+
+///|
+/// Every file output in `output` as `(flag, path)`, skipping stdout (`-`).
+///
+/// The flag names the option in the failure message, so a caller that passed
+/// several outputs learns which one was rejected.
+fn file_output_paths(output : OutputPaths) -> Array[(String, String)] {
+  let candidates : Array[(String, String?)] = [
+    ("-o", output.step),
+    ("--assembly", output.assembly),
+    ("--assembly-instanced", output.assembly_instanced),
+    ("--blend", output.blend),
+    ("--blender", output.blender),
+    ("--bom", output.bom),
+    ("--bpy", output.bpy),
+    ("--control", output.control),
+    ("--eval", output.eval),
+    ("--gltf", output.gltf),
+    ("--pins", output.pins),
+    ("--plan", output.plan),
+    ("--report", output.report),
+    ("--urdf", output.urdf),
+  ]
+  let paths : Array[(String, String)] = []
+  for candidate in candidates {
+    let (flag, path) = candidate
+    match path {
+      Some(path) => if path != "-" { paths.push((flag, path)) }
+      None => ()
+    }
+  }
+
+  //
+  paths
+}
+
+///|
+/// Every directory output in `output` as `(flag, directory)`.
+///
+/// These are created when missing; only an existing regular file at the path
+/// is an error.
+fn dir_output_paths(output : OutputPaths) -> Array[(String, String)] {
+  let candidates : Array[(String, String?)] = [
+    ("--bundle", output.bundle),
+    ("--package", output.build_package),
+    ("--posed-parts", output.posed_parts),
+    ("--print-parts", output.print_parts),
+  ]
+  let paths : Array[(String, String)] = []
+  for candidate in candidates {
+    let (flag, dir) = candidate
+    match dir {
+      Some(dir) => paths.push((flag, dir))
+      None => ()
+    }
+  }
+
+  //
+  paths
+}
+
+///|
+/// Reports `bad_output_path` unless every requested output can be created.
+///
+/// A missing parent directory used to surface as a bare
+/// `@fs.open(): "<path>": No such file or directory` from the writer: no
+/// `error:` prefix, no stable code, and nothing a script can branch on. This
+/// runs before anything is written, so a rejected path never leaves half a
+/// build package behind.
+async fn preflight_output_paths(output : OutputPaths) -> Unit {
+  for entry in file_output_paths(output) {
+    let (flag, path) = entry
+    let parent = path_parent(path)
+    let kind = @fs.kind(parent) catch { _ => @fs.FileKind::Unknown }
+    match kind {
+      @fs.FileKind::Directory => ()
+      @fs.FileKind::Unknown =>
+        report_failure(output.json_errors, EXIT_FAILURE, "bad_output_path", [
+          flag +
+          " " +
+          path +
+          ": parent directory '" +
+          parent +
+          "' does not exist (create it first)",
+        ])
+      _ =>
+        report_failure(output.json_errors, EXIT_FAILURE, "bad_output_path", [
+          flag +
+          " " +
+          path +
+          ": parent path '" +
+          parent +
+          "' is not a directory",
+        ])
+    }
+  }
+  for entry in dir_output_paths(output) {
+    let (flag, dir) = entry
+    let kind = @fs.kind(dir) catch { _ => @fs.FileKind::Unknown }
+    match kind {
+      @fs.FileKind::Directory | @fs.FileKind::Unknown => ()
+      _ =>
+        report_failure(output.json_errors, EXIT_FAILURE, "bad_output_path", [
+          flag + " " + dir + ": path exists and is not a directory",
+        ])
+    }
+  }
+}
+
+///|
 /// Loads the shared supplier catalog and overlays the example's own
 /// `supplier-links.txt` when one is present.
 ///
@@ -1295,6 +1462,7 @@ pub async fn write_output(
   joint_positions~ : Map[String, Double] = Map([]),
   example_dir~ : String = "",
 ) -> Unit {
+  preflight_output_paths(output)
   let assembly_cap = output.assembly_detail_level()
   let comp = if example_dir == "" {
     comp
@@ -1483,6 +1651,23 @@ pub async fn write_output(
   let design = raw_design.with_documentation(
     build_step_documentation(comp, raw_design.documentation),
   )
+  // The released Blender exporter aborts on an imported vendor STEP solid, so
+  // refuse the export here, before anything is written, and name the body.
+  if wants_blender_export(output) {
+    let imported = imported_step_bodies(design)
+    if !imported.is_empty() {
+      let bodies = if imported.length() == 1 {
+        "body '" + imported[0] + "' is an exact vendor STEP import"
+      } else {
+        "bodies '" + imported.join("', '") + "' are exact vendor STEP imports"
+      }
+      report_failure(output.json_errors, EXIT_FAILURE, "bad_export", [
+        "the Blender exporter cannot re-create imported STEP solids: " +
+        bodies +
+        "; export the STEP instead (-o, or --eval for an evaluated B-Rep) and import that file in Blender",
+      ])
+    }
+  }
   match output.step {
     Some(_) => design.write_step_file(stdout_path(output.step))
     None => ()

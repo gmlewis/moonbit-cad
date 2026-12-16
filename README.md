@@ -121,6 +121,10 @@ B-Rep file that any STEP viewer or CAD tool opens. Replace the body with
 `cylinder_mm`, `extruded_sketch_mm`, `imported_step`, or a component from
 `gmlewis/cad/components`, and attach parts under named mates to grow the model.
 
+Rather not type it out? Copy the [starter project](templates/starter/): the same
+registry dependency, a small project of its own with `--help`, `-o` and
+`--inspect-json`, and one file to edit.
+
 Next: the [getting-started tutorial](docs/getting-started.mbt.md) builds a
 two-part assembly with a mate and a revolute joint, then inspects a build
 package.

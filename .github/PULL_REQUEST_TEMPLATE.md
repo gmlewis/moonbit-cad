@@ -8,7 +8,6 @@
 
 ## Before creating this PR:
 
-- [ ] `./test-all.sh` passes: format, check, `moon info`, the MoonBit suite, the
-      documentation gates, and the Python harnesses.
+- [ ] `./test-all.sh` passes.
 - [ ] `CHANGELOG.md` has a line under `## [Unreleased]`.
-- [ ] The diff holds no generated artifacts (`_build/`, `target/`, `build/`, `_site/`).
+- [ ] The diff holds no generated artifacts.

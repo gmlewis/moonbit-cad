@@ -2,11 +2,13 @@
 
 All notable changes to this module are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
-Entries start with the most recent releases; older tags predate this file, and
-`scripts/doc_commands_test.py` fails if a tag newer than the oldest entry has no
-heading here.
+Entries start with the most recent releases.
 
 ## [Unreleased]
+
+### Added
+
+- A standalone `templates/starter/` project.
 
 ### Changed
 
