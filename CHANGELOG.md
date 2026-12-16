@@ -8,6 +8,8 @@ heading here.
 
 ## [Unreleased]
 
+## [0.2.69] - 2026-12-15
+
 ### Added
 
 - Tolerance stack-up: `Component::with_stack_chain` plus `Component::stack_up`
