@@ -96,12 +96,12 @@ pub(all) struct OutputPaths {
 /// The shared example CLI's contract is 0 for success, 1 for a failure, and 2
 /// for a usage error; `abort` is never used to report one, because it prints a
 /// `PanicError` and exits 134, which a caller cannot tell apart from a crash.
-const EXIT_FAILURE : Int32 = 1
+pub const EXIT_FAILURE : Int32 = 1
 
 ///|
 /// Process exit status for a usage error: an unknown flag, a bad value, or a
 /// missing argument.
-const EXIT_USAGE : Int32 = 2
+pub const EXIT_USAGE : Int32 = 2
 
 ///|
 /// Folds a possibly multi-line message into one line.
@@ -151,6 +151,17 @@ pub fn[T] report_failure(
     }
   }
   @env.exit(status)
+}
+
+///|
+/// True when `--json-errors` is on this process's command line.
+///
+/// `main` has the parsed flag in `OutputPaths`, but a shared builder several
+/// frames below it (the gearbox stage parser, a four-bar pose solver) has no
+/// `OutputPaths` to read. The flag only ever arrives on argv, so such a helper
+/// reads it there and still reports through the one-line JSON contract.
+pub fn json_errors_flag() -> Bool {
+  @env.args().contains("--json-errors")
 }
 
 ///|
@@ -1025,16 +1036,18 @@ pub async fn load_supplier_links(
 
 ///|
 /// Derives `explode-plan.json` for a build package from the declared
-/// `explode-offsets.json`. Returns false when the offsets are missing or
-/// invalid; callers decide whether that is fatal (the package build wants
-/// it to be).
-pub async fn derive_explode_plan(dir : String) -> Bool {
+/// `explode-offsets.json`, reporting a failure through the error contract.
+///
+/// The package build treats a missing or invalid plan as fatal, so this
+/// reports the reason as a `explode_check_failed` failure: one `error: …` line
+/// in prose, one `gmlewis/cad/error@1` line under `--json-errors`, exit 1.
+pub async fn derive_explode_plan(dir : String, json_errors : Bool) -> Unit {
   match explode_plan_problem(dir) {
-    Some(message) => {
-      @cli.eprintln("error: " + message)
-      false
-    }
-    None => true
+    Some(message) =>
+      report_failure(json_errors, EXIT_FAILURE, "explode_check_failed", [
+        message,
+      ])
+    None => ()
   }
 }
 

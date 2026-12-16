@@ -7,7 +7,19 @@
 # you do want cross-repo integration tests.
 if [ -f moon.work ]; then
   mv moon.work .moon.work.test-all
-  trap 'mv .moon.work.test-all moon.work' EXIT
+  # Restore on a normal exit and on the signals a terminal or CI sends. SIGKILL
+  # cannot be caught, so the next run repairs a leftover first.
+  restore_work_manifest() {
+    if [ -f .moon.work.test-all ]; then
+      mv .moon.work.test-all moon.work
+    fi
+  }
+  trap restore_work_manifest EXIT
+  trap 'restore_work_manifest; exit 130' INT
+  trap 'restore_work_manifest; exit 143' TERM
+elif [ -f .moon.work.test-all ]; then
+  # A previous run was killed hard; put the manifest back before testing.
+  mv .moon.work.test-all moon.work
 fi
 
 moon fmt

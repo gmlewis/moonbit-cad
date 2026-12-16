@@ -438,6 +438,117 @@ class ErrorContractTest(unittest.TestCase):
         self.assertIn('"bad_output_path"', text)
 
 
+ABORT_CALL_RE = re.compile(r"(?<![\w.])abort\(")
+
+# >>> abort allow-list (internal invariants only; staleness is checked)
+# (file, stripped source line) -> why a panic is the right answer here.
+ABORT_ALLOWLIST = {
+    (
+        "examples/14-krc-actuator/main.mbt",
+        "abort(",
+    ): "asserts that the ISO 4762 screw component has exactly one body; the component name and length are literals in this file",
+    (
+        "examples/14-krc-actuator/main.mbt",
+        'Err(_) => abort("error: invalid cycloidal disk parameters")',
+    ): "every cycloidal disk parameter is a literal in this file, so no flag can make the constructor reject them",
+    (
+        "examples/14-krc-actuator/main.mbt",
+        'abort("error: unknown KRC screw group " + name)',
+    ): "fastener-schedule typo guard; every screw_group() call passes a literal name from this file",
+}
+# <<< abort allow-list
+
+
+class AbortSiteTest(unittest.TestCase):
+    """No example CLI panics on a failure a user can reach (E2.4).
+
+    `abort` prints a `PanicError` trace and exits 134, which a script cannot
+    tell apart from a crash, so every user-facing failure goes through
+    `@common.report_failure` instead. The allow-list above keeps the few
+    internal assertions that are cheaper to state as a panic, and an entry that
+    no longer matches a live `abort(` fails this test rather than lingering.
+    """
+
+    def _abort_sites(self):
+        for path in sorted((REPO / "examples").rglob("*.mbt")):
+            rel = path.relative_to(REPO).as_posix()
+            text = path.read_text(encoding="utf-8")
+            for number, line in enumerate(text.splitlines(), 1):
+                if ABORT_CALL_RE.search(line):
+                    yield rel, number, line.strip()
+
+    def test_example_clis_do_not_abort_outside_the_allow_list(self):
+        problems, used = [], set()
+        for rel, number, code in self._abort_sites():
+            key = (rel, code)
+            if key in ABORT_ALLOWLIST:
+                used.add(key)
+                continue
+            problems.append(
+                f"{rel}:{number}: {code} is a panic; report it through "
+                "@common.report_failure (see AGENTS.md, 'Error and exit-code "
+                "contract') or add it to ABORT_ALLOWLIST with a reason"
+            )
+        for key in sorted(set(ABORT_ALLOWLIST) - used):
+            problems.append(
+                f"{key[0]}: allow-list entry {key[1]!r} is stale; no such "
+                f"abort( is left, so drop it ({ABORT_ALLOWLIST[key]})"
+            )
+        self.assertEqual(problems, [], "\n".join(problems))
+
+
+class ConvertedFailureTest(unittest.TestCase):
+    """Flag validation that used to panic now reports the documented contract."""
+
+    def _run(self, example, *args):
+        return subprocess.run(
+            ["moon", "run", example, "--", *args],
+            capture_output=True,
+            text=True,
+            cwd=str(REPO),
+        )
+
+    @staticmethod
+    def _error_lines(stderr):
+        return [line for line in stderr.splitlines() if line.startswith("error: ")]
+
+    def test_unknown_motor_is_one_usage_error_line(self):
+        out = self._run(ERROR_EXAMPLE, "--motor", "stepper")
+        self.assertEqual(out.returncode, 2, out.stderr[-2000:])
+        self.assertNotIn("PanicError", out.stderr)
+        errors = self._error_lines(out.stderr)
+        self.assertEqual(len(errors), 1, out.stderr)
+        self.assertIn("--motor", errors[0])
+
+    def test_unknown_preset_reports_invalid_value_as_json(self):
+        out = self._run(
+            ERROR_EXAMPLE,
+            "--motor",
+            "exposed",
+            "--preset",
+            "no_such_motor",
+            "--json-errors",
+        )
+        self.assertEqual(out.returncode, 2, out.stderr[-2000:])
+        self.assertNotIn("PanicError", out.stderr)
+        lines = [line for line in out.stderr.splitlines() if line.strip()]
+        self.assertEqual(len(lines), 1, out.stderr)
+        record = json.loads(lines[0])
+        self.assertEqual(record["schema"], ERROR_SCHEMA)
+        self.assertEqual(record["code"], "invalid_value")
+        self.assertIn("no_such_motor", record["message"])
+
+    def test_gearbox_stage_count_and_type_are_usage_errors(self):
+        for args in (
+            ("--numStages", "0"),
+            ("--stageTypes", "bogus"),
+        ):
+            out = self._run("examples/01-motorized-wheel/cmd", *args)
+            self.assertEqual(out.returncode, 2, (args, out.stderr[-2000:]))
+            self.assertNotIn("PanicError", out.stderr)
+            self.assertEqual(len(self._error_lines(out.stderr)), 1, out.stderr)
+
+
 def markdown_section(text, heading):
     """Body of a level-two `heading` line, up to the next level-two heading."""
     lines = text.splitlines()
@@ -475,21 +586,209 @@ def documented_shared_flags():
     return readme_flags | set(LONG_FLAG_RE.findall(table))
 
 
+def cli_long_flags(example):
+    """Every long option the real binary prints in `--help`, parsed not listed.
+
+    Reading the flags from `moon run <example> -- --help` keeps this honest: a
+    flag someone adds to `with_output_args` without a test shows up here.
+    """
+    out = subprocess.run(
+        ["moon", "run", example, "--", "--help"],
+        capture_output=True,
+        text=True,
+        cwd=str(REPO),
+    )
+    if out.returncode != 0:
+        raise AssertionError(out.stderr[-3000:])
+    return set(LONG_FLAG_RE.findall(out.stdout))
+
+
+def declared_output_flags():
+    """The flags `with_output_args` declares, read from where they live."""
+    text = (REPO / "examples" / "common" / "output.mbt").read_text(
+        encoding="utf-8"
+    )
+    start = text.index("pub fn with_output_args")
+    end = text.index("\n}\n", start)
+    return {"--" + name for name in re.findall(r'spec\.set\(\s*"([^"]+)"',
+                                               text[start:end])}
+
+
+# >>> shared-flag exemptions (not evidence of coverage: this block is removed
+# from the corpus before searching, so a flag named only here stays uncovered)
+# long option name without the leading "--" -> why no test names it.
+SHARED_FLAG_EXEMPTIONS = {
+    # Writers and checks that need real geometry, OCCT, or Blender: the
+    # example build matrix (./build-part.sh, ./run-example.sh) runs them.
+    "bundle": "./build-part.sh writes the ROS 2 bundle; its meshes need OCCT",
+    "print-parts": "baking a part needs scripts/csg_eval.py and OCCT, so only ./build-part.sh runs it",
+    "posed-parts": "scripts/design-check generates posed parts for its interference pass",
+    "eval": "the OCCT boolean evaluation needs python3 + OCP; only the build matrix runs it",
+    "bpy": "the step library's Blender writer panics on a design with imported STEP solids",
+    "blender": "alias of the bpy writer, so it inherits the same step-library panic",
+    "blend": "needs the Blender CLI, which the test environment does not provide",
+    "process": "./build-part.sh passes it for the printable package builds",
+    "bedSize": "used by the bed-fit check inside a package build, which this harness does not run",
+    "threads": "the README pins the override; the threaded writer is covered by MoonBit gear tests",
+    "validate-meshes": "needs --bundle plus an OCCT mesh check, which scripts/validate-step owns",
+    "check-explode": "every generated package goes through it in ./build-part.sh",
+    "no-check-explode": "the default it clears is pinned by test_package_builds_validate_explode_plans_by_default",
+    # Design checks: scripts/design-check drives each of them on a component.
+    "audit": "run by `moon run scripts/design-check`, the MoonBit front end for the check",
+    "audit-filter": "run by `moon run scripts/design-check`, the MoonBit front end for the check",
+    "holes": "run by `moon run scripts/design-check`, the MoonBit front end for the check",
+    "min-wall": "run by `moon run scripts/design-check`, the MoonBit front end for the check",
+    "fit": "run by `moon run scripts/design-check`, which shells out to scripts/check_interferences.py",
+    "fit-near": "run by `moon run scripts/design-check`, the MoonBit front end for the check",
+    "fit-radius": "run by `moon run scripts/design-check`, the MoonBit front end for the check",
+}
+# <<< shared-flag exemptions
+
+
+IGNORED_BUILD_DIRS = {"_build", "_site", "target", "node_modules", ".git"}
+
+
+def test_corpus_text(path):
+    """A test file's text, minus its own shared-flag exemption block."""
+    text = path.read_text(encoding="utf-8")
+    begin = text.find("# >>> shared-flag exemptions")
+    if begin < 0:
+        return text
+    end = text.find("# <<< shared-flag exemptions", begin)
+    if end < begin:
+        raise AssertionError(f"{path}: unterminated shared-flag exemption block")
+    return text[:begin] + text[end + len("# <<< shared-flag exemptions"):]
+
+
+def test_files():
+    """Every file a test gate runs: the Python harnesses and MoonBit tests.
+
+    A MoonBit `*_test.mbt` is a test just as much as a Python `*_test.py` is,
+    and `./test-all.sh` runs both. Build caches are skipped so a stale copy of
+    a source file cannot count as evidence that a flag is exercised.
+    """
+    files = []
+    for pattern in ("*_test.py", "*_test.mbt", "*_wbtest.mbt"):
+        for path in REPO.rglob(pattern):
+            if IGNORED_BUILD_DIRS & set(path.relative_to(REPO).parts):
+                continue
+            files.append(path)
+    return sorted(files)
+
+
+class SharedFlagCoverageTest(unittest.TestCase):
+    """Every shared flag is named by a test, or exempted with a reason.
+
+    `SharedFlagInventoryTest` checks doc to CLI. This is the other direction,
+    which is the one that rots quietly: a flag stays in `--help` and in the
+    README while nothing exercises it. The shared flags come from
+    `with_output_args` rather than a list here, and are cross-checked against
+    what `--help` really prints.
+    """
+
+    EXAMPLE = "examples/02-planetary-actuator"
+
+    def test_every_shared_flag_is_exercised_or_exempted(self):
+        shared = declared_output_flags()
+        self.assertGreaterEqual(len(shared), 30, sorted(shared))
+        available = cli_long_flags(self.EXAMPLE)
+        self.assertEqual(
+            sorted(shared - available),
+            [],
+            "declared by with_output_args but missing from `moon run "
+            f"{self.EXAMPLE} -- --help`",
+        )
+        corpus = "\n".join(test_corpus_text(path) for path in test_files())
+        exercised, exempted, uncovered = [], [], []
+        for flag in sorted(shared):
+            if re.search(rf"(?<![\w-]){re.escape(flag)}(?![\w-])", corpus):
+                exercised.append(flag)
+            elif SHARED_FLAG_EXEMPTIONS.get(flag[2:]):
+                exempted.append(flag)
+            else:
+                uncovered.append(flag)
+        stale = sorted(
+            set(SHARED_FLAG_EXEMPTIONS) - {flag[2:] for flag in exempted}
+        )
+        problems = []
+        if uncovered:
+            problems.append(
+                "shared flags no test names; add a test that exercises the "
+                "flag, or an entry in SHARED_FLAG_EXEMPTIONS with a one-line "
+                "reason:\n" + "\n".join(f"  {flag}" for flag in uncovered)
+            )
+        if stale:
+            problems.append(
+                "stale SHARED_FLAG_EXEMPTIONS entries: a test now names the "
+                "flag, or it is no longer shared, so drop the entry:\n"
+                + "\n".join(
+                    f"  --{name}: {SHARED_FLAG_EXEMPTIONS[name]}"
+                    for name in stale
+                )
+            )
+        self.assertEqual(
+            problems,
+            [],
+            "\n".join(problems)
+            + f"\n({len(exercised)} exercised, {len(exempted)} exempted of "
+            f"{len(shared)} shared flags)",
+        )
+
+
+class SharedWriterFlagTest(unittest.TestCase):
+    """Each writer flag writes the file it promises, from one build.
+
+    This is the cheap end of the shared-flag inventory, and it keeps those
+    flags named by a test instead of by an exemption. One invocation, because
+    building example 02 again per flag would be wasteful.
+    """
+
+    DIR = Path("/tmp/cad-dev-ux-writers")
+
+    def test_writer_flags_write_their_files(self):
+        import shutil
+
+        if self.DIR.exists():
+            shutil.rmtree(self.DIR)
+        self.DIR.mkdir(parents=True)
+        targets = {
+            "--assembly": "assembly.step",
+            "--assembly-instanced": "assembly-instanced.step",
+            "--bom": "bom.csv",
+            "--control": "control.yaml",
+            "--gltf": "assembly.gltf",
+            "--pins": "pins.csv",
+            "--plan": "plan.csv",
+            "--report": "report.txt",
+            "--urdf": "robot.urdf",
+        }
+        args = ["--analyze", "--collisions"]
+        for flag, name in targets.items():
+            args += [flag, str(self.DIR / name)]
+        out = subprocess.run(
+            ["moon", "run", ERROR_EXAMPLE, "--", *args],
+            capture_output=True,
+            text=True,
+            cwd=str(REPO),
+        )
+        self.assertEqual(out.returncode, 0, out.stderr[-4000:])
+        self.assertIn("Robot analysis:", out.stdout)
+        missing = [
+            name for name in targets.values() if not (self.DIR / name).is_file()
+        ]
+        self.assertEqual(
+            missing, [], f"exit 0 but these flags wrote nothing: {missing}"
+        )
+
+
 class SharedFlagInventoryTest(unittest.TestCase):
     """The flags the docs promise must exist in the real example CLI."""
 
     EXAMPLE = "examples/02-planetary-actuator"
 
     def _cli_flags(self):
-        out = subprocess.run(
-            ["moon", "run", self.EXAMPLE, "--", "--help"],
-            capture_output=True,
-            text=True,
-            cwd=str(REPO),
-        )
-        self.assertEqual(out.returncode, 0, out.stderr[-3000:])
-        flags = set(LONG_FLAG_RE.findall(out.stdout))
-        self.assertGreater(len(flags), 20, out.stdout[:2000])
+        flags = cli_long_flags(self.EXAMPLE)
+        self.assertGreater(len(flags), 20, sorted(flags))
         return flags
 
     def test_docs_and_cli_agree_on_the_shared_flags(self):

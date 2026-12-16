@@ -233,17 +233,31 @@ prints exactly one line:
 `{"schema":"gmlewis/cad/error@1","code":"<code>","message":"<one line>"}`
 
 The stable codes are `unknown_flag`, `usage_error`, `invalid_value`,
-`bad_output_path`, `design_check_failed`, `step_validation_failed`,
-`urdf_validation_failed`, `no_rl_task`, `explode_check_failed`, and
-`chamfer_failed`. Branch on `code`, never on the message text; the message is
-one line and may be reworded. Examples call `@common.parse_args` rather than
-`@cli.parse`: `@cli.parse` panics on a usage error, while `parse_args` detects
-an undeclared flag and reports every usage error as exit 2.
+`bad_output_path`, `input_read_failed`, `part_build_failed`,
+`assembly_failed`, `design_check_failed`, `step_validation_failed`,
+`urdf_validation_failed`, `no_rl_task`, `explode_failed`,
+`explode_check_failed`, and `chamfer_failed`. Branch on `code`, never on the
+message text; the message is one line and may be reworded. Examples call
+`@common.parse_args` rather than `@cli.parse`: `@cli.parse` panics on a usage
+error, while `parse_args` detects an undeclared flag and reports every usage
+error as exit 2.
 
-The contract currently covers `examples/common/output.mbt`. Parameter
-validation written inside one example (`examples/*/main.mbt`) and the gearbox
-CLI (`examples/common/gearbox-cli.mbt`) still use `eprintln` + `abort`, so
-those sites exit 134; converting them per flag is E2.4 work.
+The contract covers every example entry point: the shared writer
+(`examples/common/output.mbt`), the gearbox CLI
+(`examples/common/gearbox-cli.mbt`), and each example's own flag validation in
+`examples/*/main.mbt`. Exit 2 marks a failure the command line caused (a bad
+flag value or combination, a pose that cannot be assembled, a rejected gear
+parameter); exit 1 marks a design, validation, I/O, or explode-plan failure.
+A shared helper several frames below `main` has no `OutputPaths` to read, so
+it takes the flag from `@common.json_errors_flag()` instead of threading it
+through every signature.
+
+`scripts/dev_ux_test.py` walks `examples/**/*.mbt` and fails on any `abort(`
+that is not in its allow-list, and fails on an allow-list entry that no longer
+matches anything. A new panic site therefore cannot slip back in. The
+allow-list is for internal invariants only, such as a lookup whose argument is
+a literal in the same file; a failure a flag can reach is a `report_failure`
+with the status above.
 
 ### Agent execution rules
 
@@ -382,8 +396,8 @@ generated artifacts are disposable.
 - `moon doc` builds a static site from `///` doc comments into
   `_build/doc/<module>/` (one HTML page per source file plus a sidebar and a
   copy of `README.md`). It **never fails** on missing docs, so coverage is
-  enforced separately: `moon run scripts/check-doc-coverage --all` must
-  print 0 problems. Serve the site locally with `moon doc --serve` (e.g.
+  enforced separately: `moon run scripts/check-doc-coverage --all` must print
+  `doc coverage: OK`. Serve the site locally with `moon doc --serve` (e.g.
   `moon doc --serve --bind 127.0.0.1 --port 3000`) and open the printed URL.
 - `moon ide doc` is the fastest way to inspect API docs from a terminal:
   ```
@@ -410,7 +424,12 @@ generated artifacts are disposable.
 
 ## Error Handling
 
-- **CLI/Main**: Never use `println` for errors. Use `@cli.eprintln("msg")` followed by `abort("")` to ensure non-zero exit codes and proper short-circuiting in shell chains (`&&`).
+- **CLI/Main**: Never use `println` for errors. Report a user-facing failure
+  through `@common.report_failure(json_errors, status, code, [msg])`: exit 1 for
+  a design, validation, or I/O failure and 2 for a usage error, so the exit
+  code and the `--json-errors` line stay documented. `@cli.eprintln` plus
+  `abort("")` is only for an internal invariant a flag cannot reach, and every
+  such site belongs in the allow-list in `scripts/dev_ux_test.py`.
 - **Library**: Use `Result` or `raise` for internal logic errors.
 
 ## Geometry Pitfalls (`@step_cad.SceneNode` Transform Order)

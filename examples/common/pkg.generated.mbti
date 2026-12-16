@@ -7,15 +7,19 @@ import {
 }
 
 // Values
+pub const EXIT_FAILURE : Int32 = 1
+
+pub const EXIT_USAGE : Int32 = 2
+
 pub async fn apply_bottom_chamfer(String, chamfer_mm? : Double) -> Unit
 
 pub async fn build_gearbox_component(GearboxConfig, detail? : @gmlewis/step/components/common.DetailLevel) -> (@gmlewis/cad.Component, Array[@components.MotorizedStageSpec], String, String)
 
 pub fn check_component_first_layers(@gmlewis/cad.Component) -> Array[String]
 
-pub fn[T] cli_or_abort(Result[T, String]) -> T
+pub fn[T] cli_or_exit(Result[T, String]) -> T
 
-pub async fn derive_explode_plan(String) -> Bool
+pub async fn derive_explode_plan(String, Bool) -> Unit
 
 pub fn error_line_json(String, String) -> String
 
@@ -28,6 +32,8 @@ pub fn find_z0_sharp_corners(String, @gmlewis/step/cad.Design) -> Array[String]
 pub fn gearbox_explode_offsets(@gmlewis/step/cad.Design) -> @gmlewis/cad.ExplodeOffsets
 
 pub fn gearbox_exploded_design(@gmlewis/step/cad.Design, name~ : String) -> @gmlewis/step/cad.Design
+
+pub fn json_errors_flag() -> Bool
 
 pub async fn load_supplier_links(String) -> Array[@gmlewis/cad.SupplierLink]
 

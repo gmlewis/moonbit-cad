@@ -273,7 +273,13 @@ pub fn solve_four_bar(
 ) -> @mechanisms.FourBarSolution {
   match @mechanisms.solve_four_bar(wbr_four_bar_params(params), hip_deg) {
     Ok(solution) => solution
-    Err(error) => abort("4-bar linkage: " + error.message())
+    Err(error) =>
+      @common.report_failure(
+        @common.json_errors_flag(),
+        @common.EXIT_USAGE,
+        "invalid_value",
+        ["4-bar linkage: " + error.message()],
+      )
   }
 }
 
@@ -562,7 +568,13 @@ fn wbr_actuator_dims(params : WbrParams) -> WbrActuatorDims {
       planet_teeth=params.planet_teeth,
     ) {
     Ok(p) => p
-    Err(e) => abort("invalid WBR planetary params: " + e.message())
+    Err(e) =>
+      @common.report_failure(
+        @common.json_errors_flag(),
+        @common.EXIT_USAGE,
+        "part_build_failed",
+        ["invalid WBR planetary params: " + e.message()],
+      )
   }
   let trial_layout = @step_planetary.herringbone_planetary_layout(trial)
   let base_r = trial_layout.ring_outer_radius_mm - 6.0
@@ -591,7 +603,13 @@ fn wbr_actuator_dims(params : WbrParams) -> WbrActuatorDims {
       planet_teeth=params.planet_teeth,
     ) {
     Ok(p) => p
-    Err(e) => abort("invalid WBR planetary params: " + e.message())
+    Err(e) =>
+      @common.report_failure(
+        @common.json_errors_flag(),
+        @common.EXIT_USAGE,
+        "part_build_failed",
+        ["invalid WBR planetary params: " + e.message()],
+      )
   }
   let layout = @step_planetary.herringbone_planetary_layout(step_params)
   let motor_z0 = 4.0
@@ -625,7 +643,13 @@ pub fn build_planetary_cartridge(params : WbrParams) -> @cad.Component {
   let step_gb = match
     @step_planetary.herringbone_planetary_gearbox(dims.step_params) {
     Ok(c) => c
-    Err(e) => abort("planetary cartridge build failed: " + e.message())
+    Err(e) =>
+      @common.report_failure(
+        @common.json_errors_flag(),
+        @common.EXIT_USAGE,
+        "part_build_failed",
+        ["planetary cartridge build failed: " + e.message()],
+      )
   }
   let part = wbr_printed(
     "WBR-GEAR-CARTRIDGE",
@@ -1072,7 +1096,13 @@ pub fn build_wbr(
   let gb_step = match
     @step_planetary.herringbone_planetary_gearbox(dims.step_params) {
     Ok(c) => c
-    Err(e) => abort("WBR planetary build failed: " + e.message())
+    Err(e) =>
+      @common.report_failure(
+        @common.json_errors_flag(),
+        @common.EXIT_USAGE,
+        "part_build_failed",
+        ["WBR planetary build failed: " + e.message()],
+      )
   }
   let (ax, az, cx, cz) = wbr_chassis_pivots(params)
   let bw = params.body_width_mm

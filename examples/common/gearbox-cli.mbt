@@ -187,8 +187,9 @@ async fn build_gearbox_component_with_cache(
   bool_cache : Map[String, @step_cad.ImportedStep],
 ) -> (@cad.Component, Array[@components.MotorizedStageSpec], String, String) {
   if config.num_stages < 1 {
-    @cli.eprintln("error: --numStages must be at least 1")
-    abort("")
+    report_failure(json_errors_flag(), EXIT_USAGE, "invalid_value", [
+      "--numStages must be at least 1",
+    ])
   }
   let stage_count = config.num_stages
   let motor_source = config.motor_source
@@ -199,57 +200,57 @@ async fn build_gearbox_component_with_cache(
   } else {
     "5010_360kv"
   }
-  let modules = cli_or_abort(
+  let modules = cli_or_exit(
     @cad.parse_double_list(config.modules, stage_count, "module"),
   )
-  let sun_teeth = cli_or_abort(
+  let sun_teeth = cli_or_exit(
     @cad.parse_int_list(config.sun_teeth, stage_count, "sunTeeth"),
   )
-  let planet_teeth = cli_or_abort(
+  let planet_teeth = cli_or_exit(
     @cad.parse_int_list(config.planet_teeth, stage_count, "planetTeeth"),
   )
-  let planet_counts = cli_or_abort(
+  let planet_counts = cli_or_exit(
     @cad.parse_int_list(config.num_planets, stage_count, "numPlanets"),
   )
-  let gear_lengths = cli_or_abort(
+  let gear_lengths = cli_or_exit(
     @cad.parse_double_list(config.gear_lengths, stage_count, "gearLength"),
   )
-  let elbows = cli_or_abort(
+  let elbows = cli_or_exit(
     @cad.parse_int_list(config.num_elbows, stage_count, "numElbows"),
   )
-  let bearings = cli_or_abort(
+  let bearings = cli_or_exit(
     @cad.parse_string_list(config.planet_bearings, stage_count, "planetBearing"),
   )
-  let stage_types = cli_or_abort(
+  let stage_types = cli_or_exit(
     @cad.parse_string_list(config.stage_types, stage_count, "stageTypes"),
   )
-  let cyc_lobes = cli_or_abort(
+  let cyc_lobes = cli_or_exit(
     @cad.parse_int_list(config.cycloid_lobes, stage_count, "cycloidLobes"),
   )
-  let cyc_disks = cli_or_abort(
+  let cyc_disks = cli_or_exit(
     @cad.parse_int_list(config.cycloid_disks, stage_count, "cycloidDisks"),
   )
-  let cyc_radii = cli_or_abort(
+  let cyc_radii = cli_or_exit(
     @cad.parse_double_list(config.cycloid_radius, stage_count, "cycloidRadius"),
   )
-  let cyc_eccs = cli_or_abort(
+  let cyc_eccs = cli_or_exit(
     @cad.parse_double_list(
       config.cycloid_eccentricity,
       stage_count,
       "cycloidEccentricity",
     ),
   )
-  let harm_teeth = cli_or_abort(
+  let harm_teeth = cli_or_exit(
     @cad.parse_int_list(config.harmonic_teeth, stage_count, "harmonicTeeth"),
   )
-  let harm_mods = cli_or_abort(
+  let harm_mods = cli_or_exit(
     @cad.parse_double_list(
       config.harmonic_module,
       stage_count,
       "harmonicModule",
     ),
   )
-  let harm_cups = cli_or_abort(
+  let harm_cups = cli_or_exit(
     @cad.parse_double_list(
       config.harmonic_cup_length,
       stage_count,
@@ -317,18 +318,16 @@ async fn build_gearbox_component_with_cache(
         ),
       )
     } else {
-      @cli.eprintln(
-        "error: unknown --stageTypes value '\{stage_types[i]}' for stage \{i + 1}; expected planetary, cycloidal, harmonic, stepped, wolfrom, or flat-harmonic",
-      )
-      abort("")
+      report_failure(json_errors_flag(), EXIT_USAGE, "invalid_value", [
+        "unknown --stageTypes value '\{stage_types[i]}' for stage \{i + 1}; expected planetary, cycloidal, harmonic, stepped, wolfrom, or flat-harmonic",
+      ])
     }
   }
   let include_tire = !config.no_tire
   if include_tire && config.no_output_hub {
-    @cli.eprintln(
-      "error: the tire needs the output hub for the printed tire mount's three M4 screws; drop --noOutputHub",
-    )
-    abort("")
+    report_failure(json_errors_flag(), EXIT_USAGE, "invalid_value", [
+      "the tire needs the output hub for the printed tire mount's three M4 screws; drop --noOutputHub",
+    ])
   }
   let tire_spec = @step_motion.tire_spec()
   let mount_spec = @step_motion.tire_mount_spec()
@@ -338,12 +337,11 @@ async fn build_gearbox_component_with_cache(
     ).bore_mm
   if include_tire &&
     (output_shaft_diam - tire_spec.hub_bore_diameter_mm).abs() > 0.2 {
-    @cli.eprintln(
-      "error: the tire's " +
+    report_failure(json_errors_flag(), EXIT_USAGE, "invalid_value", [
+      "the tire's " +
       tire_spec.hub_bore_diameter_mm.to_string() +
       " mm hub bore needs an output shaft of the same diameter; use an output bearing with that bore",
-    )
-    abort("")
+    ])
   }
   let output_free = if include_tire {
     0.0
@@ -408,10 +406,10 @@ async fn build_gearbox_component_with_cache(
     )
     let tire_step = match @step_motion.measured_tire() {
       Ok(comp) => comp
-      Err(_) => {
-        @cli.eprintln("error: could not build the tier-1 tire envelope")
-        abort("")
-      }
+      Err(_) =>
+        report_failure(json_errors_flag(), EXIT_FAILURE, "part_build_failed", [
+          "could not build the tier-1 tire envelope",
+        ])
     }
     let tire = prefix_body_names(
       @cad.Component::from_step_component(
@@ -470,10 +468,10 @@ async fn build_gearbox_component_with_cache(
     )
     let mount_step = match @step_motion.measured_tire_mount() {
       Ok(comp) => comp
-      Err(_) => {
-        @cli.eprintln("error: could not build the printed tire mount")
-        abort("")
-      }
+      Err(_) =>
+        report_failure(json_errors_flag(), EXIT_FAILURE, "part_build_failed", [
+          "could not build the printed tire mount",
+        ])
     }
     let nominal_mount = @cad.Component::from_step_component(
       "tire_mount",
@@ -499,10 +497,10 @@ async fn build_gearbox_component_with_cache(
   }
   let board_path = "components/vendor/20240305-moteus-c1-r1_2.step"
   let board_text = @fs.read_file(board_path).text() catch {
-    _ => {
-      @cli.eprintln("error: cannot read " + board_path)
-      abort("")
-    }
+    _ =>
+      report_failure(json_errors_flag(), EXIT_FAILURE, "input_read_failed", [
+        "cannot read " + board_path,
+      ])
   }
   assembly = assembly.attach_to(
     config.gearbox_name + "_motor_stator",
@@ -784,16 +782,18 @@ pub async fn run_gearbox_cli(defaults : GearboxConfig) -> Unit {
         )
         // The exploded view is written after the shared writer returns, so
         // derive the plan here, once the declared offsets exist.
-        if !derive_explode_plan(dir) {
-          abort("")
-        }
+        derive_explode_plan(dir, json_errors_flag())
         if output.check_explode {
           let code = @process.run("moon", [
             "run", "scripts/check-explode", "--", dir,
           ])
           if code != 0 {
-            @cli.eprintln("error: explode plan validation failed")
-            abort("")
+            report_failure(
+              json_errors_flag(),
+              EXIT_FAILURE,
+              "explode_check_failed",
+              ["explode plan validation failed"],
+            )
           }
         }
       }

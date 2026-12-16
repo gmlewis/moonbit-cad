@@ -3,11 +3,16 @@
 /// examples (`01-motorized-wheel`, `03-hip-joint`, `04-knee-joint`).
 
 ///|
-/// Unwraps a shared CLI/parser `Result`, aborting with a clean message on error.
-pub fn[T] cli_or_abort(result : Result[T, String]) -> T {
+/// Unwraps a shared CLI/parser `Result`, reporting a usage error on error.
+///
+/// The parser rejects a bad list ("--module expects 1 value per stage"); that
+/// is a bad flag value, so it exits 2 with `invalid_value` through
+/// `report_failure` instead of panicking with a `PanicError` trace.
+pub fn[T] cli_or_exit(result : Result[T, String]) -> T {
   match result {
     Ok(value) => value
-    Err(message) => abort("error: " + message)
+    Err(message) =>
+      report_failure(json_errors_flag(), EXIT_USAGE, "invalid_value", [message])
   }
 }
 

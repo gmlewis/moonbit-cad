@@ -179,7 +179,13 @@ fn exploded_design(
   name~ : String,
 ) -> @step_cad.Design {
   let applied = planetary_explode_stack().apply(design) catch {
-    @cad.ExplodeError(msg) => abort(msg)
+    @cad.ExplodeError(msg) =>
+      @common.report_failure(
+        @common.json_errors_flag(),
+        @common.EXIT_FAILURE,
+        "explode_failed",
+        [msg],
+      )
   }
   let mut out = @step_cad.Design::new(
     name~,
@@ -250,10 +256,12 @@ async fn main {
   let explode = args.flag("explode")
   let motor_kind = args.string_opt("motor").unwrap_or("bldc")
   if motor_kind != "bldc" && motor_kind != "exposed" {
-    @cli.eprintln(
-      "error: --motor must be 'bldc' or 'exposed'; NEMA stepper support was removed",
+    @common.report_failure(
+      output.json_errors,
+      @common.EXIT_USAGE,
+      "invalid_value",
+      ["--motor must be 'bldc' or 'exposed'; NEMA stepper support was removed"],
     )
-    abort("")
   }
   let preset = args.string_opt("preset").unwrap_or("a12_8318_100kv")
   let is_a12 = preset == "a12_8318_100kv" || preset == "a12"
@@ -275,9 +283,14 @@ async fn main {
     let p = match @components.bldc_preset(preset) {
       Some(p) => p
       None =>
-        abort(
-          "unknown BLDC preset '\{preset}'; choose one of " +
-          @components.bldc_preset_names().join(", "),
+        @common.report_failure(
+          output.json_errors,
+          @common.EXIT_USAGE,
+          "invalid_value",
+          [
+            "unknown BLDC preset '\{preset}'; choose one of " +
+            @components.bldc_preset_names().join(", "),
+          ],
         )
     }
     let sun_bore = if is_a12 { 4.5 } else { p.shaft_diameter_mm + 0.2 }
@@ -450,16 +463,22 @@ async fn main {
     // Vendored at components/vendor/20240305-moteus-c1-r1_2.step.
     let board_path = "components/vendor/20240305-moteus-c1-r1_2.step"
     let board_data = @fs.read_file(board_path) catch {
-      _ => {
-        @cli.eprintln("error: cannot read " + board_path)
-        abort("")
-      }
+      _ =>
+        @common.report_failure(
+          output.json_errors,
+          @common.EXIT_FAILURE,
+          "input_read_failed",
+          ["cannot read " + board_path],
+        )
     }
     let board_text = board_data.text() catch {
-      _ => {
-        @cli.eprintln("error: cannot decode " + board_path + " as text")
-        abort("")
-      }
+      _ =>
+        @common.report_failure(
+          output.json_errors,
+          @common.EXIT_FAILURE,
+          "input_read_failed",
+          ["cannot decode " + board_path + " as text"],
+        )
     }
     let rear_plate_z = match act.get_mate("housing_bolt_0") {
       Some(mate) => mate.placement.apply_point((0.0, 0.0, 0.0)).2
@@ -605,10 +624,13 @@ async fn main {
     }
     let sensor_mount = match act.get_mate("sensor_mount") {
       Some(mate) => mate
-      None => {
-        @cli.eprintln("error: actuator has no sensor_mount mate")
-        abort("")
-      }
+      None =>
+        @common.report_failure(
+          output.json_errors,
+          @common.EXIT_FAILURE,
+          "assembly_failed",
+          ["actuator has no sensor_mount mate"],
+        )
     }
     board = board.add_mate({ ..sensor_mount, name: "mount", })
     let mut assembly = act.attach(
@@ -983,22 +1005,30 @@ async fn main {
     match output.build_package {
       Some(dir) => {
         let declared = stack.to_offsets(design) catch {
-          @cad.ExplodeError(msg) => abort(msg)
+          @cad.ExplodeError(msg) =>
+            @common.report_failure(
+              output.json_errors,
+              @common.EXIT_FAILURE,
+              "explode_failed",
+              [msg],
+            )
         }
         @step_cad.write_text_file(
           declared.to_json(),
           Some(dir + "/explode-offsets.json"),
         )
-        if !@common.derive_explode_plan(dir) {
-          abort("")
-        }
+        @common.derive_explode_plan(dir, output.json_errors)
         if output.check_explode {
           let code = @process.run("moon", [
             "run", "scripts/check-explode", "--", dir,
           ])
           if code != 0 {
-            @cli.eprintln("error: explode plan validation failed")
-            abort("")
+            @common.report_failure(
+              output.json_errors,
+              @common.EXIT_FAILURE,
+              "explode_check_failed",
+              ["explode plan validation failed"],
+            )
           }
         }
       }

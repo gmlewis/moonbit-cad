@@ -293,7 +293,12 @@ pub fn solve_fox_leg(
   match @mechanisms.solve_four_bar(params.four_bar_params(), hip_deg) {
     Ok(sol) => sol
     Err(e) =>
-      abort("FOX_BOT four-bar failed at hipDeg=\{hip_deg}: " + e.message())
+      @common.report_failure(
+        @common.json_errors_flag(),
+        @common.EXIT_USAGE,
+        "invalid_value",
+        ["FOX_BOT four-bar failed at hipDeg=\{hip_deg}: " + e.message()],
+      )
   }
 }
 
@@ -1229,7 +1234,13 @@ fn build_fox_wheel(
   )
   let tire_step = match @step_motion.measured_tire() {
     Ok(c) => c
-    Err(_) => abort("failed to build @step_motion.measured_tire()")
+    Err(_) =>
+      @common.report_failure(
+        @common.json_errors_flag(),
+        @common.EXIT_FAILURE,
+        "part_build_failed",
+        ["failed to build @step_motion.measured_tire()"],
+      )
   }
   let mut tire_comp = fox_prefix_bodies(
     @cad.Component::from_step_component(
@@ -1290,7 +1301,13 @@ fn build_fox_wheel(
   )
   let mount_step = match @step_motion.measured_tire_mount() {
     Ok(c) => c
-    Err(_) => abort("failed to build @step_motion.measured_tire_mount()")
+    Err(_) =>
+      @common.report_failure(
+        @common.json_errors_flag(),
+        @common.EXIT_FAILURE,
+        "part_build_failed",
+        ["failed to build @step_motion.measured_tire_mount()"],
+      )
   }
   let nominal_mount = @cad.Component::from_step_component(
     prefix + "_wheel",

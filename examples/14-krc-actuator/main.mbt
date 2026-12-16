@@ -87,18 +87,24 @@ const OUTPUT_MIMIC : Double = -0.1
 async fn vendor_step(file : String) -> String {
   let path = VENDOR_DIR + file + ".step"
   let data = @fs.read_file(path) catch {
-    _ => {
-      @cli.eprintln("error: cannot read " + path)
-      abort("")
-    }
+    _ =>
+      @common.report_failure(
+        @common.json_errors_flag(),
+        @common.EXIT_FAILURE,
+        "input_read_failed",
+        ["cannot read " + path],
+      )
   }
 
   //
   data.text() catch {
-    _ => {
-      @cli.eprintln("error: cannot decode " + path + " as text")
-      abort("")
-    }
+    _ =>
+      @common.report_failure(
+        @common.json_errors_flag(),
+        @common.EXIT_FAILURE,
+        "input_read_failed",
+        ["cannot decode " + path + " as text"],
+      )
   }
 }
 
@@ -2437,7 +2443,13 @@ fn exploded_design(
   name~ : String,
 ) -> @step_cad.Design {
   let applied = krc_explode_stack().apply(design) catch {
-    @cad.ExplodeError(msg) => abort(msg)
+    @cad.ExplodeError(msg) =>
+      @common.report_failure(
+        @common.json_errors_flag(),
+        @common.EXIT_FAILURE,
+        "explode_failed",
+        [msg],
+      )
   }
   let mut out = @step_cad.Design::new(
     name~,
@@ -3404,22 +3416,30 @@ async fn main {
     match output.build_package {
       Some(dir) => {
         let declared = stack.to_offsets(design) catch {
-          @cad.ExplodeError(msg) => abort(msg)
+          @cad.ExplodeError(msg) =>
+            @common.report_failure(
+              output.json_errors,
+              @common.EXIT_FAILURE,
+              "explode_failed",
+              [msg],
+            )
         }
         @step_cad.write_text_file(
           declared.to_json(),
           Some(dir + "/explode-offsets.json"),
         )
-        if !@common.derive_explode_plan(dir) {
-          abort("")
-        }
+        @common.derive_explode_plan(dir, output.json_errors)
         if output.check_explode {
           let code = @process.run("moon", [
             "run", "scripts/check-explode", "--", dir,
           ])
           if code != 0 {
-            @cli.eprintln("error: explode plan validation failed")
-            abort("")
+            @common.report_failure(
+              output.json_errors,
+              @common.EXIT_FAILURE,
+              "explode_check_failed",
+              ["explode plan validation failed"],
+            )
           }
         }
       }

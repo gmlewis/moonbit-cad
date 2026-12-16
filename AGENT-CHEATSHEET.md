@@ -211,4 +211,8 @@ covers the checker itself.
 - Never commit generated artifacts or leave multi-GB build caches.
 - Keep source and Markdown files newline-terminated; use `///|` blocks and
   functional style; sort imports and dependencies lexicographically.
-- CLI errors: `@cli.eprintln(...)` then `abort("")` (never `println`).
+- CLI errors: `@common.report_failure(json_errors, status, code, [msg])` — exit
+  1 for a design, validation, or I/O failure, 2 for a usage error — never
+  `println`, and `abort` only for an internal invariant (`scripts/dev_ux_test.py`
+  fails on any other `abort(`). A deep shared helper takes the flag from
+  `@common.json_errors_flag()`.

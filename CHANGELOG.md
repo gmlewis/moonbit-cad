@@ -8,7 +8,11 @@ heading here.
 
 ## [Unreleased]
 
-## [0.2.69] - 2026-12-15
+### Changed
+
+- Fix error reporting.
+
+## [v0.2.69] - 2026-12-15
 
 ### Added
 
@@ -25,8 +29,9 @@ heading here.
 ### Changed
 
 - The example CLI reports failures with documented exit codes (0 success,
-  1 failure, 2 usage) instead of `PanicError` and exit 134; `--json-errors`
-  prints one `gmlewis/cad/error@1` line with a stable `code`.
+  1 failure, 2 usage) instead of `PanicError` and exit 134, for every example
+  and for the shared gearbox CLI; `--json-errors` prints one
+  `gmlewis/cad/error@1` line with a stable `code`.
 - Documentation gates: a dead helper command, a dead relative link, a stale
   changelog, or an undocumented public declaration fails the suite.
 

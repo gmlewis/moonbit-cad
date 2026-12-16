@@ -6402,12 +6402,13 @@ pub async fn run_cli() -> Unit {
   let motor_str = args.string_opt("motor").unwrap_or("micro3ph")
   let motor = match parse_motor_kind(motor_str) {
     Some(m) => m
-    None => {
-      @cli.eprintln(
-        "Unknown --motor '\{motor_str}'; expected micro3ph, a2212, or 5010",
+    None =>
+      @common.report_failure(
+        @common.json_errors_flag(),
+        @common.EXIT_USAGE,
+        "invalid_value",
+        ["Unknown --motor '\{motor_str}'; expected micro3ph, a2212, or 5010"],
       )
-      abort("")
-    }
   }
   let output = @common.output_paths(args)
   let detail = output.print_detail_level()

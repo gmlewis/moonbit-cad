@@ -601,16 +601,20 @@ async fn main {
   if tires == 0 ||
     ground_min.abs() > 0.1 ||
     (ground_max - ground_min).abs() > 0.1 {
-    @cli.eprintln(
-      "error: wheel ground plane is not at z = 0 (tires " +
-      tires.to_string() +
-      ", min z " +
-      ground_min.to_string() +
-      ", max z " +
-      ground_max.to_string() +
-      ")",
+    @common.report_failure(
+      output.json_errors,
+      @common.EXIT_FAILURE,
+      "design_check_failed",
+      [
+        "wheel ground plane is not at z = 0 (tires " +
+        tires.to_string() +
+        ", min z " +
+        ground_min.to_string() +
+        ", max z " +
+        ground_max.to_string() +
+        ")",
+      ],
     )
-    abort("")
   }
   @common.write_output(
     chassis,
