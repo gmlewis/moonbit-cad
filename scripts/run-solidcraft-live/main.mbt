@@ -856,13 +856,16 @@ async fn run_live(
         return 1
       }
     }
+    // The MCP proxy prints an allow-path banner (and slow-call notices) on
+    // stderr; keep those out of the CLI output. Failures still surface as
+    // `Error: ...` from our own error handling.
     let proc = @process.spawn(
       group,
       cli,
       cli_args,
       stdin=child_in,
       stdout=child_out,
-      stderr=@stdio.stderr,
+      stderr=@process.redirect_to_file("/dev/null"),
     )
     let init_params = jobj([
       ("protocolVersion", jstr("2025-06-18")),
