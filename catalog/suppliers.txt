@@ -22,6 +22,7 @@ ISO4762-M3x10.0 | Amazon | https://www.amazon.com/NIULUNBAO-Socket-Machine-Threa
 ISO4762-M3x12 | Amazon | https://www.amazon.com/NIULUNBAO-Socket-Machine-Threaded-Assortment/dp/B0BJQ6M8XW | Same 250-piece M3 kit covers M3 x 12 mm | 0.05
 ISO4762-M3x16 | Amazon | https://www.amazon.com/Socket-Screws-Metric-Stainless-Machine/dp/B07KRRG8HT | MewuDecor M3 x 16 mm 100-pack, 304 stainless | 0.10
 ISO4762-M4x8 | McMaster-Carr | https://www.mcmaster.com/screws/socket-head-cap-screws/ | ISO 4762 M4 x 8 mm socket head cap screw | 0.35
+ISO4762-M4x10 | McMaster-Carr | https://www.mcmaster.com/screws/socket-head-cap-screws/ | ISO 4762 M4 x 10 mm socket head cap screw | 0.35
 ISO4762-M4x12 | McMaster-Carr | https://www.mcmaster.com/screws/socket-head-cap-screws/ | ISO 4762 M4 x 12 mm socket head cap screw | 0.35
 ISO4762-M4x20 | Amazon | https://www.amazon.com/Socket-Screws-Stainless-Thread-Spanner/dp/B0DJP83447 | M4 x 20 mm 304 stainless socket-head screws | 0.10
 ISO4762-M4x30 | Amazon | https://www.amazon.com/Socket-Screws-Stainless-Thread-Spanner/dp/B0DJP83447 | M4 x 30 mm 304 stainless socket-head screw kit (with nuts, washers, hex key) | 0.09

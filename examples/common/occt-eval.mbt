@@ -421,7 +421,8 @@ fn gearbox_explode_offset(
     let (rx, ry, _) = radial_offset(node, 18.0)
     return (rx, ry, 475.0)
   }
-  if name.contains("output_hub_set_screw") {
+  if name.contains("output_hub_set_screw") ||
+    name.contains("output_flange_adapter_set_screw") {
     let (rx, ry, _) = radial_offset(node, 34.0)
     return (rx, ry, 475.0)
   }
@@ -446,9 +447,11 @@ fn gearbox_explode_offset(
     (0.0, 0.0, 545.0)
   } else if name.contains("tire") {
     (0.0, 0.0, 595.0)
-  } else if name.contains("output_hub_insert") {
+  } else if name.contains("output_hub_insert") ||
+    name.contains("output_flange_drive_insert") ||
+    name.contains("output_flange_adapter_insert") {
     (0.0, 0.0, 497.0)
-  } else if name.contains("output_hub") {
+  } else if name.contains("output_hub") || name.contains("output_flange") {
     (0.0, 0.0, 475.0)
   } else if name.contains("output_cap_screw") || name.contains("ISO4762-M3-16") {
     (0.0, 0.0, 415.0)
@@ -689,6 +692,8 @@ fn gearbox_explode_color(name : String) -> @step_cad.Rgb {
     @step_cad.Rgb::new(0.22, 0.24, 0.30)
   } else if name.contains("output_cap") {
     @step_cad.Rgb::new(0.28, 0.30, 0.36)
+  } else if name.contains("output_flange") {
+    @step_cad.Rgb::new(0.10, 0.72, 0.85)
   } else if name.contains("output_hub") {
     @step_cad.Rgb::new(0.95, 0.55, 0.15)
   } else if name.contains("collar") {

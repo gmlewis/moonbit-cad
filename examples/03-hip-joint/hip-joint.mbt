@@ -4,8 +4,9 @@
 ///
 /// Preserves the high-torque two-stage 4-elbow print-in-place planetary gearbox
 /// (m = 2.0, 12/20/52 -> 5.33:1 per stage, 28.44:1 total) with an A12 8318
-/// 100KV motor, twin spaced output bearings, a 40 mm output flange hub, and a
-/// protective `MG-MOTEUS-SHROUD` rear cover.
+/// 100KV motor, twin spaced output bearings, a proper 66 mm bolted output
+/// flange (6x M4 load holes on 52 mm BCD, 4x M4 drive bolts on 28 mm BCD), and
+/// a protective `MG-MOTEUS-SHROUD` rear cover.
 
 ///|
 /// Default hip-joint actuator configuration for `03-hip-joint`.
@@ -18,6 +19,8 @@ pub fn default_config() -> @common.GearboxConfig {
     num_stages=2,
     motor_source="a12",
     no_tire=true,
+    proper_output_flange=true,
+    output_free_length_mm=0.0,
     dual_output_bearing=true,
     tire_mount_flush=false,
     moteus_shroud=true,

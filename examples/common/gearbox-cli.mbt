@@ -72,6 +72,10 @@ pub(all) struct GearboxConfig {
   collar_outer_mm : Double
   /// When true, omit the output bolt-circle hub.
   no_output_hub : Bool
+  /// When true, use the proper 66 mm bolted output flange (6x M4 load holes
+  /// on a 52 mm BCD, 4x M4 drive bolts on a 28 mm BCD) on a shaft-clamp
+  /// adapter instead of the generic 40 mm bolt-circle output hub.
+  proper_output_flange : Bool
   /// When true, build the bare gearbox without the tier-1 tire (default for hip/knee joints).
   no_tire : Bool
   /// When true, use twin spaced output bearings; when false, a single output bearing.
@@ -120,6 +124,7 @@ pub fn GearboxConfig::new(
   collar_width_mm~ : Double = 11.1,
   collar_outer_mm~ : Double = 25.4,
   no_output_hub~ : Bool = false,
+  proper_output_flange~ : Bool = false,
   no_tire~ : Bool = false,
   dual_output_bearing~ : Bool = true,
   tire_mount_flush~ : Bool = true,
@@ -160,6 +165,7 @@ pub fn GearboxConfig::new(
     collar_width_mm,
     collar_outer_mm,
     no_output_hub,
+    proper_output_flange,
     no_tire,
     dual_output_bearing,
     tire_mount_flush,
@@ -364,6 +370,7 @@ async fn build_gearbox_component_with_cache(
     output_collar_width_mm=config.collar_width_mm,
     output_collar_outer_diam_mm=config.collar_outer_mm,
     output_hub=!config.no_output_hub,
+    bolted_output_flange=config.proper_output_flange,
     output_hub_diam_mm=if include_tire { 80.0 } else { 60.0 },
     output_hub_thickness_mm=10.0,
     tire_mount_bolt_circle_mm=if include_tire {

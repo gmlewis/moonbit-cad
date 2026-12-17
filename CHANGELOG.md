@@ -19,6 +19,8 @@ Entries start with the most recent releases.
 
 - Fix error reporting.
 - `--view` streams kernel models live with pieces first and booleans last.
+- Example 03 wears a proper bolted 66 mm output flange on a shaft-clamp adapter.
+- Example 03 uses a compact output stack with the shaft recessed below the flange face.
 - The starter template pins the latest released `gmlewis/cad` version and runs
   from the project root.
 

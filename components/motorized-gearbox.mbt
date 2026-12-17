@@ -250,6 +250,10 @@ pub fn motorized_gearbox(
   output_collar_width_mm~ : Double = 11.1,
   output_collar_outer_diam_mm~ : Double = 25.4,
   output_hub~ : Bool = true,
+  /// Use the proper bolted output flange (66 mm OD, 6x M4 load holes on a
+  /// 52 mm BCD, 4x M4 drive bolts on a 28 mm BCD, on a shaft-clamp adapter)
+  /// instead of the generic 40 mm bolt-circle output hub.
+  bolted_output_flange~ : Bool = false,
   output_hub_diam_mm~ : Double = 60.0,
   output_hub_thickness_mm~ : Double = 8.0,
   output_bolt_circle_mm~ : Double = 40.0,
@@ -820,13 +824,22 @@ pub fn motorized_gearbox(
   // Pass 3: output stack and carrier shaft lengths.
   // ---------------------------------------------------------------------
   let last = finalized[stage_count - 1]
+  let bolted_flange = bolted_output_flange &&
+    !tire_mount_flush &&
+    tire_mount_bolt_circle_mm <= 0.0
   let output_cap_thickness = if out_bearing.width_mm + 2.0 > 10.0 {
     out_bearing.width_mm + 2.0
   } else {
     10.0
   }
+  // The compact bolted-flange stack puts the outer bearing directly on top of
+  // the cap base instead of on a 4 mm taller turret.
   let output_turret_extra = if dual_output_bearing {
-    out_bearing.width_mm + 4.0
+    if bolted_flange {
+      out_bearing.width_mm
+    } else {
+      out_bearing.width_mm + 4.0
+    }
   } else {
     0.0
   }
@@ -843,11 +856,24 @@ pub fn motorized_gearbox(
   } else {
     output_collar_width_mm
   }
+  let proper_adapter_thickness = if bolted_flange {
+    9.0
+  } else {
+    eff_collar_between
+  }
+  let proper_flange_thickness = if bolted_flange {
+    8.0
+  } else {
+    output_hub_thickness_mm
+  }
   let output_protrusion = output_turret_extra +
     out_bearing.flange_thickness_mm +
     0.3 +
     (if output_hub {
-      if tire_mount_flush {
+      if bolted_flange {
+        // Leave the shaft 0.5 mm recessed below the flange load face.
+        proper_adapter_thickness + proper_flange_thickness - 0.5
+      } else if tire_mount_flush {
         // Leave shaft 0.5 mm recessed inside MG-OUTPUT-HUB so it never butts
         // against the tire mount's solid front plate when output_free = 0.
         output_hub_thickness_mm - 0.5
@@ -2104,10 +2130,16 @@ pub fn motorized_gearbox(
   // Rotating output interface: flange hub plus a clamp collar.
   // ---------------------------------------------------------------------
   if output_hub {
-    casing = casing.attach_to(
-      motorized_last_carrier_name(name, stage_count),
-      name + "_output_hub_joint",
-      parent_mate="output_hub_seat",
+    let hub_comp = if bolted_flange {
+      proper_output_flange(
+        name~,
+        output_shaft_diam_mm=output_shaft_diam,
+        adapter_thickness_mm=proper_adapter_thickness,
+        flange_thickness_mm=proper_flange_thickness,
+        drive_bolt_length_mm=10.0,
+        detail~,
+      )
+    } else {
       output_flange_hub(
         name~,
         output_shaft_diam_mm=output_shaft_diam,
@@ -2124,7 +2156,13 @@ pub fn motorized_gearbox(
         tire_mount_flush~,
         dual_output_bearing~,
         detail~,
-      ),
+      )
+    }
+    casing = casing.attach_to(
+      motorized_last_carrier_name(name, stage_count),
+      name + "_output_hub_joint",
+      parent_mate="output_hub_seat",
+      hub_comp,
       child_mate="back",
       spec=@cad.JointSpec::merge_rigid(),
     )
