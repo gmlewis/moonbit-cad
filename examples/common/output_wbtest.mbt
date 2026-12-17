@@ -43,19 +43,6 @@ test "view path helpers derive script and leaves from the STEP base" {
 }
 
 ///|
-test "rename_step_products matches the SolidCraft leaf body name" {
-  let original = "#1=PRODUCT('vendor_orig','vendor_orig',$,(#2));\n#3=PRODUCT('other','other','',(#4));"
-  let updated = rename_step_products(original, "leaf_35")
-  assert_true(updated.contains("PRODUCT('leaf_35','leaf_35',$,(#2));"))
-  assert_true(updated.contains("PRODUCT('leaf_35','leaf_35','',(#4));"))
-  assert_true(!updated.contains("vendor_orig"))
-  assert_eq(
-    rename_step_products("no product here", "leaf_35"),
-    "no product here",
-  )
-}
-
-///|
 async test "write_view_artifact writes a STEP when no kernel work is needed" {
   let dir = @fs.tmpdir(prefix="view_step_")
   let path = dir + "/plain.step"

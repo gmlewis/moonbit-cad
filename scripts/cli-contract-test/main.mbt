@@ -119,7 +119,7 @@ async fn main {
   for
     expected in [
       "--out", "--step", "--stl", "--3mf", "--png", "--view", "--headless", "--no-open",
-      "--bake", "--list", "--help",
+      "--verbose", "--bake", "--list", "--help",
     ] {
     check(
       wrapper_names.contains(expected),
@@ -132,6 +132,13 @@ async fn main {
     {
       label: "--help",
       args: ["--help"],
+      expect_code: 0,
+      expect_stderr: "",
+      expect_stdout: "Usage:",
+    },
+    {
+      label: "--verbose",
+      args: ["02", "--verbose", "--help"],
       expect_code: 0,
       expect_stderr: "",
       expect_stdout: "Usage:",

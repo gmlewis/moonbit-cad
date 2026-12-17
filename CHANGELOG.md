@@ -18,7 +18,7 @@ Entries start with the most recent releases.
 ### Changed
 
 - Fix error reporting.
-- `--view` builds and opens a native SolidCraft `.sc` design for kernel models.
+- `--view` streams kernel models live with pieces first and booleans last.
 - The starter template pins the latest released `gmlewis/cad` version and runs
   from the project root.
 

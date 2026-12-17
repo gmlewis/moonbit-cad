@@ -31,15 +31,17 @@ Wrapper options (before or after the example):
                         _build/solidcraft-view/<example>.step (or <path>) and
                         open it directly. Designs that need a kernel instead
                         write a SolidCraft command script (<base>.json) plus
-                        its STEP leaf pieces (<base>.leaves/), build a native
-                        SolidCraft design (<base>.sc) with the kernel, and open
-                        that .sc file so its feature history is inspectable.
+                        its STEP leaf pieces (<base>.leaves/) and stream the
+                        script live: SolidCraft renders every individual piece
+                        first, then performs the boolean joins/cuts last.
                         With -o, uses that path as the base.
   --headless, --no-open  Generate only; never open or raise SolidCraft. Writes
                         to /tmp/<example>.step (or the -o path) and prints it.
                         Allowed with any output (-o/--gltf/--urdf/--bundle/
                         --package); refuses --view, which exists to open the
                         GUI. Agents must always use this instead of --view.
+  --verbose              With --view, print per-command progress while streaming
+                        the SolidCraft build script. Silent by default.
   --bake <path>          Write the flat, trimmed B-Rep STEP to <path> through
                         the headless OCCT/OCP evaluator (Python OCP only; no
                         SolidCraft).
@@ -284,6 +286,7 @@ URDF_OUT_ARG=""
 BLEND_OUT_ARG=""
 BPY_OUT_ARG=""
 HEADLESS_REQUESTED=0
+VERBOSE=0
 RELEASE_MODE=0
 NO_STEP_OUTPUT=0
 BAKE_OUT_ARG=""
@@ -336,6 +339,9 @@ while (( i < ${#ARGS[@]} )); do
       ;;
     --headless | --no-open)
       HEADLESS_REQUESTED=1
+      ;;
+    --verbose)
+      VERBOSE=1
       ;;
     --package | -b | --bundle)
       PACKAGE_REQUESTED=1
@@ -731,17 +737,15 @@ fi
 
 if (( VIEW_REQUESTED )) && (( ! HEADLESS_REQUESTED )); then
   if [[ -s "$VIEW_SCRIPT" ]]; then
-    sc_cli="$(find_solidcraft)"
-    if [[ -z "$sc_cli" ]]; then
-      echo "Error: solidcraft-cli not found; cannot build the SolidCraft design for $VIEW_SCRIPT." >&2
+    LIVE_ARGS=("$VIEW_SCRIPT")
+    if (( VERBOSE )); then
+      LIVE_ARGS+=(--verbose)
+    fi
+    if ! moon run --quiet "$ROOT_DIR/scripts/run-solidcraft-live" -- \
+      "${LIVE_ARGS[@]}"; then
+      echo "Error: failed to stream $VIEW_SCRIPT into SolidCraft." >&2
       exit 1
     fi
-    echo "Building SolidCraft design $VIEW_SC ..." >&2
-    if ! "$sc_cli" run "$VIEW_SCRIPT" --save "$VIEW_SC" --validation off --quiet; then
-      echo "Error: failed to build $VIEW_SC from $VIEW_SCRIPT." >&2
-      exit 1
-    fi
-    open_in_solidcraft "$VIEW_SC"
   elif [[ -s "$VIEW_STEP" ]]; then
     open_in_solidcraft "$VIEW_STEP"
   else

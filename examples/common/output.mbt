@@ -299,130 +299,6 @@ fn absolute_path(path : String) -> String {
 }
 
 ///|
-/// True when `chars[pos..]` starts with `needle`.
-fn step_matches_at(chars : Array[Char], pos : Int32, needle : String) -> Bool {
-  let nchars = needle.to_array()
-  if pos < 0 || pos + nchars.length() > chars.length() {
-    return false
-  }
-  for k in 0..<nchars.length() {
-    if chars[pos + k] != nchars[k] {
-      return false
-    }
-  }
-
-  //
-  true
-}
-
-///|
-/// Skips whitespace in a STEP token stream.
-fn step_skip_spaces(chars : Array[Char], start : Int32) -> Int32 {
-  let mut i = start
-  while i < chars.length() &&
-        (
-          chars[i] == ' ' ||
-          chars[i] == '\t' ||
-          chars[i] == '\n' ||
-          chars[i] == '\r'
-        ) {
-    i += 1
-  }
-
-  //
-  i
-}
-
-///|
-/// Returns the index just past the STEP string literal starting at `start`.
-fn step_quoted_end(chars : Array[Char], start : Int32) -> Int32? {
-  if start >= chars.length() || chars[start] != '\'' {
-    return None
-  }
-  let mut i = start + 1
-  while i < chars.length() {
-    if chars[i] == '\'' {
-      if i + 1 < chars.length() && chars[i + 1] == '\'' {
-        i += 2
-        continue
-      }
-      return Some(i + 1)
-    }
-    i += 1
-  }
-
-  //
-  None
-}
-
-///|
-/// Rewrites every `PRODUCT(name, id, ...)` entity in a leaf STEP so its product
-/// name and id equal `name`. SolidCraft names an imported body from these two
-/// fields, so an imported vendor STEP leaf otherwise appears under its original
-/// product name and breaks the script's `appearance.assign` / `solid.combine`
-/// references.
-fn rename_step_products(text : String, name : String) -> String {
-  let chars = text.to_array()
-  let n = chars.length()
-  let buf = StringBuilder()
-  let mut i = 0
-  while i < n {
-    if step_matches_at(chars, i, "PRODUCT(") {
-      let mut j = step_skip_spaces(chars, i + 8)
-      let first_end = match step_quoted_end(chars, j) {
-        Some(end) => end
-        None => -1
-      }
-      if first_end > 0 {
-        j = step_skip_spaces(chars, first_end)
-        if j < n && chars[j] == ',' {
-          j = step_skip_spaces(chars, j + 1)
-          match step_quoted_end(chars, j) {
-            Some(second_end) => {
-              buf.write_string("PRODUCT('")
-              buf.write_string(name)
-              buf.write_string("','")
-              buf.write_string(name)
-              buf.write_char('\'')
-              i = second_end
-              continue
-            }
-            None => ()
-          }
-        }
-      }
-    }
-    buf.write_char(chars[i])
-    i += 1
-  }
-
-  //
-  buf.to_string()
-}
-
-///|
-/// Normalizes the PRODUCT name/id of every leaf STEP in `leaves_dir` to its
-/// file stem, matching the body names the SolidCraft command script targets.
-async fn normalize_leaf_product_names(leaves_dir : String) -> Unit {
-  let entries = @fs.readdir(leaves_dir, sort=true) catch { _ => [] }
-  for entry in entries {
-    if !entry.has_suffix(".step") {
-      continue
-    }
-    let bname = entry.unsafe_substring(start=0, end=entry.length() - 5)
-    let path = leaves_dir + "/" + entry
-    let text = @fs.read_file(path).text() catch { _ => continue }
-    if !text.contains("PRODUCT(") {
-      continue
-    }
-    let updated = rename_step_products(text, bname)
-    if updated != text {
-      @step_cad.write_text_file(updated, Some(path))
-    }
-  }
-}
-
-///|
 /// Writes the two-mode `--view` artifact for `design`.
 ///
 /// A design with no boolean join/cut or edge trimming writes a flat STEP at
@@ -459,8 +335,11 @@ pub async fn write_view_artifact(
   @fs.remove(path, allow_missing=true) catch {
     _ => ()
   }
-  design.write_solidcraft_script(script_path, leaves_dir~)
-  normalize_leaf_product_names(leaves_dir)
+  // Pin the leaf headers through the step library's timestamp hook so repeated
+  // views are byte-identical and reuse SolidCraft's import cache.
+  design
+  .with_timestamp("1970-01-01T00:00:00")
+  .write_solidcraft_script(script_path, leaves_dir~)
   @cli.eprintln("Wrote SolidCraft command script: " + script_path)
 }
 

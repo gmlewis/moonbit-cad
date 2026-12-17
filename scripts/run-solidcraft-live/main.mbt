@@ -250,7 +250,7 @@ async fn repo_version(repo_root : String) -> String {
 ///|
 fn usage() -> Unit {
   println(
-    "Usage: run_solidcraft_live <script.json> [--headless] [--out-step <path>] [--out-3mf <path>] [--timeout <seconds>]",
+    "Usage: run_solidcraft_live <script.json> [--verbose] [--headless] [--out-step <path>] [--out-3mf <path>] [--timeout <seconds>]",
   )
 }
 
@@ -764,11 +764,14 @@ async fn run_live(
   cli : String,
   script_path : String,
   commands : Array[@json.Json],
+  verbose~ : Bool,
 ) -> Int32 {
   let mut port = discover_control_port()
   match port {
     None => {
-      eprintln("Launching SolidCraft...")
+      if verbose {
+        eprintln("Launching SolidCraft...")
+      }
       launch_solidcraft_gui()
       let mut tries = 0
       while tries < 30 && port is None {
@@ -830,9 +833,11 @@ async fn run_live(
   }
   let allow_paths = collect_allow_paths(script_path, stream_with_open)
   let total = stream_with_open.length()
-  eprintln(
-    "Streaming \{total} commands live into SolidCraft (port \{port_value})...",
-  )
+  if verbose {
+    eprintln(
+      "Streaming \{total} commands live into SolidCraft (port \{port_value})...",
+    )
+  }
   let cli_args : Array[String] = ["mcp", "--connect", "127.0.0.1:\{port_value}"]
   for path in allow_paths {
     cli_args.push("--allow-path")
@@ -941,8 +946,10 @@ async fn run_live(
               }
           }
       }
-      let suffix = if label != "" { " (\{label})" } else { "" }
-      eprintln("  [\{command_index}/\{total}] \{command}\{suffix}")
+      if verbose {
+        let suffix = if label != "" { " (\{label})" } else { "" }
+        eprintln("  [\{command_index}/\{total}] \{command}\{suffix}")
+      }
       match execute_tool(parent_write, parent_read, next_id, command, params) {
         Ok(_) => ()
         Err(message) => {
@@ -972,7 +979,9 @@ async fn run_live(
     if failed {
       1
     } else {
-      eprintln("Live SolidCraft build complete.")
+      if verbose {
+        eprintln("Live SolidCraft build complete.")
+      }
       0
     }
   })
@@ -984,6 +993,7 @@ async fn main {
   let args = @env.args()[1:]
   let mut script = ""
   let mut headless = false
+  let mut verbose = false
   let mut out_step = ""
   let mut out_3mf = ""
   let mut index = 0
@@ -993,6 +1003,8 @@ async fn main {
     if arg == "--help" || arg == "-h" {
       usage()
       return
+    } else if arg == "--verbose" {
+      verbose = true
     } else if arg == "--headless" {
       headless = true
     } else if arg == "--out-step" && index < args.length() {
@@ -1035,7 +1047,7 @@ async fn main {
   let code = if headless || out_step != "" || out_3mf != "" {
     run_headless(repo_root, cli, commands, out_step, out_3mf)
   } else {
-    run_live(cli, script_path, commands)
+    run_live(cli, script_path, commands, verbose~)
   }
   if code != 0 {
     @env.exit(code)

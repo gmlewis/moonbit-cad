@@ -151,10 +151,10 @@ tools.
 ```
 
 Open `build/02/START-HERE.html`: it covers what to print, what to buy, and how
-to assemble. `--view` opens the model in SolidCraft (building a native `.sc`
-design with the kernel when the design has booleans or edge trimming);
-`-o model.step` writes a STEP file instead and needs only the MoonBit
-toolchain.
+to assemble. `--view` opens the model in SolidCraft (streaming a SolidCraft
+build script when the design has booleans or edge trimming: pieces render
+first, then joins/cuts run last); `-o model.step` writes a STEP file instead
+and needs only the MoonBit toolchain.
 `./run-example.sh <n> --help` lists every shared and example-specific flag. The
 numbered examples live in `examples/`, each with its own README.
 
