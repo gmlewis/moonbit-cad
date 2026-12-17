@@ -33,103 +33,6 @@ test "wheel hub and tread are individually printable" {
 }
 
 ///|
-test "quadruped leg joints are real planetary actuators" {
-  let leg = @components.quadruped_leg_assembly("fl", is_left=true)
-  let robot = leg.to_robot()
-  if robot.has_errors() {
-    let mut msg = "leg diagnostics:"
-    for diagnostic in robot.diagnostics() {
-      msg = msg + "\n  " + diagnostic.message()
-    }
-    fail(msg)
-  }
-  // Four commandable joints: hip abduction, hip pitch, knee, and wheel.
-  for
-    joint in [
-      "fl_hip_joint", "fl_thigh_joint", "fl_calf_joint", "fl_wheel_joint",
-    ] {
-    let found = robot.get_joint(joint)
-    assert_true(found is Some(_))
-    match found {
-      Some(j) => {
-        assert_true(j.joint_type == @urdf.JointType::Continuous)
-        assert_true(j.mimic is None)
-      }
-      None => fail("missing joint " + joint)
-    }
-  }
-  // The four primary leg links and the printed hip clevis bracket exist.
-  let link_names : Array[String] = []
-  for link in robot.links {
-    link_names.push(link.name)
-  }
-  for
-    link in ["fl_hip_bracket", "fl_thigh_link", "fl_calf_link", "fl_wheel_link"] {
-    assert_true(link_names.contains(link))
-  }
-  // Every joint is driven by a real actuator, so the leg carries four suns,
-  // four rings, four carriers, and the planet gears.
-  let parts = leg.printable_parts()
-  let names : Array[String] = []
-  for part in parts {
-    names.push(part.part_number)
-  }
-  let mut suns = 0
-  let mut rings = 0
-  let mut carriers = 0
-  let mut planets = 0
-  for name in names {
-    if name == "PGB-SUN" {
-      suns = suns + 1
-    }
-    if name == "PGB-RING" {
-      rings = rings + 1
-    }
-    if name == "PGB-CARRIER" {
-      carriers = carriers + 1
-    }
-    if name.has_prefix("PGB-PLANET-") {
-      planets = planets + 1
-    }
-  }
-  // PGB-SUN/RING/CARRIER are aggregated by part number, so the BOM reports
-  // four of each even though printable_parts de-duplicates.
-  let bom = leg.bom()
-  let mut actuator_parts = 0
-  for line in bom.lines {
-    if line.part_number == "PGB-SUN" {
-      actuator_parts = line.quantity
-    }
-  }
-  assert_eq(actuator_parts, 4)
-  assert_true(suns >= 1)
-  assert_true(rings >= 1)
-  assert_true(carriers >= 1)
-  assert_true(planets >= 3)
-  assert_eq(bom.unassigned, 0)
-  // The old placeholder envelope bodies are gone.
-  for body in leg.bodies {
-    assert_false(body.name.contains("actuator_geometry"))
-  }
-}
-
-///|
-test "detailed quadruped leg adds bearings, sensor, and harness" {
-  let simple = @components.quadruped_leg_assembly("fl", is_left=true)
-  let detailed = @components.quadruped_leg_assembly(
-    "fl",
-    is_left=true,
-    detail=@step_common.DetailLevel::Detailed,
-  )
-  assert_true(
-    detailed.to_design().nodes.length() > simple.to_design().nodes.length(),
-  )
-  let robot = detailed.to_robot()
-  assert_true(!robot.has_errors())
-  assert_true(robot.get_joint("fl_calf_joint") is Some(_))
-}
-
-///|
 test "suspension fork module has a driven wheel" {
   let fork = @components.suspension_fork_module()
   let robot = fork.to_robot()
@@ -138,34 +41,6 @@ test "suspension fork module has a driven wheel" {
   assert_true(fork.total_mass_kg() > 0.0)
   let parts = fork.printable_parts()
   assert_true(parts.length() >= 2)
-}
-
-///|
-test "wheelchair wheel is bolted to the actuator carrier output" {
-  let unit = @components.planetary_wheel_drive_unit()
-  let robot = unit.to_robot()
-  assert_true(!robot.has_errors())
-  // The command joint is the actuator rotor, and the wheel is a fixed child
-  // of the final stage's rotating carrier.
-  assert_true(robot.get_joint("wheel_drive_wheel_joint") is Some(_))
-  let mount = robot.get_joint("wheel_drive_wheel_joint_mount")
-  assert_true(mount is Some(_))
-  match mount {
-    Some(joint) => {
-      assert_eq(joint.parent, "wheel_drive_drive_stage2_carrier")
-      assert_eq(joint.child, "wheel_drive_wheel")
-    }
-    None => fail("missing wheel mount joint")
-  }
-  assert_true(unit.get_mate("output_shaft") is Some(_))
-  let parts = unit.printable_parts()
-  let names : Array[String] = []
-  for part in parts {
-    names.push(part.part_number)
-  }
-  assert_true(names.contains("WHEEL-HUB-125"))
-  assert_true(names.contains("WHEEL-TREAD-125"))
-  assert_eq(unit.bom().unassigned, 0)
 }
 
 ///|

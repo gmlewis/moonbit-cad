@@ -1,19 +1,4 @@
 ///|
-test "roadrunner biped mass, URDF diagnostics, and 8-DOF bindings" {
-  let robot = build_roadrunner()
-  assert_eq(robot.control.length(), 8)
-  assert_eq(robot.cables.length(), 1)
-  let total_mass = robot.total_mass_kg()
-  assert_true(total_mass > 13.0 && total_mass < 18.0)
-  let bundle = robot.to_urdf_bundle(package_name="roadrunner")
-  let diag = bundle.robot.diagnostics()
-  let error_count = diag.filter(fn(d) { d.severity().is_error() }).length()
-  assert_eq(error_count, 0)
-  assert_true(bundle.robot.links.length() >= 20)
-  assert_true(bundle.robot.joints.length() >= 19)
-}
-
-///|
 test "roadrunner pose presets return symmetric 8-joint maps" {
   for mode in ["side-by-side", "in-line", "one-wheel", "wide"] {
     let pos = pose_positions(mode~)

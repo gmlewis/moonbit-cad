@@ -33,7 +33,8 @@ async fn git_paths(pattern : String, cwd : String) -> Array[String] {
   let paths : Array[String] = []
   for raw in out.split("\n") {
     let path = raw.to_owned().trim().to_owned()
-    if path != "" && !seen.contains(path) {
+    let full = if cwd == "." { path } else { cwd + "/" + path }
+    if path != "" && !seen.contains(path) && @support.exists(full) {
       seen.set(path, true)
       paths.push(path)
     }

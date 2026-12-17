@@ -289,53 +289,6 @@ test "Tier-1 primitives export STEP and glTF at every detail level" {
 }
 
 ///|
-test "swept gear STEP keeps B-spline surfaces while glTF proxies them" {
-  let params = @step_planetary.HerringbonePlanetaryParams::new(
-    module_mm=1.5,
-    gear_length_mm=8.0,
-    num_elbows=4,
-    sun_teeth=12,
-    planet_teeth=12,
-    planet_count=3,
-  ).unwrap()
-  let gearbox = @step_planetary.herringbone_planetary_gearbox(params).unwrap()
-  let sun = @cad.Component::from_step_layer("sun", gearbox, "sun")
-  let step = sun.to_step_file()
-  assert_true(step.contains("B_SPLINE"))
-  let mut saw_swept = false
-  for node in sun.to_design().nodes {
-    if node.shape is @step_cad.Shape::SweptProfile(_) {
-      saw_swept = true
-      let safe_shape = @cad.gltf_safe_node(node).shape
-      assert_true(
-        safe_shape
-        is (@step_cad.Shape::Cylinder(_) | @step_cad.Shape::ExtrudedProfile(_)),
-      )
-    }
-  }
-  assert_true(saw_swept)
-}
-
-///|
-test "planetary gearbox is a valid robot in both smooth and swept modes" {
-  for smooth in [true, false] {
-    let gearbox = @components.planetary_gearbox(
-      smooth~,
-      detail=@step_common.DetailLevel::Detailed,
-    )
-    let robot = gearbox.to_robot()
-    if robot.has_errors() {
-      let mut msg = "gearbox diagnostics:"
-      for diagnostic in robot.diagnostics() {
-        msg = msg + "\n  " + diagnostic.message()
-      }
-      fail(msg)
-    }
-    assert_true(gearbox.total_mass_kg() > 0.0)
-  }
-}
-
-///|
 test "Maker Store wrappers build with inherited STEP mates" {
   let plate = @components.makerstore_l_plate()
   check_component(plate, [

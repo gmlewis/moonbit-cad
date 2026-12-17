@@ -2,9 +2,11 @@
 
 ## Build and test
 
-`./test-all.sh` is the whole gate: format, `moon check`, `moon info`, the MoonBit
-suite, the documentation checks, and every test harness. When it passes
-locally, CI passes.
+`./test-all.sh` is the fast local gate: format, `moon check`, `moon info`, the
+MoonBit suite, and the quick documentation/explode checks. CI also runs the
+slower end-to-end contract suites (`cli-contract-test`, `onboarding-test`,
+`bake_test.py`, `schema-test`) and the script/CLI integration harnesses
+separately.
 
 ```sh
 ./test-all.sh                                        # everything

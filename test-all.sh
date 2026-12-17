@@ -28,24 +28,10 @@ moon info
 moon test -j 12 --deny-warn
 moon doc
 
-# Explode tooling and committed-Markdown lint. Each test is a standalone
-# MoonBit package under scripts/ except the Python harnesses that need OCCT or
-# MuJoCo. They stay fast (no SolidCraft; bake_test.py builds one example and
-# skips without OCCT/OCP). The onboarding test builds a throwaway module from
-# the registry and skips itself when the registry is unreachable or
-# MOONBIT_OFFLINE is set.
-moon run --quiet scripts/check-explode-test
-moon run --quiet scripts/explode-wiring-test
-moon run --quiet scripts/plan-files-test
-moon run --quiet scripts/plan-outputs-test
-moon run --quiet scripts/dev-ux-test
-moon run --quiet scripts/onboarding-test
+# Fast doc/schema checks. Slow end-to-end contract suites (CLI probes,
+# onboarding from the registry, OCCT bake_test.py, SolidCraft mcp-test, and
+# explode/Markdown integration packages) run in CI or on demand, not here.
 moon run scripts/check-doc-coverage --all
 python3 scripts/simulate_test.py
-moon run --quiet scripts/doc-commands-test
-moon run --quiet scripts/schema-test
-moon run --quiet scripts/mcp-test
-moon run --quiet scripts/cli-contract-test
-python3 scripts/bake_test.py
 moon run scripts/check-docs
 moon run scripts/check-explode -- --all
