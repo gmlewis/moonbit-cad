@@ -20,11 +20,16 @@ concurrency:
 permissions:
   contents: read
 
+# Each example is generated and validated in its own parallel job. Push/PR
+# runs check B-Rep structure and OCCT `checkshape` (`--no-mesh`); the nightly
+# and manual runs add full watertight tessellation plus ROS bundle mesh checks.
 jobs:
-  fast:
-    if: github.event_name == 'push' || github.event_name == 'pull_request'
+  fixtures:
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 45
+    strategy:
+      matrix:
+        example: ["02", "05", "06"]
     steps:
       - uses: actions/checkout@v4
 
@@ -52,6 +57,8 @@ jobs:
           sudo apt-get install -y occt-draw
           sudo apt-get install -y libocct-draw-dev || true
           python3 -m pip install --user --break-system-packages cadquery-ocp==8.0.1.1.0
+          command -v occt-draw || command -v DRAWEXE
+          python3 -c "import OCP"
 
       - name: moon version
         run: moon version --all
@@ -59,30 +66,46 @@ jobs:
       - name: moon update
         run: moon update
 
-      - name: bake a boolean example without SolidCraft
-        run: python3 scripts/bake_test.py
-
       - name: generate example STEP and URDF files
         run: |
           mkdir -p /tmp/cad-fixtures
-          for n in 02 05 06; do
-            ./examples/run-example.sh "$n" --headless -o "/tmp/cad-fixtures/$n.step"
-            ./examples/run-example.sh "$n" --headless --urdf "/tmp/cad-fixtures/$n.urdf"
-          done
+          n="${{ matrix.example }}"
+          ./examples/run-example.sh "$n" --headless -o "/tmp/cad-fixtures/$n.step"
+          ./examples/run-example.sh "$n" --headless --urdf "/tmp/cad-fixtures/$n.urdf"
 
-      - name: validate generated STEP files (including tessellation)
-        run: moon run scripts/validate-step -- /tmp/cad-fixtures/*.step
-
-      - name: validate generated URDF files
+      - name: validate generated STEP file
+        shell: bash
+        env:
+          FULL_MESH: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
         run: |
-          for f in /tmp/cad-fixtures/*.urdf; do
-            moon run scripts/validate-urdf -- "$f"
-          done
+          n="${{ matrix.example }}"
+          args=()
+          if [[ "$FULL_MESH" != "true" ]]; then
+            args+=(--no-mesh)
+          fi
+          moon run scripts/validate-step -- "${args[@]}" "/tmp/cad-fixtures/$n.step"
 
-  deep:
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+      - name: validate generated URDF file
+        run: |
+          n="${{ matrix.example }}"
+          moon run scripts/validate-urdf -- "/tmp/cad-fixtures/$n.urdf"
+
+      - name: generate ROS bundle and validate mesh references
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        run: |
+          n="${{ matrix.example }}"
+          bundle="/tmp/cad-bundle-$n"
+          rm -rf "$bundle"
+          ./examples/run-example.sh "$n" --headless --bundle "$bundle"
+          urdf="$(find "$bundle" -name '*.urdf' -print -quit)"
+          test -n "$urdf"
+          package_root="$(dirname "$(dirname "$urdf")")"
+          moon run scripts/validate-urdf -- \
+            --check-meshes --package-root "$package_root" "$urdf"
+
+  bake:
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
 
@@ -123,28 +146,5 @@ jobs:
         run: python3 scripts/bake_test.py
 
       - name: quick-start onboarding (fresh module from the registry)
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         run: moon run --quiet scripts/onboarding-test
-
-      - name: generate example STEP and URDF files
-        run: |
-          mkdir -p /tmp/cad-fixtures
-          for n in 02 05 06; do
-            ./examples/run-example.sh "$n" --headless -o "/tmp/cad-fixtures/$n.step"
-            ./examples/run-example.sh "$n" --headless --urdf "/tmp/cad-fixtures/$n.urdf"
-          done
-
-      - name: validate generated STEP files (including tessellation)
-        run: moon run scripts/validate-step -- /tmp/cad-fixtures/*.step
-
-      - name: generate ROS bundles and validate mesh references
-        run: |
-          for n in 02 05 06; do
-            bundle="/tmp/cad-bundle-$n"
-            rm -rf "$bundle"
-            ./examples/run-example.sh "$n" --headless --bundle "$bundle"
-            urdf="$(find "$bundle" -name '*.urdf' -print -quit)"
-            test -n "$urdf"
-            package_root="$(dirname "$(dirname "$urdf")")"
-            moon run scripts/validate-urdf -- \
-              --check-meshes --package-root "$package_root" "$urdf"
-          done
