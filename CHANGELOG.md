@@ -6,6 +6,10 @@ Entries start with the most recent releases.
 
 ## [Unreleased]
 
+### Added
+
+- Pure-MoonBit `--export-gifs` in Actuator Studio regenerates the README GIFs from the live UI.
+
 ## [v0.2.74] - 2026-12-16
 
 ### Added

@@ -314,6 +314,10 @@ and export assembled or exploded ISO 10303-21 STEP files directly:
 | **Cup Harmonic (Strain-Wave)** | **Flat / Pancake Harmonic** |
 | ![Cup Harmonic Drive](assets/actuator-harmonic.gif) | ![Flat Harmonic Drive](assets/actuator-flat-harmonic.gif) |
 
+Regenerate all six GIFs from the live Studio UI in pure MoonBit with
+`./tools/actuator-studio/run.sh --export-gifs` (add `--kind harmonic` for one
+topology, or `--out-dir <dir> --target-mb 3.0` to override the output).
+
 ## API documentation
 
 Doc comments on every public declaration feed hover docs in editors and the

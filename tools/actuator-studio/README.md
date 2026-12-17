@@ -35,6 +35,8 @@ while files are generated; the status line updates when the job finishes.
 - **Export MBT…** (`actuator-<motor>-<kind>.mbt`) writes a standalone MoonBit
   program that regenerates the native CSG STEP source; evaluate it with
   `python3 scripts/csg_eval.py` for the flat STEP.
+- **Animated GIF export** (`--export-gifs`) auto-captures the live Studio UI and
+  regenerates all six README animations in pure MoonBit.
 
 For support-free 3D printing of two-tier gearboxes (Stepped Planetary and
 Wolfrom 3K) without unremovable internal supports, see the native MoonBit
@@ -49,7 +51,17 @@ Headless CLI exports are also supported:
 ./run.sh --kind stepped --export-gearbox <file-gearbox.step>
 ./run.sh --kind stepped --export-cartridge <dir>
 ./run.sh --export-svg <frame.svg> [--kind <topology>] [--angle <rad>]
+./run.sh --export-gifs
+./run.sh --export-gifs --kind harmonic
+./run.sh --export-gifs --out-dir /tmp/gifs --target-mb 3.0
 ```
+
+`--export-gifs` auto-captures the live Studio UI, renders deterministic 1×-speed
+frames in pure MoonBit (`@gpui.rasterize_paths` + `@gif.encode_all`), and writes
+`assets/actuator-<kind>.gif` (or `<out-dir>/actuator-<kind>.gif`). `--kind`
+limits the export to one topology; `--target-mb` sets the size budget (default
+`3.0`). On macOS, `capture_window_png` needs Screen Recording permission for
+the terminal/app that launches the studio.
 
 For a slicer-ready mesh, convert any exported STEP with the CSG-aware
 converter (it evaluates the boolean tree, then tessellates with OCCT):

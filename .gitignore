@@ -25,3 +25,5 @@ __pycache__
 !CONTRIBUTING.md
 
 _site/
+
+/devnotes/
