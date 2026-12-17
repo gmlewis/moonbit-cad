@@ -150,3 +150,12 @@ test "assembly marker detected" {
     is_assembly_document(wrap("/* NEXT_ASSEMBLY_USAGE_OCCURRENCE */")),
   )
 }
+
+///|
+test "reference scan ignores strings that look like entity refs" {
+  let refs = parse_refs_list(
+    "GEOMETRIC_REPRESENTATION_CONTEXT(3) REPRESENTATION_CONTEXT('Context #1','3D',#42)",
+  )
+  assert_eq(refs, [42])
+  assert_eq(parse_refs_list("REPRESENTATION_CONTEXT('it''s #7',#8)"), [8])
+}

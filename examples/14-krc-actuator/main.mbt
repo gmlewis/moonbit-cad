@@ -3369,8 +3369,8 @@ async fn main {
 
   let positions : Map[String, Double] = Map([])
 
-  // Native STEP CSG (`to_csg_step()`) preserves boolean trees without calling
-  // external CAD kernels during STEP output; SolidCraft evaluates them on load.
+  // Build-package assembly/exploded STEPs bake boolean nodes into flat,
+  // trimmed B-Rep so the animated glTF shows the real geometry.
 
   @common.write_output(
     assembly,
@@ -3397,7 +3397,8 @@ async fn main {
     )
     let stack = krc_explode_stack()
     let exploded = exploded_design(design, name="14-krc-actuator-exploded")
-    let text = exploded.to_instanced_step_string(
+    let text = @common.baked_assembly_step_text(
+      exploded,
       assembly_name="14-krc-actuator-exploded",
     )
     match exploded_target {

@@ -225,10 +225,72 @@ pub async fn parse_args(
 }
 
 ///|
-/// Preserves boolean trees in `design` untouched so native STEP CSG
-/// (`to_csg_step()`) emits them without calling any external CAD kernel.
-fn evaluate_difference_nodes(design : @step_cad.Design) -> @step_cad.Design {
-  design
+/// Evaluates every kernel-dependent node of `design` (a boolean join/cut or
+/// an edge feature) with the headless OCCT/OCP evaluator and replaces it with
+/// an `ImportedStep` carrying the same node name and color.
+///
+/// The result compiles through the ordinary assembly writers as flat, trimmed
+/// B-Rep geometry, so `assembly.step`, `exploded.step`, and the animated glTF
+/// derived from them show the baked solids instead of nominal boolean faces.
+/// Nodes that need no kernel are kept unchanged. If one node fails to
+/// evaluate, a warning is printed and the original node is kept so the build
+/// can still finish.
+pub async fn bake_kernel_nodes(design : @step_cad.Design) -> @step_cad.Design {
+  if !design_needs_kernel(design) {
+    return design
+  }
+  let mut out = @step_cad.Design::new(
+    name=design.name,
+    description=design.description,
+    documentation=design.documentation,
+  )
+  for node in design.nodes() {
+    if !shape_needs_kernel(node.shape) {
+      out = out.add(node)
+      continue
+    }
+    let single = @step_cad.Design::new(name=node.name).add(node)
+    let evaluated = single.to_step_evaluated() catch {
+      err => {
+        @cli.eprintln(
+          "warning: could not bake '\{node.name}' for the assembly STEP: \{err}",
+        )
+        ""
+      }
+    }
+    if evaluated == "" {
+      out = out.add(node)
+      continue
+    }
+    let renamed = evaluated.replace_all(
+      old="'evaluated'",
+      new="'" + node.name + "'",
+    )
+    match @step_cad.ImportedStep::from_string(renamed, source=node.name) {
+      Ok(imp) =>
+        out = out.add(
+          imp.as_shape().with_name(node.name).with_color(node.color),
+        )
+      Err(_) => out = out.add(node)
+    }
+  }
+  out
+}
+
+///|
+/// Returns hierarchical STEP text for `design` with every kernel-dependent
+/// node baked to flat trimmed B-Rep. Use this for build-package
+/// `assembly.step` and `exploded.step`, which feed the animated glTF export.
+pub async fn baked_assembly_step_text(
+  design : @step_cad.Design,
+  assembly_name~ : String,
+) -> String {
+  let baked = bake_kernel_nodes(design)
+  if baked.nodes.length() > 1 && !design_needs_kernel(baked) {
+    baked.to_instanced_step_string(assembly_name~)
+  } else {
+    baked.to_step_file()
+  }
 }
 
 ///|
@@ -1992,15 +2054,10 @@ pub async fn write_output(
           }
         }
       }
-      let asm_design = evaluate_difference_nodes(design)
-      if asm_design.nodes.length() > 1 && !design_needs_kernel(asm_design) {
-        @step_cad.write_text_file(
-          asm_design.to_instanced_step_string(assembly_name=comp.display_name()),
-          Some(dir + "/assembly.step"),
-        )
-      } else {
-        asm_design.write_step_file(Some(dir + "/assembly.step"))
-      }
+      @step_cad.write_text_file(
+        baked_assembly_step_text(design, assembly_name=comp.display_name()),
+        Some(dir + "/assembly.step"),
+      )
       @cad.gltf_safe_design(design).to_gltf_file(Some(dir + "/assembly.gltf"))
       // The interactive preview: START-HERE.html loads viewer.js, which fetches
       // assembly.gltf. The static views/iso.png remains the offline fallback.
@@ -2045,21 +2102,16 @@ pub async fn write_output(
           trace_lines=true,
           cap=assembly_cap,
         )
-        let exp_design = evaluate_difference_nodes(
-          raw_exp.with_documentation(
-            build_step_documentation(comp, raw_exp.documentation),
-          ),
+        let exp_design = raw_exp.with_documentation(
+          build_step_documentation(comp, raw_exp.documentation),
         )
-        if exp_design.nodes.length() > 1 && !design_needs_kernel(exp_design) {
-          @step_cad.write_text_file(
-            exp_design.to_instanced_step_string(
-              assembly_name=comp.display_name() + " (Exploded)",
-            ),
-            Some(dir + "/exploded.step"),
-          )
-        } else {
-          exp_design.write_step_file(Some(dir + "/exploded.step"))
-        }
+        @step_cad.write_text_file(
+          baked_assembly_step_text(
+            exp_design,
+            assembly_name=comp.display_name() + " (Exploded)",
+          ),
+          Some(dir + "/exploded.step"),
+        )
       }
       comp
       .to_urdf_bundle(joint_positions~)

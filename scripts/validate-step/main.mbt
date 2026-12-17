@@ -674,8 +674,22 @@ fn parse_refs_list(s : String) -> Array[Int32] {
   let cs = s.to_array()
   let n = cs.length()
   let mut i = 0
+  let mut in_str = false
   while i < n {
-    if cs[i] == '#' {
+    let ch = cs[i]
+    if in_str {
+      if ch == '\'' {
+        if i + 1 < n && cs[i + 1] == '\'' {
+          i = i + 2
+          continue
+        }
+        in_str = false
+      }
+      i = i + 1
+    } else if ch == '\'' {
+      in_str = true
+      i = i + 1
+    } else if ch == '#' {
       i = i + 1
       let d_start = i
       while i < n && is_ascii_digit(cs[i]) {

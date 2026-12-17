@@ -13,6 +13,10 @@ pub const EXIT_USAGE : Int32 = 2
 
 pub async fn apply_bottom_chamfer(String, chamfer_mm? : Double) -> Unit
 
+pub async fn bake_kernel_nodes(@gmlewis/step/cad.Design) -> @gmlewis/step/cad.Design
+
+pub async fn baked_assembly_step_text(@gmlewis/step/cad.Design, assembly_name~ : String) -> String
+
 pub async fn build_gearbox_component(GearboxConfig, detail? : @gmlewis/step/components/common.DetailLevel) -> (@gmlewis/cad.Component, Array[@components.MotorizedStageSpec], String, String)
 
 pub fn check_component_first_layers(@gmlewis/cad.Component) -> Array[String]

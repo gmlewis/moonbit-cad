@@ -770,7 +770,10 @@ pub async fn run_gearbox_cli(defaults : GearboxConfig) -> Unit {
       design,
       name="\{defaults.prog}-exploded",
     )
-    let text = exploded.to_step_file()
+    let text = baked_assembly_step_text(
+      exploded,
+      assembly_name="\{defaults.prog}-exploded",
+    )
     match exploded_target {
       Some(path) => @step_cad.write_text_file(text, Some(path))
       None => ()

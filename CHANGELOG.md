@@ -10,6 +10,11 @@ Entries start with the most recent releases.
 
 - Pure-MoonBit `--export-gifs` in Actuator Studio regenerates the README GIFs from the live UI.
 
+### Fixed
+
+- Build-package assembly/exploded STEP exports bake boolean nodes because animated glTF now uses trimmed B-Rep.
+- STEP reference validation ignores `#` sequences inside quoted strings.
+
 ## [v0.2.74] - 2026-12-16
 
 ### Added

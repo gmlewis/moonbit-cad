@@ -991,7 +991,10 @@ async fn main {
       design,
       name="02-planetary-actuator-exploded",
     )
-    let text = exploded.to_step_file()
+    let text = @common.baked_assembly_step_text(
+      exploded,
+      assembly_name="02-planetary-actuator-exploded",
+    )
     match exploded_target {
       Some(path) => @step_cad.write_text_file(text, Some(path))
       None => ()
