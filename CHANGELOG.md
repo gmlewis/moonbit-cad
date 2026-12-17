@@ -6,6 +6,8 @@ Entries start with the most recent releases.
 
 ## [Unreleased]
 
+## [v0.2.74] - 2026-12-16
+
 ### Added
 
 - Imported STEP query/edit API on `BodyPart` and `Component`.
