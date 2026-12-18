@@ -2454,12 +2454,24 @@ async fn run_build_site(
   } else {
     save_manifest(site_dir, manifest_entries)
   }
-  // Emit cards in canonical example slug order.
+  // Emit cards in canonical example slug order, keeping already-built pages
+  // from site_dir when --only updates a subset.
   let ordered_cards : Array[Card] = []
-  for pair in examples {
-    match cards_by_slug.get(pair.1) {
+  let card_sources = if only_tokens.is_empty() {
+    examples
+  } else {
+    all_examples
+  }
+  for pair in card_sources {
+    let (ex_dir, slug) = pair
+    match cards_by_slug.get(slug) {
       Some(c) => ordered_cards.push(c)
-      None => ()
+      None => {
+        let site_ex_dir = path_join(path_join(site_dir, "examples"), slug)
+        if is_file(path_join(site_ex_dir, "index.html")) {
+          ordered_cards.push(make_card_from_site(ex_dir, slug, site_ex_dir))
+        }
+      }
     }
   }
   write_catalog_index(
