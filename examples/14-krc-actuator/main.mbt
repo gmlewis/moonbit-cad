@@ -1189,38 +1189,39 @@ fn krc_housing_front_node() -> @step_cad.SceneNode {
     .with_name("housing_front_base")
   // Twelve-lobed cavity: Ø24.8 lobes on a 29.45 mm circle at 18 + 30k degrees,
   // joined through the center, plus the ten Ø6.7 pin scallops and the twenty
-  // Ø2 holes flanking them. All are open to the z = 75.5 bottom face.
-  let cavity : Array[@step_cad.SceneNode] = []
+  // Ø2 holes flanking them. All are open to the z = 75.5 bottom face, so start
+  // at z = 75.0 to avoid coplanar-face degeneracy in OCCT boolean cuts.
+  let cutters : Array[@step_cad.SceneNode] = []
   for i in 0..<12 {
     let a = (18.0 + 30.0 * i.to_double()) * @math.PI / 180.0
-    cavity.push(
+    cutters.push(
       cylinder_cutter(
         "housing_front_lobe_\{i + 1}",
         24.8,
-        75.5,
+        75.0,
         88.5,
         29.45 * @math.cos(a),
         29.45 * @math.sin(a),
       ),
     )
   }
-  cavity.push(
-    cylinder_cutter("housing_front_center", 37.33, 75.5, 88.5, 0.0, 0.0),
+  cutters.push(
+    cylinder_cutter("housing_front_center", 37.33, 75.0, 88.5, 0.0, 0.0),
   )
   for i in 0..<10 {
     let adeg = 36.0 * i.to_double()
     let a = adeg * @math.PI / 180.0
     let px = 38.5 * @math.cos(a)
     let py = 38.5 * @math.sin(a)
-    cavity.push(
-      cylinder_cutter("housing_front_scallop_\{i + 1}", 6.7, 75.5, 88.5, px, py),
+    cutters.push(
+      cylinder_cutter("housing_front_scallop_\{i + 1}", 6.7, 75.0, 88.5, px, py),
     )
     for s in [-1.0, 1.0] {
-      cavity.push(
+      cutters.push(
         cylinder_cutter(
           "housing_front_scallop_hole_\{i + 1}_\{if s > 0.0 { 2 } else { 1 }}",
           2.0,
-          75.5,
+          75.0,
           88.5,
           px + 1.87 * @math.cos(a) - s * 3.928 * @math.sin(a),
           py + 1.87 * @math.sin(a) + s * 3.928 * @math.cos(a),
@@ -1228,28 +1229,29 @@ fn krc_housing_front_node() -> @step_cad.SceneNode {
       )
     }
   }
-  let cavity_node = @step_cad.union_all(cavity, name="housing_front_cavity")
-  // The 45-degree lead-in from the Ø61.08 bore to the Ø65.08 seat rim.
+  // The 45-degree lead-in from the Ø65.08 seat rim (r = 32.54 at z = 97.5)
+  // through r = 33.54 at z = 98.5, extended 0.5 mm above the top face.
   let leadin = @step_cad.RevolvedProfile::new([
-      @step_cad.RevLine((0.0, 98.5), (33.54, 98.5)),
-      @step_cad.RevLine((33.54, 98.5), (32.54, 97.5)),
+      @step_cad.RevLine((0.0, 99.0), (34.04, 99.0)),
+      @step_cad.RevLine((34.04, 99.0), (32.54, 97.5)),
       @step_cad.RevLine((32.54, 97.5), (0.0, 97.5)),
     ])
     .as_shape()
     .with_name("housing_front_leadin")
-  let cutters : Array[@step_cad.SceneNode] = [
-    cavity_node,
-    cylinder_cutter("housing_front_bore", 61.0, 88.5, 90.0, 0.0, 0.0),
-    cylinder_cutter("housing_front_seat", 65.08, 90.0, 97.5, 0.0, 0.0),
-    leadin,
-  ]
+  cutters.push(
+    cylinder_cutter("housing_front_bore", 61.0, 88.0, 90.5, 0.0, 0.0),
+  )
+  cutters.push(
+    cylinder_cutter("housing_front_seat", 65.08, 90.0, 97.7, 0.0, 0.0),
+  )
+  cutters.push(leadin)
   for i in 0..<10 {
     let a = 36.0 * i.to_double() * @math.PI / 180.0
     cutters.push(
       cylinder_cutter(
         "housing_front_web_hole_\{i + 1}",
         3.2,
-        88.5,
+        88.0,
         94.5,
         38.5 * @math.cos(a),
         38.5 * @math.sin(a),
@@ -1262,17 +1264,17 @@ fn krc_housing_front_node() -> @step_cad.SceneNode {
     let px = 50.65 * @math.cos(a)
     let py = 50.65 * @math.sin(a)
     cutters.push(
-      cylinder_cutter("housing_front_m3_\{i + 1}", 3.3, 75.5, 85.0, px, py),
+      cylinder_cutter("housing_front_m3_\{i + 1}", 3.3, 75.0, 85.5, px, py),
     )
     cutters.push(
-      cylinder_cutter("housing_front_m3_cb_\{i + 1}", 6.0, 85.0, 94.0, px, py),
+      cylinder_cutter("housing_front_m3_cb_\{i + 1}", 6.0, 85.0, 94.5, px, py),
     )
     cutters.push(
       cylinder_cutter(
         "housing_front_m3_head_\{i + 1}",
         11.0,
         94.0,
-        98.5,
+        99.0,
         px,
         py,
       ),
@@ -1283,7 +1285,7 @@ fn krc_housing_front_node() -> @step_cad.SceneNode {
         adeg,
         3.0,
         85.0,
-        94.0,
+        94.5,
       ),
     )
     cutters.push(
@@ -1292,7 +1294,7 @@ fn krc_housing_front_node() -> @step_cad.SceneNode {
         adeg,
         5.5,
         94.0,
-        98.5,
+        99.0,
       ),
     )
   }
