@@ -72,58 +72,6 @@ pub fn detail_level_with_threads(
 }
 
 ///|
-/// Replaces a chamfered prism with the equivalent extruded profile.
-///
-/// The STEP kernel's chamfered-prism compiler chooses face-loop direction from
-/// a signed area test that can flip when the solid is translated away from the
-/// origin, producing inconsistently oriented shared edges. The imported
-/// hardware keeps its outline and bores but drops the small edge chamfer, so
-/// every exported STEP validates under translation.
-fn flatten_chamfered_prism(node : @step_cad.SceneNode) -> @step_cad.SceneNode {
-  match node.shape {
-    @step_cad.Shape::ChamferedPrism(prism) => {
-      let mut z0 = prism.levels[0].0
-      let mut z1 = prism.levels[0].0
-      for level in prism.levels {
-        if level.0 < z0 {
-          z0 = level.0
-        }
-        if level.0 > z1 {
-          z1 = level.0
-        }
-      }
-      let height = if z1 - z0 > 1.0e-9 { z1 - z0 } else { 1.0 }
-      let holes = match prism.hole {
-        Some(hole) => [hole]
-        None => []
-      }
-      let shape = @step_cad.ExtrudedProfile::new(prism.base, height, holes~)
-      let placed = shape
-        .with_name(node.name)
-        .with_color(node.color)
-        .translate(z=z0)
-      transform_scene_node(placed, @step_cad.Transform::from_node(node))
-    }
-    @step_cad.Shape::Union(union) => {
-      let children = union.nodes.map(flatten_chamfered_prism)
-      let rebuilt = @step_cad.union_all(children, name=node.name).with_color(
-        node.color,
-      )
-      transform_scene_node(rebuilt, @step_cad.Transform::from_node(node))
-    }
-    @step_cad.Shape::Difference(difference) => {
-      let base = flatten_chamfered_prism(difference.base)
-      let cutters = difference.cutters.map(flatten_chamfered_prism)
-      let rebuilt = @step_cad.difference(base, cutters, name=node.name).with_color(
-        node.color,
-      )
-      transform_scene_node(rebuilt, @step_cad.Transform::from_node(node))
-    }
-    _ => node
-  }
-}
-
-///|
 /// Materializes one component layer with its placement applied.
 fn placed_layer_node(
   layer : @step_common.ComponentLayer,
@@ -361,9 +309,29 @@ fn local_shape_inertial(
     }
     @step_cad.Shape::Difference(diff) => {
       let base_in = node_inertial(diff.base, density)
+      let (bx0, bx1, by0, by1, bz0, bz1) = diff.base.bounding_box()
       let mut cut_mass = 0.0
       for cutter in diff.cutters {
-        cut_mass = cut_mass + node_inertial(cutter, density).mass
+        let (cx0, cx1, cy0, cy1, cz0, cz1) = cutter.bounding_box()
+        let cutter_bbox_vol = (cx1 - cx0) * (cy1 - cy0) * (cz1 - cz0)
+        let ox = (if bx1 < cx1 { bx1 } else { cx1 }) -
+          (if bx0 > cx0 { bx0 } else { cx0 })
+        let oy = (if by1 < cy1 { by1 } else { cy1 }) -
+          (if by0 > cy0 { by0 } else { cy0 })
+        let oz = (if bz1 < cz1 { bz1 } else { cz1 }) -
+          (if bz0 > cz0 { bz0 } else { cz0 })
+        if ox > 0.0 && oy > 0.0 && oz > 0.0 && cutter_bbox_vol > 1.0e-12 {
+          let overlap_vol = ox * oy * oz
+          let raw_frac = overlap_vol / cutter_bbox_vol
+          let frac = if raw_frac < 0.0 {
+            0.0
+          } else if raw_frac > 1.0 {
+            1.0
+          } else {
+            raw_frac
+          }
+          cut_mass = cut_mass + node_inertial(cutter, density).mass * frac
+        }
       }
       let min_mass = base_in.mass * 0.08
       let net_mass = if base_in.mass - cut_mass < min_mass {
@@ -530,8 +498,7 @@ pub fn BodyPart::from_step_component(
   let bodies : Array[BodyPart] = []
   let mut first = true
   for node in nodes {
-    let safe = flatten_chamfered_prism(node)
-    let placed = transform_scene_node_urdf(safe, xform)
+    let placed = transform_scene_node_urdf(node, xform)
     let body_part = if first { part } else { None }
     let body = body_part_from_placed_node(placed, density, body_part)
     bodies.push(

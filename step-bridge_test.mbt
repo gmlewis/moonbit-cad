@@ -227,9 +227,10 @@ test "from_scene_node uses true shape volume for hollow tubes and curved arcs" {
 }
 
 ///|
-test "gltf_safe_node keeps centered bounding boxes and uses coaxial proxies for round solids" {
-  // 1. Hollow revolved tube becomes a hollow tube (ExtrudedProfile with a hole)
-  // centered on [-50..50, -50..50, 0..20].
+test "gltf_safe_node keeps analytic solids and proxies only non-native shapes" {
+  // 1. A hollow revolved tube stays exact (the glTF exporter now tessellates
+  // analytic cylindrical/toroidal bands) and keeps its centered [-50..50,
+  // -50..50, 0..20] bounds.
   let tube = @step_cad.RevolvedProfile::tube(100.0, 90.0, 20.0)
     .as_shape()
     .with_name("hollow-ring")
@@ -239,9 +240,11 @@ test "gltf_safe_node keeps centered bounding boxes and uses coaxial proxies for 
   assert_true((ty0 + 50.0).abs() < 0.5 && (ty1 - 50.0).abs() < 0.5)
   assert_true(tz0.abs() < 1.0e-6 && (tz1 - 20.0).abs() < 1.0e-6)
   match safe_tube.shape {
-    @step_cad.Shape::ExtrudedProfile(ext) =>
-      assert_eq(ext.profile.holes.length(), 1)
-    _ => fail("expected hollow tube ExtrudedProfile for RevolvedProfile::tube")
+    @step_cad.Shape::RevolvedProfile(_) => ()
+    _ =>
+      fail(
+        "expected exact RevolvedProfile pass-through for RevolvedProfile::tube",
+      )
   }
 
   // 2. Centered imported STEP disk along Y (38 x 9.5 x 38, like moteus-c1)
@@ -280,4 +283,24 @@ test "gltf_safe_node keeps centered bounding boxes and uses coaxial proxies for 
   assert_true((bx0 + 5.0).abs() < 1.0e-6 && (bx1 - 5.0).abs() < 1.0e-6)
   assert_true((by0 + 10.0).abs() < 1.0e-6 && (by1 - 10.0).abs() < 1.0e-6)
   assert_true((bz0 + 15.0).abs() < 1.0e-6 && (bz1 - 15.0).abs() < 1.0e-6)
+}
+
+///|
+test "difference mass estimation clips overshooting cutters to base bbox" {
+  // 20 x 20 x 4 mm plate (vol = 1600 mm^3) drilled by a 6 mm diam, 200 mm tall
+  // overshooting cylinder cutter (full cutter vol = 5654.87 mm^3 > base!).
+  // True removed volume = pi * 3^2 * 4 = 113.10 mm^3 -> true net vol = 1486.90 mm^3.
+  // At 1000 kg/m^3, true net mass is ~0.001487 kg (not clamped to 8% = 0.000128 kg).
+  let plate = @step_cad.Cuboid::new(20.0, 20.0, 4.0)
+    .with_name("plate")
+    .translate(x=-10.0, y=-10.0, z=0.0)
+  let drill = @step_cad.Cylinder::new(6.0, 200.0)
+    .with_name("drill")
+    .translate(z=-98.0)
+  let drilled = @step_cad.difference(plate, [drill], name="drilled_plate")
+  let body = @cad.BodyPart::from_scene_node(
+    drilled,
+    density=@urdf.Density::kg_per_m3(1000.0),
+  )
+  assert_true(body.inertial.mass > 0.0014 && body.inertial.mass < 0.00155)
 }

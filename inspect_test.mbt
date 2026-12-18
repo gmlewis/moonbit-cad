@@ -66,6 +66,11 @@ test "inspect json states its analysis assumptions" {
   assert_false(jbool(jfield(analysis, "inertia_from_bounding_box")))
   assert_eq(jstr(jfield(analysis, "statics")), "gravity_only")
   assert_false(jbool(jfield(analysis, "gltf_proxies")))
+  // BodyPart::tube_mm uses Inertial::from_tube_density (exact hollow-cylinder
+  // inertia), so it must not be flagged as inertia_from_bounding_box.
+  let tubed = boxes.add_body(@cad.BodyPart::tube_mm("sleeve", 20.0, 12.0, 30.0))
+  let tube_analysis = jfield(@json.parse(tubed.inspect_json()), "analysis")
+  assert_false(jbool(jfield(tube_analysis, "inertia_from_bounding_box")))
   let profiled = boxes.add_body(
     @cad.BodyPart::extruded_profile_mm(
       "plate",
@@ -89,8 +94,8 @@ test "inspect json states its analysis assumptions" {
     @json.parse(revolved.inspect_json()),
     "analysis",
   )
-  // A revolved solid becomes a coaxial proxy cylinder in glTF.
-  assert_true(jbool(jfield(revolved_analysis, "gltf_proxies")))
+  // A revolved solid tessellates natively in glTF, so no proxy is needed.
+  assert_false(jbool(jfield(revolved_analysis, "gltf_proxies")))
 }
 
 ///|

@@ -24,6 +24,31 @@ pub(all) struct HoleInfo {
 }
 
 ///|
+/// Returns every hole loop of `e`, including an analytic `round_bore` when
+/// present.
+fn extruded_arc_all_holes(
+  e : @step_cad.ExtrudedArcProfile,
+) -> Array[@step_cad.ExtrudedArcHole] {
+  let out = e.hole_info()
+  match e.round_bore {
+    Some(((cx, cy), diam_mm)) if diam_mm > 0.0 => {
+      let bore_loop = @step_cad.arc_circle_loop(cx, cy, diam_mm)
+      let bore_info = @step_cad.ExtrudedArcProfile::new(
+        e.segments,
+        e.height_mm,
+        holes=[bore_loop],
+      ).hole_info()
+      match bore_info.get(0) {
+        Some(hole) => out.push(hole)
+        None => ()
+      }
+    }
+    _ => ()
+  }
+  out
+}
+
+///|
 /// Component::profile_holes lists every hole of every `ExtrudedArcProfile`
 /// body with its world-frame entry and exit centers at the given joint
 /// positions. A hole that lands somewhere unexpected shows up here
@@ -51,7 +76,7 @@ pub fn Component::profile_holes(
           let xform = @step_cad.Transform::from_node(placed)
 
           //
-          for i, hole in e.hole_info() {
+          for i, hole in extruded_arc_all_holes(e) {
             let (cx, cy) = hole.center_mm
             out.push({
               link: link.name,
@@ -143,10 +168,21 @@ pub fn Component::hole_report(
             errors = errors + 1
             text = text +
               "ERROR invalid profile (the STEP writer skips it): \{name}; loops must be closed and counter-clockwise with positive height\n"
-          } else if e.holes.length() > 0 && e.min_hole_wall_mm() < min_wall_mm {
-            warnings = warnings + 1
-            text = text +
-              "ADVISORY thin wall \{audit_fmt(e.min_hole_wall_mm())} mm around a hole in \{name} (minimum \{audit_fmt(min_wall_mm)} mm)\n"
+          } else {
+            let all_holes = extruded_arc_all_holes(e)
+            if !all_holes.is_empty() {
+              let mut min_wall = 1.0 / 0.0
+              for hole in all_holes {
+                if hole.wall_mm < min_wall {
+                  min_wall = hole.wall_mm
+                }
+              }
+              if min_wall < min_wall_mm {
+                warnings = warnings + 1
+                text = text +
+                  "ADVISORY thin wall \{audit_fmt(min_wall)} mm around a hole in \{name} (minimum \{audit_fmt(min_wall_mm)} mm)\n"
+              }
+            }
           }
         }
         _ => ()

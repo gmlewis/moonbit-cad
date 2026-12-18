@@ -64,15 +64,17 @@ fn inspect_object(entries : Array[(String, @json.Json)]) -> @json.Json {
 /// (booleans, fillets, chamfers) falls back to its bounding box in
 /// `node_inertial`. A box or a cylinder carries a closed-form inertial.
 ///
-/// Limitation: `BodyPart::tube_mm` also builds an arc-loop extrusion, so a
-/// tube is reported here even though `tube_mm` sets the exact hollow-cylinder
-/// inertial; a profile body handed to `BodyPart::from_scene_node` is reported
-/// the same way even though its triangle mesh gives it an exact inertial.
+/// `BodyPart::tube_mm` builds an `ExtrudedArcProfile` with an exact
+/// hollow-cylinder inertial (`Inertial::from_tube_density`) and a single
+/// `Cylinder` collision primitive, so it is excluded from the bounding-box
+/// heuristic.
 fn inspect_body_inertia_from_bounding_box(body : BodyPart) -> Bool {
   match body.node.shape {
     @step_cad.Shape::Cuboid(_) | @step_cad.Shape::Cylinder(_) => false
+    @step_cad.Shape::ExtrudedArcProfile(_) =>
+      !(body.collisions.length() == 1 &&
+      body.collisions[0].geometry is @urdf.Geometry::Cylinder(_, _))
     @step_cad.Shape::ExtrudedProfile(_)
-    | @step_cad.Shape::ExtrudedArcProfile(_)
     | @step_cad.Shape::RevolvedProfile(_)
     | @step_cad.Shape::SweptProfile(_)
     | @step_cad.Shape::ImportedStep(_) => true

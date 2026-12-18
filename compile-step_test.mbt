@@ -339,3 +339,47 @@ test "has_explode_spec detects first-class explosion metadata" {
   assert_true(comp.has_explode_spec())
   assert_false(@cad.Component::new("plain").has_explode_spec())
 }
+
+///|
+test "multi-hole extruded arc plate exports true holed smooth gltf" {
+  let comp = @cad.Component::new("plate").add_body(
+    @cad.BodyPart::rect_plate_mm(
+      "plate",
+      width_mm=80.0,
+      height_mm=50.0,
+      thickness_mm=8.0,
+      corner_radius_mm=6.0,
+      bore_diam_mm=12.0,
+      bolt_circles=[(4, 30.0, 5.4)],
+    ),
+  )
+  let safe = @cad.gltf_safe_node(comp.bodies[0].node)
+  match safe.shape {
+    @step_cad.Shape::ExtrudedArcProfile(ep) => {
+      assert_eq(ep.holes.length(), 4)
+      assert_true(ep.round_bore is Some(_))
+    }
+    _ => fail("multi-hole plate must pass through as an ExtrudedArcProfile")
+  }
+  let gltf = comp.to_gltf()
+  assert_true(gltf.contains("\"2.0\""))
+  let doc = @json.parse(gltf) catch { _ => fail("gltf must be valid JSON") }
+  let mut total_vertices = 0
+  match doc {
+    { "accessors": Array(accessors), .. } =>
+      for acc in accessors {
+        match acc {
+          {
+            "type": "VEC3",
+            "componentType": Number(ct, ..),
+            "count": Number(count, ..),
+            "min": _,
+            ..
+          } => if ct.to_int() == 5126 { total_vertices += count.to_int() }
+          _ => ()
+        }
+      }
+    _ => fail("gltf missing accessors")
+  }
+  assert_true(total_vertices > 500)
+}

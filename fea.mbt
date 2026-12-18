@@ -109,7 +109,7 @@ pub fn MaterialProperties::from_name(name : String) -> MaterialProperties {
     MaterialProperties::pa_cf()
   } else if lower.contains("petg") {
     MaterialProperties::petg()
-  } else if lower.contains("aluminum") || lower.contains("aluminum") {
+  } else if lower.contains("aluminum") || lower.contains("aluminium") {
     MaterialProperties::aluminum_6061()
   } else if lower.contains("steel") {
     MaterialProperties::steel_mild()

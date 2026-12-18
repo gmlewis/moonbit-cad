@@ -406,50 +406,319 @@ pub async fn write_view_artifact(
 }
 
 ///|
-/// Collects the names of `node`'s imported vendor STEP solids.
-///
-/// Booleans nest their operands, so the scan recurses: the Blender exporter
-/// walks the same tree and aborts on the first `ImportedStep` it reaches,
-/// nested inside a boolean or not.
-fn collect_imported_bodies(
-  node : @step_cad.SceneNode,
-  names : Array[String],
-) -> Unit {
-  match node.shape {
-    @step_cad.Shape::ImportedStep(_) => names.push(node.name)
-    @step_cad.Shape::Union(union) =>
-      for child in union.nodes {
-        collect_imported_bodies(child, names)
-      }
-    @step_cad.Shape::Difference(difference) => {
-      collect_imported_bodies(difference.base, names)
-      for cutter in difference.cutters {
-        collect_imported_bodies(cutter, names)
-      }
-    }
-    _ => ()
+/// Returns true when `shape` needs a baked and tessellated mesh for Blender
+/// export (booleans, fillets, chamfers, imported STEP solids, or smooth
+/// B-spline sweeps and bevel gears).
+fn shape_needs_baked_mesh(shape : @step_cad.Shape) -> Bool {
+  match shape {
+    @step_cad.Shape::Difference(_)
+    | @step_cad.Shape::Union(_)
+    | @step_cad.Shape::Fillet(_)
+    | @step_cad.Shape::Chamfer(_)
+    | @step_cad.Shape::ImportedStep(_) => true
+    @step_cad.Shape::SweptProfile(swept) =>
+      swept.smooth_sides || swept.smooth_helix || swept.smooth_profile
+    @step_cad.Shape::BevelGearBody(body) => body.smooth
+    _ => false
   }
 }
 
 ///|
-/// Names of the bodies in `design` that are exact vendor STEP imports.
-fn imported_step_bodies(design : @step_cad.Design) -> Array[String] {
-  let names : Array[String] = []
+/// Returns true when any body in `design` needs a baked and tessellated mesh
+/// for Blender export.
+pub fn design_needs_baked_mesh(design : @step_cad.Design) -> Bool {
   for node in design.nodes() {
-    collect_imported_bodies(node, names)
+    if shape_needs_baked_mesh(node.shape) {
+      return true
+    }
   }
 
   //
-  names
+  false
 }
 
 ///|
-/// True when `output` asks for a file the Blender exporter produces.
-///
-/// `--bpy` and `--blender` write the script itself; `--blend` runs the same
-/// exporter and then hands the script to the Blender CLI.
-fn wants_blender_export(output : OutputPaths) -> Bool {
-  output.bpy is Some(_) || output.blender is Some(_) || output.blend is Some(_)
+fn py_quote(s : String) -> String {
+  "'" +
+  s.replace_all(old="\\", new="\\\\").replace_all(old="'", new="\\'") +
+  "'"
+}
+
+///|
+fn tcl_quote(s : String) -> String {
+  "\"" + s.replace(old="\\", new="\\\\").replace(old="\"", new="\\\"") + "\""
+}
+
+///|
+fn sibling_stl_path(bpy_path : String, fallback_name : String) -> String {
+  if bpy_path == "-" {
+    "/tmp/" + fallback_name + ".stl"
+  } else if bpy_path.has_suffix(".py") {
+    bpy_path.unsafe_substring(start=0, end=bpy_path.length() - 3) + ".stl"
+  } else {
+    bpy_path + ".stl"
+  }
+}
+
+///|
+fn baked_stl_blender_python(stl_path : String, name : String) -> String {
+  let abs_stl = absolute_path(stl_path)
+  [
+    "import bpy",
+    "",
+    "bpy.ops.wm.read_factory_settings(use_empty=True)",
+    "",
+    "stl_path = " + py_quote(abs_stl),
+    "if hasattr(bpy.ops.wm, 'stl_import'):",
+    "    bpy.ops.wm.stl_import(filepath=stl_path)",
+    "else:",
+    "    bpy.ops.import_mesh.stl(filepath=stl_path)",
+    "",
+    "mat = bpy.data.materials.new(name=" + py_quote(name + "_material") + ")",
+    "mat.use_nodes = True",
+    "for obj in bpy.context.selected_objects:",
+    "    if obj.type == 'MESH':",
+    "        obj.name = " + py_quote(name),
+    "        obj.data.materials.append(mat)",
+    "        try:",
+    "            bpy.ops.object.shade_smooth()",
+    "        except Exception:",
+    "            pass",
+    "",
+  ].join("\n")
+}
+
+///|
+async fn find_executable_tool(names : Array[String]) -> String? {
+  let home = @env.get_env_var("HOME").unwrap_or("")
+  for name in names {
+    if home != "" {
+      let candidate = home + "/tools/bin/" + name
+      if (@fs.exists(candidate) catch { _ => false }) &&
+        (@fs.can_execute(candidate) catch { _ => false }) {
+        return Some(candidate)
+      }
+    }
+    match @env.get_env_var("PATH") {
+      Some(path) =>
+        for dir in path.split(":") {
+          let part = dir.to_owned()
+          if part != "" {
+            let candidate = part + "/" + name
+            if (@fs.exists(candidate) catch { _ => false }) &&
+              (@fs.can_execute(candidate) catch { _ => false }) {
+              return Some(candidate)
+            }
+          }
+        }
+      None => ()
+    }
+  }
+
+  //
+  None
+}
+
+///|
+async fn find_blender_cli() -> String? {
+  match @env.get_env_var("BLENDER") {
+    Some(path) if path != "" =>
+      if (@fs.exists(path) catch { _ => false }) &&
+        (@fs.can_execute(path) catch { _ => false }) {
+        return Some(path)
+      }
+    _ => ()
+  }
+  match find_executable_tool(["blender"]) {
+    Some(path) => return Some(path)
+    None => ()
+  }
+  for
+    path in [
+      "/Applications/Blender.app/Contents/MacOS/Blender", "/usr/local/bin/blender",
+      "/opt/homebrew/bin/blender",
+    ] {
+    if (@fs.exists(path) catch { _ => false }) &&
+      (@fs.can_execute(path) catch { _ => false }) {
+      return Some(path)
+    }
+  }
+
+  //
+  None
+}
+
+///|
+async fn step_to_stl_for_blender(
+  step_path : String,
+  stl_path : String,
+  json_errors : Bool,
+) -> Unit {
+  let abs_step = absolute_path(step_path)
+  let abs_stl = absolute_path(stl_path)
+  match find_executable_tool(["solidcraft-cli"]) {
+    Some(sc) => {
+      let tmp = @fs.tmpdir(prefix="ex-stl-") catch { _ => "" }
+      if tmp != "" {
+        let script_path = tmp + "/export.json"
+        let script = "[{\"command\":\"file.insert_step\",\"params\":{\"path\":" +
+          json_quote(abs_step) +
+          ",\"flatten\":true}},{\"command\":\"file.export_stl\",\"params\":{\"path\":" +
+          json_quote(abs_stl) +
+          ",\"quality\":\"fine\"}}]\n"
+        @fs.write_file(script_path, script) catch {
+          _ => ()
+        }
+        let code = @process.run(sc, [
+          "run", script_path, "--validation", "off", "--quiet",
+        ]) catch {
+          _ => -1
+        }
+        @fs.rmdir(tmp, recursive=true, allow_missing=true) catch {
+          _ => ()
+        }
+        let size = @fs.file_size(abs_stl) catch { _ => 0L }
+        if code == 0 && size > 84L {
+          return
+        }
+      }
+    }
+    None => ()
+  }
+  match find_executable_tool(["occt-draw", "DRAWEXE", "draw"]) {
+    Some(occt) => {
+      let tcl = "pload ALL\ntestreadstep " +
+        tcl_quote(abs_step) +
+        " a\nincmesh a 0.01 -a 5 -parallel\nwritestl a " +
+        tcl_quote(abs_stl) +
+        "\nexit\n"
+      let (r_in, w_in) = @process.write_to_process() catch {
+        err =>
+          report_failure(json_errors, EXIT_FAILURE, "stl_export_failed", [
+            "cannot spawn OCCT DRAWEXE for STL export: \{err}",
+          ])
+      }
+      w_in.write(tcl) catch {
+        _ => ()
+      }
+      w_in.close()
+      let (code, _) = @process.collect_output_merged(
+        occt,
+        ["-b"],
+        extra_env=Map([("TK_SILENCE_DEPRECATION", "1")]),
+        stdin=r_in,
+      ) catch {
+        err =>
+          report_failure(json_errors, EXIT_FAILURE, "stl_export_failed", [
+            "OCCT DRAWEXE failed during STL export: \{err}",
+          ])
+      }
+      let size = @fs.file_size(abs_stl) catch { _ => 0L }
+      if code == 0 && size > 0L {
+        return
+      }
+      report_failure(json_errors, EXIT_FAILURE, "stl_export_failed", [
+        "OCCT DRAWEXE failed to tessellate \{step_path} to \{stl_path}",
+      ])
+    }
+    None =>
+      report_failure(json_errors, EXIT_FAILURE, "stl_export_failed", [
+        "neither solidcraft-cli nor occt-draw/DRAWEXE found for baked Blender STL tessellation",
+      ])
+  }
+}
+
+///|
+/// Writes a Blender Python script for `design` at `path`. Designs with
+/// booleans, edge features, imported STEP solids, or smooth B-spline surfaces
+/// are baked to STEP, tessellated to a sibling `.stl`, and imported via
+/// Blender's STL importer.
+async fn write_blender_python_baked(
+  design : @step_cad.Design,
+  path : String,
+  json_errors : Bool,
+) -> Unit {
+  if !design_needs_baked_mesh(design) {
+    design.write_blender_python(stdout_path(Some(path)))
+    return
+  }
+  let tmp = @fs.tmpdir(prefix="ex-bpy-") catch {
+    err =>
+      report_failure(json_errors, EXIT_FAILURE, "bake_failed", [
+        "cannot create temporary directory: \{err}",
+      ])
+  }
+  defer (@fs.rmdir(tmp, recursive=true, allow_missing=true) catch { _ => () })
+  let tmp_step = tmp + "/baked.step"
+  if design_needs_kernel(design) {
+    write_baked_step(design, tmp_step, json_errors, "--bpy")
+  } else {
+    @step_cad.write_text_file(design.to_step_file(), Some(tmp_step))
+  }
+  let stl_path = sibling_stl_path(path, design.name)
+  step_to_stl_for_blender(tmp_step, stl_path, json_errors)
+  let script = baked_stl_blender_python(stl_path, design.name)
+  @step_cad.write_text_file(script, stdout_path(Some(path)))
+}
+
+///|
+/// Writes a `.blend` file for `design` at `path`. Designs needing a baked mesh
+/// are baked to STEP, tessellated to a temporary STL, and imported via the
+/// Blender CLI.
+async fn write_blend_file_baked(
+  design : @step_cad.Design,
+  path : String,
+  json_errors : Bool,
+) -> Unit {
+  if !design_needs_baked_mesh(design) {
+    design.create_blender_file(path)
+    return
+  }
+  let blender = match find_blender_cli() {
+    Some(bin) => bin
+    None =>
+      report_failure(json_errors, EXIT_FAILURE, "blend_export_failed", [
+        "Blender CLI not found (checked $BLENDER, ~/tools/bin/blender, PATH, and standard install locations)",
+      ])
+  }
+  let tmp = @fs.tmpdir(prefix="ex-blend-") catch {
+    err =>
+      report_failure(json_errors, EXIT_FAILURE, "bake_failed", [
+        "cannot create temporary directory: \{err}",
+      ])
+  }
+  defer (@fs.rmdir(tmp, recursive=true, allow_missing=true) catch { _ => () })
+  let tmp_step = tmp + "/baked.step"
+  let tmp_stl = tmp + "/baked.stl"
+  if design_needs_kernel(design) {
+    write_baked_step(design, tmp_step, json_errors, "--blend")
+  } else {
+    @step_cad.write_text_file(design.to_step_file(), Some(tmp_step))
+  }
+  step_to_stl_for_blender(tmp_step, tmp_stl, json_errors)
+  let script = tmp + "/script.py"
+  @step_cad.write_text_file(
+    baked_stl_blender_python(tmp_stl, design.name),
+    Some(script),
+  )
+  let expr = "import bpy; bpy.ops.wm.save_as_mainfile(filepath=" +
+    py_quote(absolute_path(path)) +
+    ")"
+  let (code, output) = @process.collect_output_merged(blender, [
+    "--background", "--factory-startup", "--python-exit-code", "1", "--python", script,
+    "--python-expr", expr,
+  ]) catch {
+    err =>
+      report_failure(json_errors, EXIT_FAILURE, "blend_export_failed", [
+        "failed to run Blender at \{blender}: \{err}",
+      ])
+  }
+  if code != 0 {
+    let msg = (output.text() catch { _ => "" }).trim().to_owned()
+    report_failure(json_errors, EXIT_FAILURE, "blend_export_failed", [
+      "failed to write '\{path}': blender exited with status \{code}: \{msg}",
+    ])
+  }
 }
 
 ///|
@@ -624,13 +893,15 @@ async fn write_baked_step(
 ///|
 /// Writes one printable part as the **baked** geometry at `path` and keeps the
 /// raw CSG tree beside it as `<name>-csg.step`. The boolean tree is evaluated
-/// with `scripts/csg_eval.py` (bodies keep their design names); when no
-/// evaluator is available the raw tree is kept and a note is printed.
+/// with `scripts/csg_eval.py` (bodies keep their design names); baking
+/// failures abort loudly via `report_failure(..., "bake_failed", ...)` instead
+/// of silently writing an unevaluated CSG tree.
 async fn write_print_part(
   design : @step_cad.Design,
   path : String,
   bottom_chamfer_mm~ : Double = @cad.DEFAULT_ELEPHANT_FOOT_CHAMFER_MM,
   print_settings~ : String? = None,
+  json_errors~ : Bool = false,
 ) -> Unit {
   if design_needs_kernel(design) {
     let csg_path = csg_sibling_path(path)
@@ -643,21 +914,18 @@ async fn write_print_part(
       Some((code, out)) =>
         if code != 0 {
           let msg = (out.text() catch { _ => "" }).trim().to_owned()
-          @cli.eprintln(
-            "note: could not evaluate \{path} (\{msg}); keeping the CSG tree.",
-          )
-          @step_cad.write_text_file(design.to_csg_step(), Some(path))
+          report_failure(json_errors, EXIT_FAILURE, "bake_failed", [
+            "could not evaluate printable part \{path}: \{msg}",
+          ])
         } else if bottom_chamfer_mm > 0.0 {
           // Chamfer the evaluated, flat B-Rep; chamfering the CSG tree would
           // only see its flat leaves.
           apply_bottom_chamfer(path, chamfer_mm=bottom_chamfer_mm)
         }
-      None => {
-        @cli.eprintln(
-          "note: python3/csg_eval.py unavailable; keeping the CSG tree at \{path}.",
-        )
-        @step_cad.write_text_file(design.to_csg_step(), Some(path))
-      }
+      None =>
+        report_failure(json_errors, EXIT_FAILURE, "bake_failed", [
+          "python3/csg_eval.py unavailable while evaluating printable part \{path}",
+        ])
     }
   } else {
     @step_cad.write_text_file(design.to_step_file(), Some(path))
@@ -1518,7 +1786,12 @@ async fn write_posed_parts(
         ),
       )
     }
-    design.write_step_file(Some(dir + "/" + link.name + ".step"))
+    let posed = if design_needs_kernel(design) {
+      bake_kernel_nodes(design)
+    } else {
+      design
+    }
+    posed.write_step_file(Some(dir + "/" + link.name + ".step"))
   }
 }
 
@@ -1856,23 +2129,6 @@ pub async fn write_output(
   let design = raw_design.with_documentation(
     build_step_documentation(comp, raw_design.documentation),
   )
-  // The released Blender exporter aborts on an imported vendor STEP solid, so
-  // refuse the export here, before anything is written, and name the body.
-  if wants_blender_export(output) {
-    let imported = imported_step_bodies(design)
-    if !imported.is_empty() {
-      let bodies = if imported.length() == 1 {
-        "body '" + imported[0] + "' is an exact vendor STEP import"
-      } else {
-        "bodies '" + imported.join("', '") + "' are exact vendor STEP imports"
-      }
-      report_failure(output.json_errors, EXIT_FAILURE, "bad_export", [
-        "the Blender exporter cannot re-create imported STEP solids: " +
-        bodies +
-        "; export the STEP instead (-o, or --eval for an evaluated B-Rep) and import that file in Blender",
-      ])
-    }
-  }
   match output.step {
     Some(_) => design.write_step_file(stdout_path(output.step))
     None => ()
@@ -1910,15 +2166,15 @@ pub async fn write_output(
     None => ()
   }
   match output.bpy {
-    Some(path) => design.write_blender_python(Some(path))
+    Some(path) => write_blender_python_baked(design, path, output.json_errors)
     None => ()
   }
   match output.blender {
-    Some(path) => design.write_blender_python(Some(path))
+    Some(path) => write_blender_python_baked(design, path, output.json_errors)
     None => ()
   }
   match output.blend {
-    Some(path) => design.create_blender_file(path)
+    Some(path) => write_blend_file_baked(design, path, output.json_errors)
     None => ()
   }
   match output.urdf {
@@ -1986,6 +2242,7 @@ pub async fn write_output(
             part.part_number,
             part.meta.process,
           ),
+          json_errors=output.json_errors,
         )
       }
       if skipped_layers > 0 {
@@ -2047,6 +2304,7 @@ pub async fn write_output(
               part.design,
               dir + "/" + rel,
               print_settings=settings,
+              json_errors=output.json_errors,
             )
           } else {
             apply_bottom_chamfer(dir + "/" + rel)

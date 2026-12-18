@@ -1,8 +1,11 @@
 import {
   "gmlewis/cad",
-  "moonbitlang/core/async/fs",
-  "moonbitlang/core/env",
-  "moonbitlang/core/math",
+  "gmlewis/cad/cli",
 }
+
+import {
+  "moonbitlang/async",
+  "moonbitlang/async/fs",
+} for "wbtest"
 
 pkgtype(kind: "executable")

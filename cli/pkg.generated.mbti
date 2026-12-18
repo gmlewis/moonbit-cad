@@ -1,0 +1,64 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "gmlewis/cad/cli"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn design_needs_baked_mesh(@gmlewis/step/cad.Design) -> Bool
+
+pub fn help_text(prog~ : String, description? : String, default_name? : String) -> String
+
+pub async fn run(prog~ : String, description? : String, default_name? : String, (String) -> @gmlewis/cad.Component) -> Unit
+
+pub async fn run_args(Array[String], prog~ : String, description? : String, default_name? : String, (String) -> @gmlewis/cad.Component) -> Int32
+
+pub async fn run_with_args(prog~ : String, description? : String, default_name? : String, extra_args? : Map[String, @gmlewis/step/cli.Arg], (@gmlewis/step/cli.Args) -> @gmlewis/cad.Component) -> Unit
+
+// Errors
+#derive(@debug.Debug)
+type CliError
+
+// Types and methods
+pub struct CliOptions {
+  name : String
+  step : String?
+  stl : String?
+  threemf : String?
+  png : String?
+  view : String?
+  gltf : String?
+  urdf : String?
+  blend : String?
+  bpy : String?
+  assembly : String?
+  assembly_instanced : String?
+  bake : String?
+  build_package : String?
+  bundle : String?
+  bom : String?
+  plan : String?
+  report : String?
+  control : String?
+  pins : String?
+  print_parts : String?
+  posed_parts : String?
+  inspect_json : Bool
+  check : Bool
+  analyze : Bool
+  audit : Bool
+  holes : Bool
+  collisions : Bool
+  json_errors : Bool
+  headless : Bool
+  verbose : Bool
+  no_step_output : Bool
+  deflection_mm : Double
+  deflection_explicit : Bool
+  extra_tokens : Array[String]
+}
+
+// Type aliases
+
+// Traits

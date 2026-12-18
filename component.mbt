@@ -1018,3 +1018,192 @@ pub fn Component::analysis_poses(
     self.analysis_poses
   }
 }
+
+///|
+/// Builds an extruded arc-profile body. Its mass comes from the exact analytic
+/// profile volume; its inertia and collision use the profile's bounding box.
+pub fn BodyPart::extruded_arc_profile_mm(
+  name : String,
+  profile : @step_cad.ExtrudedArcProfile,
+  density~ : @urdf.Density = @urdf.Density::aluminum_6061(),
+  color~ : @step_cad.Rgb = @step_cad.Rgb::gray(),
+  x_mm~ : Double = 0.0,
+  y_mm~ : Double = 0.0,
+  z_mm~ : Double = 0.0,
+  rx_deg~ : Double = 0.0,
+  ry_deg~ : Double = 0.0,
+  rz_deg~ : Double = 0.0,
+) -> BodyPart {
+  let origin = @urdf.Origin::from_mm_deg(
+    x=x_mm,
+    y=y_mm,
+    z=z_mm,
+    rx_deg~,
+    ry_deg~,
+    rz_deg~,
+  )
+  let centered = centered_extruded_arc_profile_node(profile, name~, color~)
+  let node = transform_scene_node_urdf(
+    centered,
+    @urdf.Transform::from_origin(origin),
+  )
+  let mass = profile.volume() / 1.0e9 * density.to_kg_per_m3()
+  let (lx0, lx1, ly0, ly1, lz0, lz1) = centered.bounding_box()
+  let center_origin = @urdf.Transform::from_origin(origin)
+    .compose(
+      @urdf.Transform::from_origin(
+        @urdf.Origin::from_mm_deg(
+          x=(lx0 + lx1) / 2.0,
+          y=(ly0 + ly1) / 2.0,
+          z=(lz0 + lz1) / 2.0,
+        ),
+      ),
+    )
+    .to_origin()
+  let inertial = @urdf.Inertial::from_box(
+    (lx1 - lx0) / 1000.0,
+    (ly1 - ly0) / 1000.0,
+    (lz1 - lz0) / 1000.0,
+    mass~,
+    origin=center_origin,
+  )
+  let collision = @urdf.Collision::new(
+    @urdf.Geometry::box_mm(lx1 - lx0, ly1 - ly0, lz1 - lz0),
+    name=Some(name),
+    origin=center_origin,
+  )
+
+  //
+  {
+    name,
+    node,
+    density,
+    inertial,
+    collisions: [collision],
+    part: None,
+    part_group: None,
+    print_cutters: [],
+  }
+}
+
+///|
+/// Builds a centered, purely analytic rounded-rectangle plate body: rounded
+/// corners, circular holes, bolt circles, and the central bore all compile to
+/// exact `CYLINDRICAL_SURFACE` + `CIRCLE` B-Rep entities with zero booleans.
+pub fn BodyPart::rect_plate_mm(
+  name : String,
+  width_mm~ : Double,
+  height_mm~ : Double,
+  thickness_mm~ : Double,
+  corner_radius_mm~ : Double = 0.0,
+  bore_diam_mm~ : Double = 0.0,
+  holes~ : Array[(Double, Double, Double)] = [],
+  bolt_circles~ : Array[(Int32, Double, Double)] = [],
+  density~ : @urdf.Density = @urdf.Density::aluminum_6061(),
+  color~ : @step_cad.Rgb = @step_cad.Rgb::gray(),
+  x_mm~ : Double = 0.0,
+  y_mm~ : Double = 0.0,
+  z_mm~ : Double = 0.0,
+  rx_deg~ : Double = 0.0,
+  ry_deg~ : Double = 0.0,
+  rz_deg~ : Double = 0.0,
+) -> BodyPart {
+  let hole_loops : Array[Array[@step_cad.ProfileSegment]] = []
+  for h in holes {
+    let (cx, cy, diam) = h
+    if diam > 0.0 {
+      hole_loops.push(@step_cad.arc_circle_loop(cx, cy, diam))
+    }
+  }
+  for group in bolt_circles {
+    let (count, bcd, diam) = group
+    for
+      arc_hole in @step_cad.PointPattern2D::ring(count, diam_mm=bcd).to_arc_holes(
+        diam,
+      ) {
+      hole_loops.push(arc_hole)
+    }
+  }
+  let profile = @step_cad.ExtrudedArcProfile::new(
+    @step_cad.arc_rounded_rect_loop(width_mm, height_mm, corner_radius_mm~),
+    thickness_mm,
+    round_bore?=if bore_diam_mm > 0.0 {
+      Some(((0.0, 0.0), bore_diam_mm))
+    } else {
+      None
+    },
+    holes=hole_loops,
+  )
+  BodyPart::extruded_arc_profile_mm(
+    name,
+    profile,
+    density~,
+    color~,
+    x_mm~,
+    y_mm~,
+    z_mm~,
+    rx_deg~,
+    ry_deg~,
+    rz_deg~,
+  )
+}
+
+///|
+/// Builds a centered, purely analytic round plate body: the outer wall, the
+/// central bore, and every hole or bolt circle compile to exact
+/// `CYLINDRICAL_SURFACE` + `CIRCLE` B-Rep entities with zero booleans.
+pub fn BodyPart::round_plate_mm(
+  name : String,
+  outer_diam_mm~ : Double,
+  thickness_mm~ : Double,
+  bore_diam_mm~ : Double = 0.0,
+  holes~ : Array[(Double, Double, Double)] = [],
+  bolt_circles~ : Array[(Int32, Double, Double)] = [],
+  density~ : @urdf.Density = @urdf.Density::aluminum_6061(),
+  color~ : @step_cad.Rgb = @step_cad.Rgb::gray(),
+  x_mm~ : Double = 0.0,
+  y_mm~ : Double = 0.0,
+  z_mm~ : Double = 0.0,
+  rx_deg~ : Double = 0.0,
+  ry_deg~ : Double = 0.0,
+  rz_deg~ : Double = 0.0,
+) -> BodyPart {
+  let hole_loops : Array[Array[@step_cad.ProfileSegment]] = []
+  for h in holes {
+    let (cx, cy, diam) = h
+    if diam > 0.0 {
+      hole_loops.push(@step_cad.arc_circle_loop(cx, cy, diam))
+    }
+  }
+  for group in bolt_circles {
+    let (count, bcd, diam) = group
+    for
+      arc_hole in @step_cad.PointPattern2D::ring(count, diam_mm=bcd).to_arc_holes(
+        diam,
+      ) {
+      hole_loops.push(arc_hole)
+    }
+  }
+  let profile = @step_cad.ExtrudedArcProfile::new(
+    @step_cad.arc_circle_loop(0.0, 0.0, outer_diam_mm),
+    thickness_mm,
+    round_bore?=if bore_diam_mm > 0.0 {
+      Some(((0.0, 0.0), bore_diam_mm))
+    } else {
+      None
+    },
+    holes=hole_loops,
+  )
+  BodyPart::extruded_arc_profile_mm(
+    name,
+    profile,
+    density~,
+    color~,
+    x_mm~,
+    y_mm~,
+    z_mm~,
+    rx_deg~,
+    ry_deg~,
+    rz_deg~,
+  )
+}

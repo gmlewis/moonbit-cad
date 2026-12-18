@@ -206,3 +206,19 @@ pub fn urdf_transform_from_mm_deg(
     @urdf.Origin::from_mm_deg(x=x_mm, y=y_mm, z=z_mm, rx_deg~, ry_deg~, rz_deg~),
   )
 }
+
+///|
+/// Builds an extruded arc profile whose geometric center is at the origin along
+/// Z, so the profile's `z = [0, height_mm]` extent becomes
+/// `z = [-height_mm / 2, +height_mm / 2]`.
+pub fn centered_extruded_arc_profile_node(
+  profile : @step_cad.ExtrudedArcProfile,
+  name~ : String = "extrusion",
+  color~ : @step_cad.Rgb = @step_cad.Rgb::gray(),
+) -> @step_cad.SceneNode {
+  profile
+  .as_shape()
+  .with_name(name)
+  .with_color(color)
+  .translate(z=-profile.height_mm / 2.0)
+}

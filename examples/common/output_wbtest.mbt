@@ -134,3 +134,78 @@ async test "write_view_artifact writes leaf STEP pieces for complex booleans" {
     _ => ()
   }
 }
+
+///|
+test "design_needs_baked_mesh detects booleans and imported STEP" {
+  let box = @step_cad.Cuboid::new(10.0, 10.0, 10.0).with_name("box")
+  let plain = @step_cad.Design::new(name="plain").add(box)
+  assert_false(design_needs_baked_mesh(plain))
+  let cutter = @step_cad.Cuboid::new(4.0, 4.0, 12.0).with_name("cut")
+  let diff = @step_cad.Design::new(name="diff").add(
+    @step_cad.difference(box, [cutter], name="drilled"),
+  )
+  assert_true(design_needs_baked_mesh(diff))
+  let step_text = plain.to_step_file()
+  let imported = match
+    @step_cad.ImportedStep::from_string(step_text, source="vendor") {
+    Ok(s) => s
+    Err(_) => fail("expected valid ImportedStep")
+  }
+  let imp_design = @step_cad.Design::new(name="imp").add(
+    imported.as_shape().with_name("vendor"),
+  )
+  assert_true(design_needs_baked_mesh(imp_design))
+}
+
+///|
+async test "write_blender_python_baked exports ImportedStep via baked STL" {
+  let dir = @fs.tmpdir(prefix="bpy_baked_")
+  let box = @step_cad.Cuboid::new(10.0, 10.0, 10.0).with_name("box")
+  let step_text = @step_cad.Design::new(name="plain").add(box).to_step_file()
+  let imported = match
+    @step_cad.ImportedStep::from_string(step_text, source="vendor") {
+    Ok(s) => s
+    Err(_) => fail("expected valid ImportedStep")
+  }
+  let design = @step_cad.Design::new(name="imp").add(
+    imported.as_shape().with_name("vendor"),
+  )
+  let bpy_path = dir + "/out.py"
+  write_blender_python_baked(design, bpy_path, false)
+  let bpy_text = @fs.read_file(bpy_path).text() catch {
+    err => fail("cannot read bpy script: \{err}")
+  }
+  assert_true(bpy_text.contains("stl_import"))
+  assert_true(bpy_text.contains("out.stl"))
+  assert_true(@fs.exists(dir + "/out.stl"))
+
+  //
+  @fs.rmdir(dir, recursive=true, allow_missing=true) catch {
+    _ => ()
+  }
+}
+
+///|
+async test "write_posed_parts bakes kernel-dependent bodies before writing STEP" {
+  let dir = @fs.tmpdir(prefix="posed_baked_")
+  let plate = @step_cad.Cuboid::new(20.0, 20.0, 6.0).with_name("plate")
+  let hole = @step_cad.Cylinder::new(6.0, 10.0)
+    .with_name("hole")
+    .translate(x=10.0, y=10.0, z=-2.0)
+  let drilled = @step_cad.difference(plate, [hole], name="drilled")
+  let comp = @cad.Component::new("link_test").add_body(
+    @cad.BodyPart::from_scene_node(drilled),
+  )
+  let robot = comp.to_robot()
+  write_posed_parts(comp, robot, dir, joint_positions=Map([]))
+  let step = @fs.read_file(dir + "/link_test.step").text() catch {
+    err => fail("cannot read posed STEP: \{err}")
+  }
+  assert_true(step.contains("MANIFOLD_SOLID_BREP"))
+  assert_false(step.contains("BOOLEAN_RESULT"))
+
+  //
+  @fs.rmdir(dir, recursive=true, allow_missing=true) catch {
+    _ => ()
+  }
+}

@@ -726,12 +726,28 @@ else
   moon run "${MOON_RUN_FLAGS[@]}" "$RUN_PATH"
 fi
 
+STDOUT_JSON=0
+for arg in "${FORWARD_ARGS[@]}"; do
+  if [[ "$arg" == "--inspect-json" || "$arg" == "--rl-task" ]]; then
+    STDOUT_JSON=1
+    break
+  fi
+done
+
 if (( HEADLESS_REQUESTED )); then
   if [[ -n "$BAKE_OUT_ARG" && -f "$BAKE_OUT_ARG" ]]; then
-    echo "Generated $BAKE_OUT_ARG"
+    if (( STDOUT_JSON )); then
+      echo "Generated $BAKE_OUT_ARG" >&2
+    else
+      echo "Generated $BAKE_OUT_ARG"
+    fi
   fi
   if [[ -n "$OUT_PATH" && -f "$OUT_PATH" ]]; then
-    echo "Generated $OUT_PATH"
+    if (( STDOUT_JSON )); then
+      echo "Generated $OUT_PATH" >&2
+    else
+      echo "Generated $OUT_PATH"
+    fi
   fi
 fi
 

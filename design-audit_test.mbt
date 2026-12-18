@@ -169,3 +169,35 @@ test "hole_report prints world centers and rejects a hole outside its plate" {
   assert_eq(bad_report.errors, 1)
   assert_true(bad_report.text.contains("another hole: base/bad_plate"))
 }
+
+///|
+test "hole_report includes round_bore alongside bolt circle holes" {
+  let plate = @cad.BodyPart::rect_plate_mm(
+    "plate",
+    width_mm=80.0,
+    height_mm=50.0,
+    thickness_mm=8.0,
+    corner_radius_mm=6.0,
+    bore_diam_mm=12.0,
+    bolt_circles=[(4, 30.0, 5.4)],
+  )
+  let comp = @cad.Component::new("starter", description="plate").add_body(plate)
+  let holes = comp.profile_holes()
+  assert_eq(holes.length(), 5)
+  let mut has_bore = false
+  let mut m5_count = 0
+  for hole in holes {
+    if (hole.width_mm - 12.0).abs() < 0.05 &&
+      hole.from.0.abs() < 0.01 &&
+      hole.from.1.abs() < 0.01 {
+      has_bore = true
+    } else if (hole.width_mm - 5.4).abs() < 0.05 {
+      m5_count += 1
+    }
+  }
+  assert_true(has_bore)
+  assert_eq(m5_count, 4)
+  let report = comp.hole_report()
+  assert_eq(report.errors, 0)
+  assert_true(report.text.contains("12.0"))
+}

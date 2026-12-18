@@ -215,7 +215,7 @@
 /// | `control.mbt` | `ControlBinding`, `ros2_control` YAML, firmware pin map, and control-completeness checks. |
 /// | `harness.mbt` | `CableRoute` length, tree collection, and harness checks (route geometry and wire reach). |
 /// | `build.mbt` | Sourcing, print/cut list, fastener torque table, procedure, build-package manifest, and standalone printable parts. |
-/// | `step-bridge.mbt` | `@step_common.Component` → CAD bodies/components, detail/thread parsing, and chamfered-prism flattening. |
+/// | `step-bridge.mbt` | `@step_common.Component` → CAD bodies/components, detail/thread parsing, and STEP layer placement. |
 /// | `analysis.mbt` | World-posed bodies and the `gmlewis/step/components/collision` interference audit. |
 /// | `compile-step.mbt` | `Component` → posed `@step_cad.Design` through forward kinematics. |
 /// | `compile-urdf.mbt` | `Component` → `@urdf.Robot` and `@urdf.UrdfBundle` (with real `.gltf` and `.step` assets). |

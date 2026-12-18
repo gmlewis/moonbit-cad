@@ -25,6 +25,8 @@ pub fn[T] cli_or_exit(Result[T, String]) -> T
 
 pub async fn derive_explode_plan(String, Bool) -> Unit
 
+pub fn design_needs_baked_mesh(@gmlewis/step/cad.Design) -> Bool
+
 pub fn design_needs_kernel(@gmlewis/step/cad.Design) -> Bool
 
 pub fn error_line_json(String, String) -> String

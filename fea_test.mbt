@@ -63,6 +63,9 @@ test "material lookup matches printable material names case-insensitively" {
     @cad.MaterialProperties::from_name("6061 aluminum").e_mpa == 68900.0,
   )
   assert_true(
+    @cad.MaterialProperties::from_name("6061 aluminium").e_mpa == 68900.0,
+  )
+  assert_true(
     @cad.MaterialProperties::from_name("mild steel").e_mpa == 205000.0,
   )
   // Unknown materials fall back to PLA.

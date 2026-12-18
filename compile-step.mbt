@@ -3,13 +3,12 @@
 /// coordinates, using the URDF forward kinematics result for every link.
 
 ///|
-/// Replaces a revolved solid with a coaxial bounding cylinder (or hollow tube
-/// when the revolved profile has a through-bore) for glTF visualization.
+/// Replaces a smooth bevel gear body with a coaxial cylinder or hollow tube
+/// for glTF visualization.
 ///
-/// The STEP exporter keeps the exact spherical, conical, and toroidal
-/// surfaces. The glTF tessellator only handles planes, cylinders, and linear
-/// extrusions, so revolved profiles become a cylinder or tube that covers the
-/// same axial span and radial extent.
+/// The smooth bevel compiler emits ruled B-spline surfaces that the glTF
+/// tessellator does not sample. The STEP exporter keeps those exact surfaces;
+/// this fallback covers the same axial span and radial extent.
 fn gltf_safe_revolved(node : @step_cad.SceneNode) -> @step_cad.SceneNode {
   let (x0, x1, y0, y1, z0, z1) = node.shape.bounding_box()
   let sx = if x1 - x0 > 1.0e-6 { x1 - x0 } else { 1.0 }
@@ -37,6 +36,7 @@ fn gltf_safe_revolved(node : @step_cad.SceneNode) -> @step_cad.SceneNode {
         0.0
       }
     }
+    @step_cad.Shape::BevelGearBody(body) => 2.0 * body.bore_radius_mm
     _ => 0.0
   }
   let shape = if inner_d > 1.0 && inner_d < outer_d - 1.0 {
@@ -54,104 +54,13 @@ fn gltf_safe_revolved(node : @step_cad.SceneNode) -> @step_cad.SceneNode {
 }
 
 ///|
-/// Normalizes an angular difference into `(-pi, pi]`.
-fn gltf_arc_signed_sweep(a : Double) -> Double {
-  let two_pi = 2.0 * @math.PI
-  let mut x = a
-  while x > @math.PI {
-    x = x - two_pi
-  }
-  while x <= -@math.PI {
-    x = x + two_pi
-  }
-
-  //
-  x
-}
-
-///|
-/// Samples a closed loop of `ProfileSegment`s into a 2D polygon for glTF
-/// extrusion.
-fn gltf_sample_arc_loop(
-  segs : Array[@step_cad.ProfileSegment],
-  arc_steps~ : Int32 = 4,
-) -> Array[(Double, Double)] {
-  let pts : Array[(Double, Double)] = []
-  let steps = if arc_steps < 2 { 2 } else { arc_steps }
-  for seg in segs {
-    match seg {
-      @step_cad.SegmentLine(a, _) => pts.push(a)
-      @step_cad.SegmentArc(a, b, c) => {
-        let dx = a.0 - c.0
-        let dy = a.1 - c.1
-        let rho = (dx * dx + dy * dy).sqrt()
-        let a0 = @math.atan2(dy, dx)
-        let a1 = @math.atan2(b.1 - c.1, b.0 - c.0)
-        let delta = gltf_arc_signed_sweep(a1 - a0)
-        for k in 0..<steps {
-          let ang = a0 + delta * k.to_double() / steps.to_double()
-          pts.push((c.0 + rho * @math.cos(ang), c.1 + rho * @math.sin(ang)))
-        }
-      }
-    }
-  }
-
-  //
-  pts
-}
-
-///|
-/// Converts an `ExtrudedArcProfile` into a glTF-safe `ExtrudedProfile`, tube,
-/// or cylinder.
-fn gltf_safe_extruded_arc(
-  node : @step_cad.SceneNode,
-  e : @step_cad.ExtrudedArcProfile,
-) -> @step_cad.SceneNode {
-  if e.segments.length() <= 16 && e.holes.length() <= 1 && e.round_bore is None {
-    let outer = gltf_sample_arc_loop(e.segments)
-    let holes = e.holes.map(fn(h) { gltf_sample_arc_loop(h) })
-    if outer.length() >= 3 {
-      let ext = @step_cad.ExtrudedProfile::new(outer, e.height_mm, holes~)
-        .with_name(node.name)
-        .with_color(node.color)
-      return transform_scene_node(ext, @step_cad.Transform::from_node(node))
-    }
-  }
-  let (x0, x1, y0, y1, z0, z1) = node.shape.bounding_box()
-  let sx = if x1 - x0 > 1.0e-6 { x1 - x0 } else { 1.0 }
-  let sy = if y1 - y0 > 1.0e-6 { y1 - y0 } else { 1.0 }
-  let outer_d = if sx > sy { sx } else { sy }
-  let height = if z1 - z0 > 1.0e-6 { z1 - z0 } else { 1.0 }
-
-  //
-  if (sx - sy).abs() <= 0.25 * outer_d {
-    let inner_d = match e.round_bore {
-      Some((_, bore_d)) => bore_d
-      None => 0.0
-    }
-    let shape = if inner_d > 1.0 && inner_d < outer_d - 1.0 {
-      @step_cad.tube(outer_d, inner_d, height, segments=36)
-    } else {
-      @step_cad.Cylinder::new(outer_d, height)
-    }
-    let proxy = shape
-      .with_name(node.name)
-      .with_color(node.color)
-      .translate(x=(x0 + x1) / 2.0, y=(y0 + y1) / 2.0, z=z0)
-    transform_scene_node(proxy, @step_cad.Transform::from_node(node))
-  } else {
-    gltf_safe_bounding_box(node)
-  }
-}
-
-///|
-/// Replaces a swept solid with a coaxial cylinder/tube (for circular gears and
-/// rings) or an accurately positioned bounding box for glTF visualization.
+/// Replaces a smooth swept solid with a coaxial cylinder/tube (for circular
+/// gears and rings) or an accurately positioned bounding box.
 ///
-/// Herringbone gear flanks are swept B-spline surfaces; the glTF tessellator
-/// only handles planes, cylinders, and linear extrusions. The STEP exporter
-/// keeps the exact swept B-Rep, while the glTF proxy uses a coaxial hollow
-/// tube or cylinder matching the gear's true outer and bore diameters.
+/// Smooth sweep and smooth helix profiles are emitted as B-spline surfaces
+/// that the glTF tessellator does not sample. The STEP exporter keeps the
+/// exact swept B-Rep, while this proxy uses a coaxial hollow tube or cylinder
+/// matching the gear's true outer and bore diameters.
 fn gltf_safe_swept(node : @step_cad.SceneNode) -> @step_cad.SceneNode {
   let (x0, x1, y0, y1, z0, z1) = node.shape.bounding_box()
   let sx = if x1 - x0 > 1.0e-6 { x1 - x0 } else { 1.0 }
@@ -320,15 +229,36 @@ fn gltf_safe_bounding_box(node : @step_cad.SceneNode) -> @step_cad.SceneNode {
 ///|
 /// True when `gltf_safe_node` substitutes a proxy solid for `shape`.
 ///
-/// Mirrors the dispatch in `gltf_safe_node`: cuboids, cylinders, and extruded
-/// profiles pass through unchanged, booleans and fillets keep their own node
-/// but are rebuilt from their children (so this recurses into them), and every
-/// other shape is replaced by a coaxial cylinder, tube, or bounding box.
+/// The glTF tessellator now handles every analytic solid the flat kernel emits
+/// (planes, cylinders, cones, spheres, tori, ellipse arcs, and linear
+/// extrusions), so those shapes pass through unchanged. Only smooth bevel
+/// bodies and smooth swept profiles (whose B-spline surfaces are not
+/// tessellated), imported STEP solids, and edge features are proxied or
+/// rebuilt.
 pub fn gltf_needs_proxy(shape : @step_cad.Shape) -> Bool {
   match shape {
     @step_cad.Shape::Cuboid(_)
     | @step_cad.Shape::Cylinder(_)
-    | @step_cad.Shape::ExtrudedProfile(_) => false
+    | @step_cad.Shape::ExtrudedProfile(_)
+    | @step_cad.Shape::ExtrudedBezierProfile(_)
+    | @step_cad.Shape::ExtrudedArcProfile(_)
+    | @step_cad.Shape::ChamferedPrism(_)
+    | @step_cad.Shape::RevolvedProfile(_)
+    | @step_cad.Shape::ToroidalBend(_)
+    | @step_cad.Shape::PipeJunction(_)
+    | @step_cad.Shape::SocketedSolid(_)
+    | @step_cad.Shape::ConicalNut(_)
+    | @step_cad.Shape::SlitTube(_)
+    | @step_cad.Shape::AcornNut(_)
+    | @step_cad.Shape::SquareNut(_)
+    | @step_cad.Shape::ConicalExtrusion(_)
+    | @step_cad.Shape::CalibrationChamferBlock(_)
+    | @step_cad.Shape::SquareHoleWasher(_)
+    | @step_cad.Shape::TabWasher(_)
+    | @step_cad.Shape::HexHeadWasherFace(_) => false
+    @step_cad.Shape::BevelGearBody(body) => body.smooth
+    @step_cad.Shape::SweptProfile(swept) =>
+      swept.smooth_sides || swept.smooth_helix
     @step_cad.Shape::Fillet(f) => gltf_needs_proxy(f.base.shape)
     @step_cad.Shape::Chamfer(c) => gltf_needs_proxy(c.base.shape)
     @step_cad.Shape::Union(u) =>
@@ -343,31 +273,44 @@ pub fn gltf_needs_proxy(shape : @step_cad.Shape) -> Bool {
 ///|
 /// Makes a scene node safe for the glTF tessellator.
 ///
-/// Revolved profiles (bearing rings and balls, button and countersunk heads,
-/// chamfered shafts, socketed screws) become coaxial bounding cylinders or
-/// tubes, swept profiles (herringbone gears) become coaxial tubes or cylinders,
-/// imported STEP solids become coaxial cylinders or centered bounding boxes,
-/// and booleans are rebuilt from their converted children. Shapes that compile
-/// to planes, cylinders, and linear extrusions pass through unchanged, so the
-/// STEP output always keeps its exact analytic B-Rep.
+/// Every analytic solid the flat kernel emits (planes, cylinders, cones,
+/// spheres, tori, ellipse arcs, and linear extrusions) passes through
+/// unchanged, so glTF matches the exact STEP B-Rep. Only smooth B-spline
+/// bevel/sweep bodies, imported STEP solids, and edge features need a proxy or
+/// child rebuild, and booleans are rebuilt from their converted children.
 pub fn gltf_safe_node(node : @step_cad.SceneNode) -> @step_cad.SceneNode {
   match node.shape {
     @step_cad.Shape::Cuboid(_)
     | @step_cad.Shape::Cylinder(_)
-    | @step_cad.Shape::ExtrudedProfile(_) => node
-    @step_cad.Shape::ChamferedPrism(_) => flatten_chamfered_prism(node)
-    @step_cad.Shape::RevolvedProfile(_)
+    | @step_cad.Shape::ExtrudedProfile(_)
+    | @step_cad.Shape::ExtrudedBezierProfile(_)
+    | @step_cad.Shape::ExtrudedArcProfile(_)
+    | @step_cad.Shape::ChamferedPrism(_)
+    | @step_cad.Shape::RevolvedProfile(_)
+    | @step_cad.Shape::ToroidalBend(_)
+    | @step_cad.Shape::PipeJunction(_)
     | @step_cad.Shape::SocketedSolid(_)
     | @step_cad.Shape::ConicalNut(_)
     | @step_cad.Shape::SlitTube(_)
     | @step_cad.Shape::AcornNut(_)
+    | @step_cad.Shape::SquareNut(_)
     | @step_cad.Shape::ConicalExtrusion(_)
-    | @step_cad.Shape::BevelGearBody(_)
+    | @step_cad.Shape::CalibrationChamferBlock(_)
     | @step_cad.Shape::SquareHoleWasher(_)
     | @step_cad.Shape::TabWasher(_)
-    | @step_cad.Shape::HexHeadWasherFace(_) => gltf_safe_revolved(node)
-    @step_cad.Shape::ExtrudedArcProfile(e) => gltf_safe_extruded_arc(node, e)
-    @step_cad.Shape::SweptProfile(_) => gltf_safe_swept(node)
+    | @step_cad.Shape::HexHeadWasherFace(_) => node
+    @step_cad.Shape::BevelGearBody(body) =>
+      if body.smooth {
+        gltf_safe_revolved(node)
+      } else {
+        node
+      }
+    @step_cad.Shape::SweptProfile(swept) =>
+      if swept.smooth_sides || swept.smooth_helix {
+        gltf_safe_swept(node)
+      } else {
+        node
+      }
     @step_cad.Shape::ImportedStep(_) => gltf_safe_imported_step(node)
     @step_cad.Shape::Fillet(f) => {
       let base = gltf_safe_node(f.base)
@@ -396,7 +339,6 @@ pub fn gltf_safe_node(node : @step_cad.SceneNode) -> @step_cad.SceneNode {
       )
       transform_scene_node(rebuilt, @step_cad.Transform::from_node(node))
     }
-    _ => gltf_safe_bounding_box(node)
   }
 }
 
