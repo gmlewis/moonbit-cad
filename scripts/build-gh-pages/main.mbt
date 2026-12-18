@@ -1662,10 +1662,24 @@ async fn render_example_page(
     ],
     repo_root,
   )
-  for fname in ["assembly.glb", "assembly.gltf", "explode.json"] {
+  let has_glb = is_file(path_join(build_dir, "assembly.glb"))
+  let asset_names = if has_glb {
+    ["assembly.glb", "explode.json"]
+  } else {
+    ["assembly.gltf", "explode.json"]
+  }
+  for fname in asset_names {
     let src = path_join(build_dir, fname)
     if is_file(src) {
       copy_file(src, path_join(site_ex_dir, fname))
+    }
+  }
+  if has_glb {
+    let stale_gltf = path_join(site_ex_dir, "assembly.gltf")
+    if is_file(stale_gltf) {
+      @fs.remove(stale_gltf) catch {
+        _ => ()
+      }
     }
   }
   let vjs = path_join(path_join(repo_root, "scripts"), "viewer.js")
@@ -1823,7 +1837,13 @@ async fn copy_cached_geometry_to_build(
   @fs.mkdir(build_dir, permission=0o755, recursive=true, allow_exist=true) catch {
     err => raise BuildError("cannot mkdir \{build_dir}: \{err}")
   }
-  for fname in ["assembly.glb", "assembly.gltf", "explode.json"] {
+  let has_glb = is_file(path_join(cached_ex_dir, "assembly.glb"))
+  let asset_names = if has_glb {
+    ["assembly.glb", "explode.json"]
+  } else {
+    ["assembly.gltf", "explode.json"]
+  }
+  for fname in asset_names {
     let src = path_join(cached_ex_dir, fname)
     if is_file(src) {
       copy_file(src, path_join(build_dir, fname))
@@ -2296,6 +2316,14 @@ async fn run_build_site(
             }
           }
           copy_tree(ced, site_ex_dir)
+        }
+        if is_file(path_join(site_ex_dir, "assembly.glb")) {
+          let stale_gltf = path_join(site_ex_dir, "assembly.gltf")
+          if is_file(stale_gltf) {
+            @fs.remove(stale_gltf) catch {
+              _ => ()
+            }
+          }
         }
         cards_by_slug[slug] = make_card_from_site(ex_dir, slug, site_ex_dir)
         let geom_hash = match cached_entry.get("geometry_hash") {

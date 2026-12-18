@@ -159,10 +159,9 @@ The `cad` package follows an **intent-based architecture**. Do not revert to eag
   OCCT/OCCT-subprocess tooling and `test-all.sh` pytest-style glue.
 - `./test-all.sh` runs both the MoonBit suite and the remaining Python tool
   tests.
-- Example generation and STEP validation require OCCT (`DRAWEXE`/`occt-draw`)
-  and Python OCP. CI installs both; example generation and
-  `scripts/validate-step` fail loudly when either is missing rather than
-  writing nominal output.
+- **Two-tier CI invariant (`check.yml` vs `step-validation.yml`)**:
+  - `check.yml` (and `moon test`) must remain **pure-MoonBit** with **no external CAD kernel** (`solidcraft-cli`, `occt-draw`, `DRAWEXE`, or Python OCP). Never add OCCT/OCP installation back to `check.yml`, and never add unguarded kernel-dependent tests to `moon test`. Either place kernel-dependent integration tests in `scripts/*` run by `step-validation.yml`, or guard them to skip when no kernel is present unless `REQUIRE_CAD_KERNEL=1` is set (and run them with `REQUIRE_CAD_KERNEL=1` in `step-validation.yml`).
+  - `step-validation.yml` (pinned `ubuntu-24.04`) installs `occt-draw` and `cadquery-ocp` for example generation, baking, and STEP/URDF validation; those steps fail loudly when OCCT or OCP is missing rather than writing nominal output.
 - `moon run scripts/validate-step -- <file.step>`: STEP syntax/reference
   checks, per-shell
   edge topology and orientation, PLANE planarity, OCCT checkshape, and

@@ -158,7 +158,29 @@ test "design_needs_baked_mesh detects booleans and imported STEP" {
 }
 
 ///|
+async fn has_cad_kernel() -> Bool {
+  find_executable_tool(["solidcraft-cli", "occt-draw", "DRAWEXE", "draw"])
+  is Some(_)
+}
+
+///|
+fn require_cad_kernel_env() -> Bool {
+  match @env.get_env_vars().get("REQUIRE_CAD_KERNEL") {
+    Some(v) => v == "1" || v == "true"
+    None => false
+  }
+}
+
+///|
 async test "write_blender_python_baked exports ImportedStep via baked STL" {
+  if !has_cad_kernel() {
+    if require_cad_kernel_env() {
+      fail(
+        "REQUIRE_CAD_KERNEL=1 set, but neither solidcraft-cli nor occt-draw/DRAWEXE was found",
+      )
+    }
+    return
+  }
   let dir = @fs.tmpdir(prefix="bpy_baked_")
   let box = @step_cad.Cuboid::new(10.0, 10.0, 10.0).with_name("box")
   let step_text = @step_cad.Design::new(name="plain").add(box).to_step_file()
@@ -187,6 +209,14 @@ async test "write_blender_python_baked exports ImportedStep via baked STL" {
 
 ///|
 async test "write_posed_parts bakes kernel-dependent bodies before writing STEP" {
+  if !has_cad_kernel() {
+    if require_cad_kernel_env() {
+      fail(
+        "REQUIRE_CAD_KERNEL=1 set, but neither solidcraft-cli nor occt-draw/DRAWEXE was found",
+      )
+    }
+    return
+  }
   let dir = @fs.tmpdir(prefix="posed_baked_")
   let plate = @step_cad.Cuboid::new(20.0, 20.0, 6.0).with_name("plate")
   let hole = @step_cad.Cylinder::new(6.0, 10.0)
