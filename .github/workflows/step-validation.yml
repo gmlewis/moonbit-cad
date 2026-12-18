@@ -133,10 +133,12 @@ jobs:
       - name: bake a boolean example without SolidCraft
         run: python3 scripts/bake_test.py
 
-      - name: test baked Blender STL and posed-parts STEP export
+      - name: test baked Blender STL, glTF, and posed-parts STEP export
         env:
           REQUIRE_CAD_KERNEL: "1"
-        run: moon test examples/common
+        run: |
+          moon test cli
+          moon test examples/common
 
       - name: quick-start onboarding (fresh module from the registry)
         if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'

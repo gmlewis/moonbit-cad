@@ -86,7 +86,33 @@ async test "check, audit, and holes succeed without writing STEP to stdout" {
 }
 
 ///|
+async fn has_cad_kernel() -> Bool {
+  let code = @process.run("sh", [
+    "-c", "command -v solidcraft-cli >/dev/null 2>&1 || command -v occt-draw >/dev/null 2>&1 || command -v DRAWEXE >/dev/null 2>&1 || command -v draw >/dev/null 2>&1 || [ -x \"$HOME/tools/bin/solidcraft-cli\" ]",
+  ]) catch {
+    _ => 1
+  }
+  code == 0
+}
+
+///|
+fn require_cad_kernel_env() -> Bool {
+  match @env.get_env_vars().get("REQUIRE_CAD_KERNEL") {
+    Some(v) => v == "1" || v == "true"
+    None => false
+  }
+}
+
+///|
 async test "bpy and gltf bake and tessellate ImportedStep and Difference designs" {
+  if !has_cad_kernel() {
+    if require_cad_kernel_env() {
+      fail(
+        "REQUIRE_CAD_KERNEL=1 set, but neither solidcraft-cli nor occt-draw/DRAWEXE was found",
+      )
+    }
+    return
+  }
   let step_text = cli_component("box").to_step_file()
   let imported = match
     @step_cad.ImportedStep::from_string(step_text, source="vendor_part") {
