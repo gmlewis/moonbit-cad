@@ -59,7 +59,7 @@ pub fn shape_needs_kernel(@gmlewis/step/cad.Shape) -> Bool
 
 pub fn with_output_args(Map[String, @cli.Arg]) -> Map[String, @cli.Arg]
 
-pub async fn write_output(@gmlewis/cad.Component, OutputPaths, joint_positions? : Map[String, Double], example_dir? : String) -> Unit
+pub async fn write_output(@gmlewis/cad.Component, OutputPaths, joint_positions? : Map[String, Double], example_dir? : String, custom_explode? : (@gmlewis/step/cad.Design) -> (@gmlewis/step/cad.Design, @gmlewis/cad.ExplodeOffsets), explode_flag? : Bool, explode_name? : String) -> Unit
 
 pub async fn write_view_artifact(@gmlewis/step/cad.Design, String, Bool) -> Unit
 

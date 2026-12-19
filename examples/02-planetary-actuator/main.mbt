@@ -939,11 +939,27 @@ async fn main {
   let comp = comp
     .with_supplier_links(@cad.parse_supplier_links(links_text))
     .with_param("exploded_view", "exploded.step")
+  let explode_name = "02-planetary-actuator-exploded"
   @common.write_output(
     comp,
     output,
     joint_positions=positions,
     example_dir="examples/02-planetary-actuator",
+    custom_explode=fn(design) {
+      let stack = planetary_explode_stack()
+      let declared = stack.to_offsets(design) catch {
+        @cad.ExplodeError(msg) =>
+          @common.report_failure(
+            output.json_errors,
+            @common.EXIT_FAILURE,
+            "explode_failed",
+            [msg],
+          )
+      }
+      (exploded_design(design, name=explode_name), declared)
+    },
+    explode_flag=explode,
+    explode_name~,
   )
   // The 4-elbow herringbone gear set is print-in-place. Add its single
   // cartridge STEP to the build package; the package's START-HERE and
@@ -968,85 +984,6 @@ async fn main {
           @cad.orient_print_design(cartridge.to_design()).to_step_file(),
           Some(dir + "/printable/PGB-CARTRIDGE.step"),
         )
-      }
-      None => ()
-    }
-  }
-  // Exploded, color-coded view: every purchased part is separated from its
-  // neighbors so bearings, inserts, screws, pins, washers, the magnet, and the
-  // collar are all visible. The package always gets one; --explode also puts
-  // it in the main --out file for `./run-example.sh 02 --view --explode`.
-  let exploded_target = match output.build_package {
-    Some(dir) => Some(dir + "/exploded.step")
-    None =>
-      if explode {
-        Some("/tmp/02-planetary-actuator-exploded.step")
-      } else {
-        None
-      }
-  }
-  if exploded_target is Some(_) || explode {
-    let design = comp.to_design(
-      joint_positions=positions,
-      cap=output.assembly_detail_level(),
-    )
-    let stack = planetary_explode_stack()
-    let exploded = exploded_design(
-      design,
-      name="02-planetary-actuator-exploded",
-    )
-    let text = @common.baked_assembly_step_text(
-      exploded,
-      assembly_name="02-planetary-actuator-exploded",
-    )
-    match exploded_target {
-      Some(path) => @step_cad.write_text_file(text, Some(path))
-      None => ()
-    }
-    if explode {
-      match output.step {
-        Some(path) => @step_cad.write_text_file(text, Some(path))
-        None =>
-          match output.view {
-            Some(view_path) =>
-              @common.write_view_artifact(
-                exploded,
-                view_path,
-                output.json_errors,
-              )
-            None => ()
-          }
-      }
-    }
-    match output.build_package {
-      Some(dir) => {
-        let declared = stack.to_offsets(design) catch {
-          @cad.ExplodeError(msg) =>
-            @common.report_failure(
-              output.json_errors,
-              @common.EXIT_FAILURE,
-              "explode_failed",
-              [msg],
-            )
-        }
-        @step_cad.write_text_file(
-          declared.to_json(),
-          Some(dir + "/explode-offsets.json"),
-        )
-        @common.derive_explode_plan(dir, output.json_errors)
-        if output.check_explode {
-          let code = @process.run("moon", [
-            "run", "scripts/check-explode", "--", dir,
-          ])
-          if code != 0 {
-            @common.report_failure(
-              output.json_errors,
-              @common.EXIT_FAILURE,
-              "explode_check_failed",
-              ["explode plan validation failed"],
-            )
-          }
-        }
       }
       None => ()
     }

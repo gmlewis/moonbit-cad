@@ -719,11 +719,21 @@ pub async fn run_gearbox_cli(defaults : GearboxConfig) -> Unit {
     .unwrap_or(cfg.gearbox_name + "_motor_rotor_joint")
   let positions : Map[String, Double] = Map([])
   positions.set(command_joint, cfg.motor_deg * @math.PI / 180.0)
+  let explode = args.flag("explode")
+  let explode_name = "\{defaults.prog}-exploded"
   write_output(
     assembly,
     output,
     joint_positions=positions,
     example_dir="examples/" + cfg.prog,
+    custom_explode=fn(design) {
+      (
+        gearbox_exploded_design(design, name=explode_name),
+        gearbox_explode_offsets(design),
+      )
+    },
+    explode_flag=explode,
+    explode_name~,
   )
   match output.build_package {
     Some(dir) =>
@@ -750,69 +760,5 @@ pub async fn run_gearbox_cli(defaults : GearboxConfig) -> Unit {
         }
       }
     None => ()
-  }
-  let explode = args.flag("explode")
-  let exploded_target = match output.build_package {
-    Some(dir) => Some(dir + "/exploded.step")
-    None =>
-      if explode {
-        Some("/tmp/\{defaults.prog}-exploded.step")
-      } else {
-        None
-      }
-  }
-  if exploded_target is Some(_) || explode {
-    let design = assembly.to_design(
-      joint_positions=positions,
-      cap=output.assembly_detail_level(),
-    )
-    let exploded = gearbox_exploded_design(
-      design,
-      name="\{defaults.prog}-exploded",
-    )
-    let text = baked_assembly_step_text(
-      exploded,
-      assembly_name="\{defaults.prog}-exploded",
-    )
-    match exploded_target {
-      Some(path) => @step_cad.write_text_file(text, Some(path))
-      None => ()
-    }
-    if explode {
-      match output.step {
-        Some(path) => @step_cad.write_text_file(text, Some(path))
-        None =>
-          match output.view {
-            Some(view_path) =>
-              write_view_artifact(exploded, view_path, json_errors_flag())
-            None => ()
-          }
-      }
-    }
-    match output.build_package {
-      Some(dir) => {
-        @step_cad.write_text_file(
-          gearbox_explode_offsets(design).to_json(),
-          Some(dir + "/explode-offsets.json"),
-        )
-        // The exploded view is written after the shared writer returns, so
-        // derive the plan here, once the declared offsets exist.
-        derive_explode_plan(dir, json_errors_flag())
-        if output.check_explode {
-          let code = @process.run("moon", [
-            "run", "scripts/check-explode", "--", dir,
-          ])
-          if code != 0 {
-            report_failure(
-              json_errors_flag(),
-              EXIT_FAILURE,
-              "explode_check_failed",
-              ["explode plan validation failed"],
-            )
-          }
-        }
-      }
-      None => ()
-    }
   }
 }

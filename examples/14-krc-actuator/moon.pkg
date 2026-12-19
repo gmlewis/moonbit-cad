@@ -8,7 +8,6 @@ import {
   "gmlewis/step/components/gears" @step_gears,
   "gmlewis/urdf",
   "moonbitlang/async/fs",
-  "moonbitlang/async/process",
   "moonbitlang/core/math",
 }
 

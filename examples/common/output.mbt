@@ -1939,6 +1939,12 @@ pub async fn write_output(
   output : OutputPaths,
   joint_positions~ : Map[String, Double] = Map([]),
   example_dir~ : String = "",
+  custom_explode? : (@step_cad.Design) -> (
+    @step_cad.Design,
+    @cad.ExplodeOffsets,
+  ),
+  explode_flag~ : Bool = false,
+  explode_name~ : String = "",
 ) -> Unit {
   preflight_output_paths(output)
   let assembly_cap = output.assembly_detail_level()
@@ -2333,49 +2339,150 @@ pub async fn write_output(
       if preview != "" {
         @step_cad.write_text_file(preview, Some(dir + "/preview.html"))
       }
-      // First-class exploded view: whenever the tree declares any
-      // `ExplodeSpec`, write the exploded, role-colored STEP automatically.
-      // Emit explicit offsets so the plan comes from declarations, not from
-      // reconstructing displacements out of the exploded STEP.
-      if comp.has_explode_spec() {
-        let diag = comp.explode_diagnostics(joint_positions~)
-        if output.check_explode && !diag.is_ok() {
-          report_failure(
-            output.json_errors,
-            EXIT_FAILURE,
-            "explode_check_failed",
-            [diag.message()],
-          )
-        }
-        @step_cad.write_text_file(
-          diag.to_json(),
-          Some(dir + "/explode-diagnostics.json"),
-        )
-        @step_cad.write_text_file(
-          explode_offsets_json(comp.explode_offsets(joint_positions~), design),
-          Some(dir + "/explode-offsets.json"),
-        )
-        let raw_exp = comp.to_exploded_design(
-          joint_positions~,
-          trace_lines=true,
-          cap=assembly_cap,
-        )
-        let exp_design = raw_exp.with_documentation(
-          build_step_documentation(comp, raw_exp.documentation),
-        )
-        @step_cad.write_text_file(
-          baked_assembly_step_text(
+      // First-class exploded view: use `custom_explode` when provided (e.g.
+      // hand-authored ExplodeStack or gearbox offset policy), otherwise use
+      // the component's declared joint-tree `ExplodeSpec`s.
+      let mut wrote_exploded = false
+      match custom_explode {
+        Some(make_exploded) => {
+          let asm_name = if explode_name == "" {
+            comp.display_name() + " (Exploded)"
+          } else {
+            explode_name
+          }
+          let (exp_design, declared_offsets) = make_exploded(design)
+          let exp_text = baked_assembly_step_text(
             exp_design,
-            assembly_name=comp.display_name() + " (Exploded)",
-          ),
-          Some(dir + "/exploded.step"),
-        )
+            assembly_name=asm_name,
+          )
+          @step_cad.write_text_file(exp_text, Some(dir + "/exploded.step"))
+          @step_cad.write_text_file(
+            declared_offsets.to_json(),
+            Some(dir + "/explode-offsets.json"),
+          )
+          if explode_flag {
+            match output.step {
+              Some(path) => @step_cad.write_text_file(exp_text, Some(path))
+              None =>
+                match output.view {
+                  Some(view_path) =>
+                    write_view_artifact(
+                      exp_design,
+                      view_path,
+                      output.json_errors,
+                    )
+                  None => ()
+                }
+            }
+          }
+          wrote_exploded = true
+        }
+        None =>
+          if comp.has_explode_spec() {
+            let diag = comp.explode_diagnostics(joint_positions~)
+            if output.check_explode && !diag.is_ok() {
+              report_failure(
+                output.json_errors,
+                EXIT_FAILURE,
+                "explode_check_failed",
+                [diag.message()],
+              )
+            }
+            @step_cad.write_text_file(
+              diag.to_json(),
+              Some(dir + "/explode-diagnostics.json"),
+            )
+            @step_cad.write_text_file(
+              explode_offsets_json(
+                comp.explode_offsets(joint_positions~),
+                design,
+              ),
+              Some(dir + "/explode-offsets.json"),
+            )
+            let raw_exp = comp.to_exploded_design(
+              joint_positions~,
+              trace_lines=true,
+              cap=assembly_cap,
+            )
+            let exp_design = raw_exp.with_documentation(
+              build_step_documentation(comp, raw_exp.documentation),
+            )
+            @step_cad.write_text_file(
+              baked_assembly_step_text(
+                exp_design,
+                assembly_name=comp.display_name() + " (Exploded)",
+              ),
+              Some(dir + "/exploded.step"),
+            )
+            wrote_exploded = true
+          }
       }
       comp
       .to_urdf_bundle(joint_positions~)
       .write_to_dir(dir + "/bundle", checked=true)
+      // Derive a validated explode plan only when this run wrote exploded
+      // artifacts, so stale files from previous builds are never checked.
+      if wrote_exploded {
+        match explode_plan_problem(dir) {
+          Some(message) =>
+            report_failure(
+              output.json_errors,
+              EXIT_FAILURE,
+              "explode_check_failed",
+              [message],
+            )
+          None => ()
+        }
+        if output.check_explode {
+          let code = @process.run("moon", [
+            "run", "scripts/check-explode", "--", dir,
+          ])
+          if code != 0 {
+            report_failure(
+              output.json_errors,
+              EXIT_FAILURE,
+              "explode_check_failed",
+              ["explode plan validation failed"],
+            )
+          }
+        }
+      }
     }
-    None => ()
+    None =>
+      if explode_flag {
+        match custom_explode {
+          Some(make_exploded) => {
+            let asm_name = if explode_name == "" {
+              comp.display_name() + " (Exploded)"
+            } else {
+              explode_name
+            }
+            let (exp_design, _) = make_exploded(design)
+            let exp_text = baked_assembly_step_text(
+              exp_design,
+              assembly_name=asm_name,
+            )
+            @step_cad.write_text_file(
+              exp_text,
+              Some("/tmp/" + asm_name + ".step"),
+            )
+            match output.step {
+              Some(path) => @step_cad.write_text_file(exp_text, Some(path))
+              None =>
+                match output.view {
+                  Some(view_path) =>
+                    write_view_artifact(
+                      exp_design,
+                      view_path,
+                      output.json_errors,
+                    )
+                  None => ()
+                }
+            }
+          }
+          None => ()
+        }
+      }
   }
   if output.validate || output.validate_meshes {
     let tag = comp.name.replace(old=" ", new="-")
@@ -2468,39 +2575,5 @@ pub async fn write_output(
         ["URDF validation failed"],
       )
     }
-  }
-  // Derive a validated explode plan for every package from the declared
-  // canonical offsets, then honor `--check-explode` here. Examples that
-  // write their exploded STEP after this function returns re-derive with
-  // the same helper.
-  match output.build_package {
-    Some(dir) =>
-      if @fs.exists(dir + "/exploded.step") &&
-        @fs.exists(dir + "/explode-offsets.json") {
-        match explode_plan_problem(dir) {
-          Some(message) =>
-            report_failure(
-              output.json_errors,
-              EXIT_FAILURE,
-              "explode_check_failed",
-              [message],
-            )
-          None => ()
-        }
-        if output.check_explode {
-          let code = @process.run("moon", [
-            "run", "scripts/check-explode", "--", dir,
-          ])
-          if code != 0 {
-            report_failure(
-              output.json_errors,
-              EXIT_FAILURE,
-              "explode_check_failed",
-              ["explode plan validation failed"],
-            )
-          }
-        }
-      }
-    None => ()
   }
 }

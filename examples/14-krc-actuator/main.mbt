@@ -3374,88 +3374,26 @@ async fn main {
   // Build-package assembly/exploded STEPs bake boolean nodes into flat,
   // trimmed B-Rep so the animated glTF shows the real geometry.
 
+  let explode_name = "14-krc-actuator-exploded"
   @common.write_output(
     assembly,
     output,
     joint_positions=positions,
     example_dir="examples/14-krc-actuator",
+    custom_explode=fn(design) {
+      let stack = krc_explode_stack()
+      let declared = stack.to_offsets(design) catch {
+        @cad.ExplodeError(msg) =>
+          @common.report_failure(
+            output.json_errors,
+            @common.EXIT_FAILURE,
+            "explode_failed",
+            [msg],
+          )
+      }
+      (exploded_design(design, name=explode_name), declared)
+    },
+    explode_flag=explode,
+    explode_name~,
   )
-
-  // The build package gets an exploded view; `--explode` also puts it in the
-  // main --out file.
-  let exploded_target = match output.build_package {
-    Some(dir) => Some(dir + "/exploded.step")
-    None =>
-      if explode {
-        Some("/tmp/14-krc-actuator-exploded.step")
-      } else {
-        None
-      }
-  }
-  if exploded_target is Some(_) || explode {
-    let design = assembly.to_design(
-      joint_positions=positions,
-      cap=output.assembly_detail_level(),
-    )
-    let stack = krc_explode_stack()
-    let exploded = exploded_design(design, name="14-krc-actuator-exploded")
-    let text = @common.baked_assembly_step_text(
-      exploded,
-      assembly_name="14-krc-actuator-exploded",
-    )
-    match exploded_target {
-      Some(path) => @step_cad.write_text_file(text, Some(path))
-      None => ()
-    }
-    if explode {
-      match output.step {
-        Some(path) => @step_cad.write_text_file(text, Some(path))
-        None =>
-          match output.view {
-            Some(view_path) =>
-              @common.write_view_artifact(
-                exploded,
-                view_path,
-                output.json_errors,
-              )
-            None => ()
-          }
-      }
-    }
-    // Generated prose and machine-readable placement data live in the build
-    // package, never in committed Markdown. `moon run scripts/check-explode --`
-    // consumes these.
-    match output.build_package {
-      Some(dir) => {
-        let declared = stack.to_offsets(design) catch {
-          @cad.ExplodeError(msg) =>
-            @common.report_failure(
-              output.json_errors,
-              @common.EXIT_FAILURE,
-              "explode_failed",
-              [msg],
-            )
-        }
-        @step_cad.write_text_file(
-          declared.to_json(),
-          Some(dir + "/explode-offsets.json"),
-        )
-        @common.derive_explode_plan(dir, output.json_errors)
-        if output.check_explode {
-          let code = @process.run("moon", [
-            "run", "scripts/check-explode", "--", dir,
-          ])
-          if code != 0 {
-            @common.report_failure(
-              output.json_errors,
-              @common.EXIT_FAILURE,
-              "explode_check_failed",
-              ["explode plan validation failed"],
-            )
-          }
-        }
-      }
-      None => ()
-    }
-  }
 }

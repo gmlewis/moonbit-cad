@@ -1046,7 +1046,16 @@ async fn check_package(pkg : String, allow_missing : Bool) -> CheckResult {
   let mut assembled_extent_mm = details.assembled_extent_mm
   let pip_hint = details.pip_hint || package_has_pip_cartridge(pkg)
   let explode_path = pkg + "/" + EXPLODE_JSON_NAME
-  if @fs.exists(explode_path) {
+  // Skip explode.json when it is older than explode-plan.json (e.g. during
+  // --generate-only before --post-only regenerates explode.json from GLB).
+  let explode_fresh = if @fs.exists(explode_path) {
+    let plan_mt = @fs.mtime(plan_path) catch { _ => (0L, 0) }
+    let exp_mt = @fs.mtime(explode_path) catch { _ => (0L, 0) }
+    exp_mt.0 > plan_mt.0 || (exp_mt.0 == plan_mt.0 && exp_mt.1 >= plan_mt.1)
+  } else {
+    false
+  }
+  if explode_fresh {
     let raw_explode = (@fs.read_file(explode_path) catch {
       _ =>
         return {
