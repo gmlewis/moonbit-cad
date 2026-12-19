@@ -7,8 +7,10 @@ fn build_drive() -> @cad.Component {
 }
 
 ///|
-test "belt drive builds with expected BOM contents" {
+test "belt drive BOM, assembly checks, geometry, coupling, and pitch length" {
   let drive = build_drive()
+
+  // BOM contents.
   let bom = drive.bom()
   let qty : Map[String, Int32] = Map([])
   for line in bom.lines {
@@ -32,18 +34,12 @@ test "belt drive builds with expected BOM contents" {
   let screw_lines = bom.lines.filter(fn(l) { l.part_number == "ISO4762-M3x10" })
   assert_eq(screw_lines.length(), 1)
   assert_eq(screw_lines[0].quantity, 4)
-}
 
-///|
-test "belt drive passes assembly checks" {
-  let drive = build_drive()
+  // Assembly checks.
   let warnings = drive.assembly_checks()
   assert_eq(warnings, [])
-}
 
-///|
-test "belt drive reports deterministic geometry" {
-  let drive = build_drive()
+  // Deterministic geometry and BOM CSV.
   inspect(
     drive.link_parts_csv(),
     content=(
@@ -70,20 +66,28 @@ test "belt drive reports deterministic geometry" {
       #|
     ),
   )
-}
 
-///|
-test "belt drive joint coupling enforces the tooth ratio" {
-  let drive = build_drive()
+  // Joint coupling enforces the tooth ratio.
   assert_eq(drive.get_mate("driver_mount") != None, true)
   assert_eq(drive.get_mate("driven_mount") != None, true)
-  // The driven joint mimics the driver with the tooth ratio.
   assert_eq(drive.parameters.get("drive_type"), Some("timing_belt"))
   assert_eq(drive.parameters.get("reduction"), Some("3"))
   assert_eq(
     drive.parameters.get("dof"),
     Some("1 (driver rotation; driven is coupled by the belt ratio)"),
   )
+
+  // Belt pitch length matches the two-pulley closed form.
+  let expected = expected_pitch_length()
+  match drive.parameters.get("belt_pitch_length_mm") {
+    Some(raw) => assert_eq(raw, expected.to_string())
+    None => fail("belt_pitch_length_mm param missing")
+  }
+  let stock = (expected / 2.0).round() * 2.0
+  match drive.parameters.get("belt_stock_length_mm") {
+    Some(raw) => assert_eq(raw, stock.to_string())
+    None => fail("belt_stock_length_mm param missing")
+  }
 }
 
 ///|
@@ -115,19 +119,4 @@ fn expected_pitch_length() -> Double {
   @math.PI * (r1 + r2) +
   2.0 * @math.asin(dr / c) * dr +
   2.0 * (c * c - dr * dr).sqrt()
-}
-
-///|
-test "belt pitch length matches the two-pulley closed form" {
-  let drive = build_drive()
-  let expected = expected_pitch_length()
-  match drive.parameters.get("belt_pitch_length_mm") {
-    Some(raw) => assert_eq(raw, expected.to_string())
-    None => fail("belt_pitch_length_mm param missing")
-  }
-  let stock = (expected / 2.0).round() * 2.0
-  match drive.parameters.get("belt_stock_length_mm") {
-    Some(raw) => assert_eq(raw, stock.to_string())
-    None => fail("belt_stock_length_mm param missing")
-  }
 }

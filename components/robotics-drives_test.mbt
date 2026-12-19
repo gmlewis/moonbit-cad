@@ -42,14 +42,14 @@ test "capstan_drive_component builds valid URDF with travel limits and STEP" {
 
 ///|
 test "worm_drive_component builds valid orthogonal URDF, self-locking metadata, and STEP" {
-  let comp = @components.worm_drive_component(worm_starts=1, wheel_teeth=30)
+  let comp = @components.worm_drive_component(worm_starts=1, wheel_teeth=12)
   let robot = check_drive(comp)
   assert_eq(comp.parameters.get("drive_type").unwrap(), "worm")
   assert_eq(comp.parameters.get("self_locking").unwrap(), "true")
   match robot.get_joint("worm_drive_wheel_joint") {
     Some(j) =>
       match j.mimic {
-        Some(m) => assert_true((m.multiplier - 1.0 / 30.0).abs() < 1.0e-9)
+        Some(m) => assert_true((m.multiplier - 1.0 / 12.0).abs() < 1.0e-9)
         None => fail("expected mimic on worm wheel")
       }
     None => fail("missing worm wheel joint")

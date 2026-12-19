@@ -31,7 +31,11 @@
 /// Layers are declared nearest the housing first; `ExplodeStack` spaces them
 /// collision-free from the anchor.
 fn planetary_explode_stack() -> @cad.ExplodeStack {
-  @cad.ExplodeStack::z_axis(anchor="_housing", gap_mm=10.0)
+  // Match the stationary housing by exact node name so `stage1_ring_housing`
+  // (the print-in-place ring gear and its anti-rotation keys) and
+  // `housing_screw_*` are never swallowed by a broad `_housing` substring.
+  @cad.ExplodeStack::z_axis(anchor="__exact_anchor__", gap_mm=10.0)
+  .with_anchor_exact("bldc_actuator_bldc_actuator_housing")
   // Below the housing: motor, encoder and controller, nearest the motor first.
   .group(
     @cad.ExplodeLayer::new(label="motor cap screws", patterns=[

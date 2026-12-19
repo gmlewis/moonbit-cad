@@ -1719,9 +1719,33 @@ async fn render_example_page(
   let mut page_html = @fs.read_file(out_html).text() catch {
     err => raise BuildError("cannot read \{out_html}: \{err}")
   }
+  let back_script =
+    #|<script>
+    #|  (() => {
+    #|    const a = document.getElementById("back-to-catalog");
+    #|    if (!a) return;
+    #|    const normUrl = (u) => {
+    #|      const p = new URL(u, location.href);
+    #|      const path = p.pathname.endsWith("/index.html") ? p.pathname.slice(0, -10) : p.pathname;
+    #|      return p.origin + path;
+    #|    };
+    #|    a.addEventListener("click", (ev) => {
+    #|      if (ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey || ev.button !== 0) return;
+    #|      try {
+    #|        const target = normUrl(a.getAttribute("href"));
+    #|        if (history.length > 1 && document.referrer && normUrl(document.referrer) === target) {
+    #|          ev.preventDefault();
+    #|          history.back();
+    #|        }
+    #|      } catch (_) {}
+    #|    });
+    #|  })();
+    #|</script>
+    #|
   let nav = breadcrumb_css +
-    "<nav class=\"gh-pages-nav\"><a href=\"../../\">← All Examples</a>" +
-    "<a href=\"\{html_escape(repo_url)}/tree/master/examples/\{html_escape(slug)}\" target=\"_blank\" rel=\"noopener\">View Source on GitHub ↗</a></nav>\n"
+    "<nav class=\"gh-pages-nav\"><a id=\"back-to-catalog\" href=\"../../\">← All Examples</a>" +
+    "<a href=\"\{html_escape(repo_url)}/tree/master/examples/\{html_escape(slug)}\" target=\"_blank\" rel=\"noopener\">View Source on GitHub ↗</a></nav>\n" +
+    back_script
   match page_html.find("<body>") {
     Some(idx) =>
       page_html = page_html[:idx + 6].to_owned() +
@@ -1807,15 +1831,74 @@ async fn write_catalog_index(
     "    <a href=\"\{esc_url}\" target=\"_blank\" rel=\"noopener\">\{esc_url}</a>\n" +
     "  </footer>\n" +
     "  <script>\n" +
+    "    try { if (\"scrollRestoration\" in history) history.scrollRestoration = \"manual\"; } catch (_) {}\n" +
     "    const input = document.getElementById(\"filter\");\n" +
+    "    const grid = document.getElementById(\"catalog-grid\");\n" +
     "    const cards = Array.from(document.querySelectorAll(\"#catalog-grid .card\"));\n" +
-    "    input.addEventListener(\"input\", () => {\n" +
+    "    const SCROLL_KEY = \"moonbit-cad-catalog-scroll\";\n" +
+    "    const FILTER_KEY = \"moonbit-cad-catalog-filter\";\n" +
+    "    let restored = false;\n" +
+    "    let scrollTimer = null;\n" +
+    "    function applyFilter() {\n" +
     "      const q = input.value.trim().toLowerCase();\n" +
     "      for (const c of cards) {\n" +
     "        const hay = c.getAttribute(\"data-search\") || \"\";\n" +
     "        c.style.display = !q || hay.includes(q) ? \"\" : \"none\";\n" +
     "      }\n" +
+    "    }\n" +
+    "    function saveState() {\n" +
+    "      try {\n" +
+    "        sessionStorage.setItem(SCROLL_KEY, String(window.scrollY || 0));\n" +
+    "        sessionStorage.setItem(FILTER_KEY, input.value || \"\");\n" +
+    "      } catch (_) {}\n" +
+    "    }\n" +
+    "    function restoreState() {\n" +
+    "      restored = false;\n" +
+    "      try {\n" +
+    "        const savedFilter = sessionStorage.getItem(FILTER_KEY);\n" +
+    "        if (savedFilter !== null && input.value !== savedFilter) {\n" +
+    "          input.value = savedFilter;\n" +
+    "          applyFilter();\n" +
+    "        }\n" +
+    "        const savedY = sessionStorage.getItem(SCROLL_KEY);\n" +
+    "        if (savedY !== null) {\n" +
+    "          const y = Number(savedY);\n" +
+    "          if (!Number.isNaN(y) && y > 0) {\n" +
+    "            window.scrollTo(0, y);\n" +
+    "            requestAnimationFrame(() => {\n" +
+    "              window.scrollTo(0, y);\n" +
+    "              requestAnimationFrame(() => {\n" +
+    "                window.scrollTo(0, y);\n" +
+    "                restored = true;\n" +
+    "              });\n" +
+    "            });\n" +
+    "            return;\n" +
+    "          }\n" +
+    "        }\n" +
+    "      } catch (_) {}\n" +
+    "      restored = true;\n" +
+    "    }\n" +
+    "    input.addEventListener(\"input\", () => {\n" +
+    "      applyFilter();\n" +
+    "      saveState();\n" +
     "    });\n" +
+    "    window.addEventListener(\"scroll\", () => {\n" +
+    "      if (!restored) return;\n" +
+    "      if (scrollTimer) clearTimeout(scrollTimer);\n" +
+    "      scrollTimer = setTimeout(saveState, 100);\n" +
+    "    }, { passive: true });\n" +
+    "    if (grid) {\n" +
+    "      grid.addEventListener(\"click\", (ev) => {\n" +
+    "        if (ev.target && ev.target.closest && ev.target.closest(\"a.card\")) {\n" +
+    "          saveState();\n" +
+    "        }\n" +
+    "      });\n" +
+    "    }\n" +
+    "    window.addEventListener(\"pagehide\", () => {\n" +
+    "      if (restored) saveState();\n" +
+    "    });\n" +
+    "    window.addEventListener(\"pageshow\", restoreState);\n" +
+    "    restoreState();\n" +
     "  </script>\n" +
     "</body>\n" +
     "</html>\n"

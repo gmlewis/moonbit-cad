@@ -200,3 +200,55 @@ test "one-stage exploded view preserves radial set-screw fan-out" {
   assert_true(dx > 30.0)
   assert_true(near(dy, 0.0))
 }
+
+///|
+test "brushless motor stator and rotor stay together as one indivisible unit" {
+  let stator_parts = [
+    "wheel_gearbox_motor_stator_stator-lamination", "wheel_gearbox_motor_stator_stator-plate",
+    "wheel_gearbox_motor_stator_stator-coil-1", "wheel_gearbox_motor_stator_bearing-tube",
+  ]
+  let rotor_parts = [
+    "wheel_gearbox_motor_rotor_bell-face", "wheel_gearbox_motor_rotor_bell-skirt",
+    "wheel_gearbox_motor_rotor_shaft", "wheel_gearbox_motor_rotor_rotor-magnet-1",
+    "wheel_gearbox_motor_rotor_prop-adapter",
+  ]
+  let expected_raw = z_offset(stator_parts[0])
+  assert_true(near(expected_raw, -140.0))
+  for name in stator_parts {
+    assert_true(near(z_offset(name), expected_raw))
+  }
+  for name in rotor_parts {
+    assert_true(near(z_offset(name), expected_raw))
+  }
+  // Verify after compaction as well.
+  let mut design = @step_cad.Design::new(name="motor-unit-fixture").add(
+    @step_cad.Cylinder::new(90.0, 10.0)
+    .with_name("wheel_gearbox_casing_body")
+    .translate(z=0.0),
+  )
+  for name in stator_parts {
+    design = design.add(
+      @step_cad.Cylinder::new(40.0, 15.0).with_name(name).translate(z=-25.0),
+    )
+  }
+  for name in rotor_parts {
+    design = design.add(
+      @step_cad.Cylinder::new(45.0, 15.0).with_name(name).translate(z=-15.0),
+    )
+  }
+  let offsets = gearbox_explode_offsets(design)
+  let base_off = exploded_offset(offsets, stator_parts[0])
+  assert_true(base_off.2 < 0.0)
+  for name in stator_parts {
+    let off = exploded_offset(offsets, name)
+    assert_true(near(off.0, base_off.0))
+    assert_true(near(off.1, base_off.1))
+    assert_true(near(off.2, base_off.2))
+  }
+  for name in rotor_parts {
+    let off = exploded_offset(offsets, name)
+    assert_true(near(off.0, base_off.0))
+    assert_true(near(off.1, base_off.1))
+    assert_true(near(off.2, base_off.2))
+  }
+}

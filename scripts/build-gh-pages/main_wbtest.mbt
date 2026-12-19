@@ -446,5 +446,9 @@ async test "write_catalog_index emits cards in numeric slug order" {
   assert_true(i01 >= 0)
   assert_true(i01 < i02)
   assert_true(i02 < i10)
+  assert_true(html.contains("moonbit-cad-catalog-scroll"))
+  assert_true(html.contains("sessionStorage"))
+  assert_true(html.contains("scrollRestoration"))
+  assert_true(html.contains("pageshow"))
   @fs.rmdir(td, recursive=true, allow_missing=true)
 }

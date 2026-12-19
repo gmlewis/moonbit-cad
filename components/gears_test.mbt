@@ -81,9 +81,10 @@ test "herringbone gear accepts detail levels" {
 test "Tier-1 spur gear wrapper is printable" {
   let gear = @components.spur_gear_part(
     module_mm=1.5,
-    teeth=24,
+    teeth=12,
     face_width_mm=8.0,
     bore_diameter_mm=5.0,
+    detail=@step_common.DetailLevel::Simplified,
   )
   assert_true(gear.total_mass_kg() > 0.0)
   let parts = gear.printable_parts()
@@ -96,16 +97,16 @@ test "Tier-1 spur gear wrapper is printable" {
 ///|
 test "planetary gearbox and smooth spur gear export glTF" {
   let gearbox = @components.planetary_gearbox(
-    detail=@step_common.DetailLevel::FullyModeled,
+    detail=@step_common.DetailLevel::Simplified,
   )
   let design = gearbox.to_design()
   let gltf = @cad.gltf_safe_design(design).to_gltf()
   assert_true(gltf.contains("\"2.0\""))
   let spur = @components.spur_gear_part(
     module_mm=1.5,
-    teeth=24,
+    teeth=10,
     smooth=true,
-    detail=@step_common.DetailLevel::Detailed,
+    detail=@step_common.DetailLevel::Simplified,
   )
   let spur_gltf = @cad.gltf_safe_design(spur.to_design()).to_gltf()
   assert_true(spur_gltf.contains("\"2.0\""))

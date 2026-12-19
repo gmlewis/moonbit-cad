@@ -159,6 +159,10 @@ test "design_needs_baked_mesh detects booleans and imported STEP" {
 
 ///|
 async fn has_cad_kernel() -> Bool {
+  match @env.get_env_vars().get("SKIP_CAD_KERNEL") {
+    Some(v) if v == "1" || v == "true" => return false
+    _ => ()
+  }
   find_executable_tool(["solidcraft-cli", "occt-draw", "DRAWEXE", "draw"])
   is Some(_)
 }

@@ -5,10 +5,13 @@
 fn krc02_fixture_design() -> @step_cad.Design {
   let names = [
     "moteus_c1_body", "bldc_actuator_board_standoff_0", "bldc_actuator_bldc_actuator_rear_magnet_magnet",
-    "bldc_actuator_ISO4762-M3-10/body", "bldc_actuator_bldc_actuator_motor_plate",
+    "bldc_actuator_moteus_c1_screw_0_ISO4762-M3-10/body", "bldc_actuator_bldc_actuator_housing_screw_0_ISO4762-M3-10/body",
+    "bldc_actuator_bldc_actuator_motor_plate", "bldc_actuator_motor_stator_stator-lamination",
     "bldc_actuator_motor_rotor_bell-face", "bldc_actuator_motor_rotor_bldc_actuator_rotor_adapter_flange",
     "bldc_actuator_motor_rotor_ISO4762-M4-8/body", "bldc_actuator_bldc_actuator_housing",
-    "bldc_actuator_HEATSET-M3-6/body", "bldc_actuator_herringbone-planetary-m1.5-z12/ring",
+    "bldc_actuator_HEATSET-M3-6/body", "bldc_actuator_bldc_actuator_stage1_ring_housing_herringbone-planetary-m1.5-z12/ring",
+    "bldc_actuator_bldc_actuator_stage1_ring_housing_bldc_actuator_stage1_ring_key_0",
+    "bldc_actuator_stage1_sun_herringbone-planetary-m1.5-z12/sun", "bldc_actuator_stage1_planet_0_herringbone-planetary-m1.5-z12/planet-1",
     "bldc_actuator_stage1_planet_0_deep-groove-bearing-688", "bldc_actuator_stage1_carrier_bldc_actuator_stage1_carrier_pin_washer_0",
     "bldc_actuator_stage1_carrier_bldc_actuator_stage1_carrier_plate", "bldc_actuator_stage1_carrier_bldc_actuator_stage1_carrier_pin_0",
     "bldc_actuator_bldc_actuator_output_cover_plate", "bldc_actuator_deep-groove-bearing-6808",
@@ -88,4 +91,55 @@ test "every layer carries a reason and collision-free final spans" {
     assert_true(p.reason != "")
     assert_true(p.final_span_mm.0 <= p.final_span_mm.1)
   }
+}
+
+///|
+test "print-in-place planetary gear set stays indivisible and never splits from ring" {
+  let offsets = planetary_explode_stack().to_offsets(krc02_fixture_design())
+  let pip_parts = [
+    "bldc_actuator_bldc_actuator_stage1_ring_housing_herringbone-planetary-m1.5-z12/ring",
+    "bldc_actuator_bldc_actuator_stage1_ring_housing_bldc_actuator_stage1_ring_key_0",
+    "bldc_actuator_stage1_sun_herringbone-planetary-m1.5-z12/sun", "bldc_actuator_stage1_planet_0_herringbone-planetary-m1.5-z12/planet-1",
+  ]
+  let mut ref_z = 0.0
+  let mut have_ref = false
+  for name in pip_parts {
+    let mut found = false
+    for node in offsets.nodes {
+      if node.name == name {
+        found = true
+        // Must lift out of the housing (not stuck at anchor z = 0).
+        assert_true(node.offset_mm.2 > 0.0)
+        if !have_ref {
+          ref_z = node.offset_mm.2
+          have_ref = true
+        } else {
+          assert_true((node.offset_mm.2 - ref_z).abs() < 1.0e-6)
+        }
+      }
+    }
+    assert_true(found)
+  }
+}
+
+///|
+test "brushless motor stator and rotor share one explode offset" {
+  let offsets = planetary_explode_stack().to_offsets(krc02_fixture_design())
+  let mut stator_z = 0.0
+  let mut rotor_z = 0.0
+  let mut found_stator = false
+  let mut found_rotor = false
+  for node in offsets.nodes {
+    if node.name == "bldc_actuator_motor_stator_stator-lamination" {
+      stator_z = node.offset_mm.2
+      found_stator = true
+    } else if node.name == "bldc_actuator_motor_rotor_bell-face" {
+      rotor_z = node.offset_mm.2
+      found_rotor = true
+    }
+  }
+  assert_true(found_stator)
+  assert_true(found_rotor)
+  assert_true(stator_z < 0.0)
+  assert_true((stator_z - rotor_z).abs() < 1.0e-6)
 }

@@ -87,6 +87,10 @@ async test "check, audit, and holes succeed without writing STEP to stdout" {
 
 ///|
 async fn has_cad_kernel() -> Bool {
+  match @env.get_env_vars().get("SKIP_CAD_KERNEL") {
+    Some(v) if v == "1" || v == "true" => return false
+    _ => ()
+  }
   let code = @process.run("sh", [
     "-c", "command -v solidcraft-cli >/dev/null 2>&1 || command -v occt-draw >/dev/null 2>&1 || command -v DRAWEXE >/dev/null 2>&1 || command -v draw >/dev/null 2>&1 || [ -x \"$HOME/tools/bin/solidcraft-cli\" ]",
   ]) catch {

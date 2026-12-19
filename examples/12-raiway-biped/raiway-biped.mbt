@@ -727,12 +727,7 @@ fn build_shin(
     wheel_act,
     child_mate="origin",
     explode=Some(
-      @cad.ExplodeSpec::offset_mm(
-        dx=0.0,
-        dy=(if side == "left" { 1.0 } else { -1.0 }) * 30.0,
-        dz=-80.0,
-        order=3,
-      ),
+      @cad.ExplodeSpec::offset_mm(dx=0.0, dy=-sign * 85.0, dz=0.0, order=1),
     ),
   )
 }
@@ -910,7 +905,7 @@ pub fn build_raiway(
       hip_l_act,
       child_mate="origin",
       explode=Some(
-        @cad.ExplodeSpec::offset_mm(dx=0.0, dy=40.0, dz=25.0, order=3),
+        @cad.ExplodeSpec::offset_mm(dx=0.0, dy=55.0, dz=0.0, order=1),
       ),
     )
     .attach(
@@ -919,7 +914,7 @@ pub fn build_raiway(
       knee_l_act,
       child_mate="origin",
       explode=Some(
-        @cad.ExplodeSpec::offset_mm(dx=0.0, dy=55.0, dz=40.0, order=2),
+        @cad.ExplodeSpec::offset_mm(dx=0.0, dy=0.0, dz=-110.0, order=1),
       ),
     )
     .attach(
@@ -928,7 +923,7 @@ pub fn build_raiway(
       hip_r_act,
       child_mate="origin",
       explode=Some(
-        @cad.ExplodeSpec::offset_mm(dx=0.0, dy=-40.0, dz=25.0, order=3),
+        @cad.ExplodeSpec::offset_mm(dx=0.0, dy=-55.0, dz=0.0, order=1),
       ),
     )
     .attach(
@@ -937,7 +932,7 @@ pub fn build_raiway(
       knee_r_act,
       child_mate="origin",
       explode=Some(
-        @cad.ExplodeSpec::offset_mm(dx=0.0, dy=-55.0, dz=40.0, order=2),
+        @cad.ExplodeSpec::offset_mm(dx=0.0, dy=0.0, dz=-110.0, order=1),
       ),
     )
 
@@ -947,9 +942,7 @@ pub fn build_raiway(
     wheel_l,
     child_mate="origin",
     spec=@cad.JointSpec::continuous(),
-    explode=Some(
-      @cad.ExplodeSpec::offset_mm(dx=0.0, dy=55.0, dz=-10.0, order=4),
-    ),
+    explode=Some(@cad.ExplodeSpec::offset_mm(dx=0.0, dy=105.0, dz=0.0, order=1)),
   )
   let leg_l = thigh_l.attach(
     "knee_left",
@@ -957,9 +950,7 @@ pub fn build_raiway(
     shin_l_full,
     child_mate="origin",
     spec=@cad.JointSpec::revolute(joint_limit_leg()),
-    explode=Some(
-      @cad.ExplodeSpec::offset_mm(dx=0.0, dy=25.0, dz=-35.0, order=2),
-    ),
+    explode=Some(@cad.ExplodeSpec::offset_mm(dx=0.0, dy=85.0, dz=0.0, order=1)),
   )
   let shin_r_full = shin_r.attach(
     "wheel_right",
@@ -968,7 +959,7 @@ pub fn build_raiway(
     child_mate="origin",
     spec=@cad.JointSpec::continuous(),
     explode=Some(
-      @cad.ExplodeSpec::offset_mm(dx=0.0, dy=-55.0, dz=-10.0, order=4),
+      @cad.ExplodeSpec::offset_mm(dx=0.0, dy=-105.0, dz=0.0, order=1),
     ),
   )
   let leg_r = thigh_r.attach(
@@ -977,9 +968,7 @@ pub fn build_raiway(
     shin_r_full,
     child_mate="origin",
     spec=@cad.JointSpec::revolute(joint_limit_leg()),
-    explode=Some(
-      @cad.ExplodeSpec::offset_mm(dx=0.0, dy=-25.0, dz=-35.0, order=2),
-    ),
+    explode=Some(@cad.ExplodeSpec::offset_mm(dx=0.0, dy=-85.0, dz=0.0, order=1)),
   )
   let torso_full = torso_with_pods
     .attach(
@@ -989,7 +978,7 @@ pub fn build_raiway(
       child_mate="origin",
       spec=@cad.JointSpec::revolute(joint_limit_leg()),
       explode=Some(
-        @cad.ExplodeSpec::offset_mm(dx=0.0, dy=85.0, dz=-20.0, order=1),
+        @cad.ExplodeSpec::offset_mm(dx=0.0, dy=130.0, dz=0.0, order=1),
       ),
     )
     .attach(
@@ -999,7 +988,7 @@ pub fn build_raiway(
       child_mate="origin",
       spec=@cad.JointSpec::revolute(joint_limit_leg()),
       explode=Some(
-        @cad.ExplodeSpec::offset_mm(dx=0.0, dy=-85.0, dz=-20.0, order=1),
+        @cad.ExplodeSpec::offset_mm(dx=0.0, dy=-130.0, dz=0.0, order=1),
       ),
     )
 

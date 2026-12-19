@@ -432,60 +432,139 @@ async function init() {
   // Center the assembled model at the world origin.
   root.updateMatrixWorld(true);
   const initBox = new THREE.Box3().setFromObject(root);
+  const initSize = initBox.getSize(new THREE.Vector3());
+  const modelDiag = initSize.length() || 0.2;
   const initCenter = initBox.getCenter(new THREE.Vector3());
   root.position.sub(initCenter);
 
-  // Dashed assembly trace lines for fasteners (screws, bolts, nuts, washers,
-  // inserts, springs) and at most one centerline per logical non-bearing
-  // component. Multi-axis displacements use orthogonal 90-degree bends (up to
-  // 3 segments) matching standard engineering drawing practice.
+  // Dashed assembly guide lines:
+  // - Fastener-only explode groups (screws/bolts/nuts/washers sliding out of
+  //   their own holes independently) get one straight trace per fastener.
+  // - Rigid sub-assemblies (groups sharing an offset+window with non-fastener
+  //   parts) are clustered by 3D bounding-box proximity so each distinct
+  //   sub-assembly gets a single clean straight guide line along its actual
+  //   assembly trajectory — never duplicating lines for internal screws/parts.
   root.updateMatrixWorld(true);
   const traceGroup = new THREE.Group();
   model.add(traceGroup);
+  const traceDash = THREE.MathUtils.clamp(modelDiag * 0.015, 0.0025, 0.012);
   const traceMat = new THREE.LineDashedMaterial({
     color: 0x60a5fa,
-    dashSize: 0.0025,
-    gapSize: 0.002,
+    dashSize: traceDash,
+    gapSize: traceDash * 0.8,
     transparent: true,
-    opacity: 0.7,
+    opacity: 0.72,
   });
-  const isBearingName = (s) => /bearing/i.test(s || "");
   const isFastenerName = (s) =>
     /(screw|bolt|nut|washer|insert|spring|iso4762|iso10642|iso4032|iso7089|heatset)/i.test(
       s || "",
     );
-  // Fasteners rigidly merged onto a moving cover/PCB (e.g. AS5600 clamp screws
-  // on `front_cover`, or M2 PCB screws on `bms`/`simplefoc`/`esp32`) ride with
-  // their parent and should not draw long traces back to the chassis.
-  const isBoardMergedFastener = (s) =>
-    /^(front_cover|bms_|simplefoc_|esp32_)/i.test(s || "");
-  const seenTraceKeys = new Set();
-  for (const part of animatedParts) {
-    if (part.offset.lengthSq() <= 1e-8 || !part.meshes.length) continue;
-    const rawName = (part.obj && part.obj.name) || "";
-    if (isBearingName(rawName) || isBoardMergedFastener(rawName)) continue;
-    // Show traces for fasteners (every individual screw/bolt/nut/washer/insert/
-    // spring) and at most one deduplicated trace per major offset group.
-    if (!isFastenerName(rawName)) continue;
-    const dedupeKey = `${rawName}|${part.offset.x.toFixed(4)},${part.offset.y.toFixed(4)},${part.offset.z.toFixed(4)}`;
-    if (seenTraceKeys.has(dedupeKey)) continue;
-    seenTraceKeys.add(dedupeKey);
-    const partBox = new THREE.Box3();
-    for (const m of part.meshes) partBox.expandByObject(m);
-    if (partBox.isEmpty()) continue;
-    const localStart = model.worldToLocal(partBox.getCenter(new THREE.Vector3()));
-    // 4-vertex polyline supports 1, 2, or 3 orthogonal 90-degree segments.
+  const traceEntries = [];
+  const createTraceEntry = (rep, startLocal, repStartLocal) => {
+    // 4-vertex polyline supports 1, 2, or 3 orthogonal 90-degree segments
+    // (automatically straight for single-axis motion, dogleg for multi-axis
+    // trajectories such as example 13).
     const geom = new THREE.BufferGeometry().setFromPoints([
-      localStart.clone(),
-      localStart.clone(),
-      localStart.clone(),
-      localStart.clone(),
+      startLocal.clone(),
+      startLocal.clone(),
+      startLocal.clone(),
+      startLocal.clone(),
     ]);
     const line = new THREE.Line(geom, traceMat);
     line.visible = false;
     traceGroup.add(line);
-    part.traceLine = line;
-    part.traceStart = localStart;
+    traceEntries.push({
+      line,
+      rep,
+      window: rep.window,
+      startLocal,
+      repStartLocal,
+    });
+  };
+
+  const explodeGroups = new Map();
+  for (const part of animatedParts) {
+    if (part.offset.lengthSq() <= 1e-8 || !part.meshes.length) continue;
+    const partBox = new THREE.Box3();
+    for (const m of part.meshes) partBox.expandByObject(m);
+    if (partBox.isEmpty()) continue;
+    const rawName = (part.obj && part.obj.name) || "";
+    const gKey =
+      `${part.offset.x.toFixed(4)},${part.offset.y.toFixed(4)},${part.offset.z.toFixed(4)}` +
+      `|${part.window[0].toFixed(3)},${part.window[1].toFixed(3)}`;
+    let bucket = explodeGroups.get(gKey);
+    if (!bucket) {
+      bucket = { fasteners: [], nonFasteners: [] };
+      explodeGroups.set(gKey, bucket);
+    }
+    const item = { part, worldBox: partBox };
+    if (isFastenerName(rawName)) {
+      bucket.fasteners.push(item);
+    } else {
+      bucket.nonFasteners.push(item);
+    }
+  }
+
+  const clusterMargin = THREE.MathUtils.clamp(modelDiag * 0.015, 0.004, 0.025);
+  const halfMargin = clusterMargin * 0.5;
+  for (const bucket of explodeGroups.values()) {
+    if (bucket.nonFasteners.length === 0) {
+      // Fastener-only group: one straight trace per distinct fastener position.
+      const seenCenters = new Set();
+      for (const item of bucket.fasteners) {
+        const startLocal = model.worldToLocal(item.worldBox.getCenter(new THREE.Vector3()));
+        const cKey =
+          `${Math.round(startLocal.x / 0.003)},` +
+          `${Math.round(startLocal.y / 0.003)},` +
+          `${Math.round(startLocal.z / 0.003)}`;
+        if (seenCenters.has(cKey)) continue;
+        seenCenters.add(cKey);
+        createTraceEntry(item.part, startLocal, startLocal.clone());
+      }
+      continue;
+    }
+
+    // Rigid sub-assembly group: cluster non-fastener parts by expanded Box3
+    // intersection so separate symmetric sub-assemblies (e.g. LF/RF/RR/LR)
+    // each receive one clean guide line.
+    const items = bucket.nonFasteners;
+    const n = items.length;
+    const expanded = items.map((it) => it.worldBox.clone().expandByScalar(halfMargin));
+    const parent = Array.from({ length: n }, (_, i) => i);
+    const find = (x) => {
+      while (parent[x] !== x) {
+        parent[x] = parent[parent[x]];
+        x = parent[x];
+      }
+      return x;
+    };
+    for (let i = 0; i < n; i++) {
+      for (let j = i + 1; j < n; j++) {
+        if (expanded[i].intersectsBox(expanded[j])) {
+          const ri = find(i);
+          const rj = find(j);
+          if (ri !== rj) parent[ri] = rj;
+        }
+      }
+    }
+    const clusters = new Map();
+    for (let i = 0; i < n; i++) {
+      const r = find(i);
+      let cl = clusters.get(r);
+      if (!cl) {
+        cl = [];
+        clusters.set(r, cl);
+      }
+      cl.push(items[i]);
+    }
+    for (const cl of clusters.values()) {
+      const combinedBox = new THREE.Box3();
+      for (const it of cl) combinedBox.union(it.worldBox);
+      const startLocal = model.worldToLocal(combinedBox.getCenter(new THREE.Vector3()));
+      const repItem = cl[0];
+      const repStartLocal = model.worldToLocal(repItem.worldBox.getCenter(new THREE.Vector3()));
+      createTraceEntry(repItem.part, startLocal, repStartLocal);
+    }
   }
 
   let currentT = 0;
@@ -545,38 +624,42 @@ async function init() {
       }
     }
 
-    if (hasExplode) {
+    if (hasExplode && traceEntries.length > 0) {
       model.updateMatrixWorld(true);
       const curBox = new THREE.Box3();
-      const curCenter = new THREE.Vector3();
-      for (const part of animatedParts) {
-        if (!part.traceLine) continue;
-        const [w0, w1] = part.window;
+      const repCurLocal = new THREE.Vector3();
+      const endLocal = new THREE.Vector3();
+      for (const entry of traceEntries) {
+        const [w0, w1] = entry.window;
         const local = w1 > w0 ? Math.max(0, Math.min(1, (currentT - w0) / (w1 - w0))) : currentT;
         const eased = easeInOutCubic(local);
         if (eased <= 0.02) {
-          part.traceLine.visible = false;
+          entry.line.visible = false;
           continue;
         }
         curBox.makeEmpty();
-        for (const m of part.meshes) curBox.expandByObject(m);
+        for (const m of entry.rep.meshes) curBox.expandByObject(m);
         if (curBox.isEmpty()) {
-          part.traceLine.visible = false;
+          entry.line.visible = false;
           continue;
         }
-        model.worldToLocal(curBox.getCenter(curCenter));
-        const s = part.traceStart;
-        const e = curCenter;
-        // Orthogonal 90-degree dogleg routing: first along primary X axis
-        // (out of the chassis), then along Y, then along Z (fastener axis).
-        const pos = part.traceLine.geometry.getAttribute("position");
+        model.worldToLocal(curBox.getCenter(repCurLocal));
+        endLocal
+          .copy(entry.startLocal)
+          .add(repCurLocal)
+          .sub(entry.repStartLocal);
+        const s = entry.startLocal;
+        const e = endLocal;
+        // Orthogonal 90-degree dogleg routing: first along X, then Y, then Z
+        // (collapses to a single straight segment for single-axis explodes).
+        const pos = entry.line.geometry.getAttribute("position");
         pos.setXYZ(0, s.x, s.y, s.z);
         pos.setXYZ(1, e.x, s.y, s.z);
         pos.setXYZ(2, e.x, e.y, s.z);
         pos.setXYZ(3, e.x, e.y, e.z);
         pos.needsUpdate = true;
-        part.traceLine.computeLineDistances();
-        part.traceLine.visible = true;
+        entry.line.computeLineDistances();
+        entry.line.visible = true;
       }
     }
 

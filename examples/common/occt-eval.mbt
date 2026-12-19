@@ -526,13 +526,14 @@ fn gearbox_explode_offset(
     (0.0, 0.0, -78.0)
   } else if name.contains("_rotor_magnet") {
     (0.0, 0.0, -198.0)
-  } else if name.contains("_motor_stator") {
-    (0.0, 0.0, -170.0)
-  } else if name.contains("_motor_rotor") || name.contains("_rotor") {
-    (0.0, 0.0, -125.0)
   } else if name.contains("motor_cap") {
     (0.0, 0.0, -28.0)
-  } else if name.contains("_motor") {
+  } else if name.contains("_motor_stator") ||
+    name.contains("_motor_rotor") ||
+    name.contains("_rotor") ||
+    name.contains("_motor") {
+    // Purchased brushless motor moves as one indivisible unit (stator,
+    // windings, rotor bell, magnets, and shaft stay together).
     (0.0, 0.0, -140.0)
   } else if name.contains("HEATSET") {
     if zc < -10.0 {

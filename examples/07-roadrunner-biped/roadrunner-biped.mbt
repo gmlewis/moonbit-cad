@@ -443,18 +443,6 @@ fn build_roadrunner_torso(
         color=dark_frame(),
       ).with_part(battery_part),
     )
-    // Exposed bottom electronics tray saddle.
-    .add_body(
-      @cad.BodyPart::box_mm(
-        "torso_bottom_saddle",
-        drum_diam_mm * 0.56,
-        drum_width_mm * 0.88,
-        14.0,
-        z_mm=-r_out * 0.78,
-        density=@urdf.Density::aluminum_6061(),
-        color=silver_aluminum(),
-      ).with_part(ring_part),
-    )
     // Geometric white "rai" badge accent bars on front (+X) and rear (-X).
     .add_body(
       @cad.BodyPart::box_mm(
@@ -485,21 +473,39 @@ fn build_roadrunner_torso(
       @cad.Port::new("can", @cad.PortKind::Bus, spec="CAN 2.0B, 1 Mbps"),
     )
     .add_port(@cad.Port::new("ground", @cad.PortKind::Ground, spec="0 V"))
+  // Exposed bottom electronics tray saddle (drops down in exploded view).
+  let bottom_saddle = @cad.Component::new(
+      "torso_bottom_saddle_unit",
+      description="Bottom electronics tray saddle",
+    )
+    .add_body(
+      @cad.BodyPart::box_mm(
+        "torso_bottom_saddle",
+        drum_diam_mm * 0.56,
+        drum_width_mm * 0.88,
+        14.0,
+        z_mm=-r_out * 0.78,
+        density=@urdf.Density::aluminum_6061(),
+        color=silver_aluminum(),
+      ).with_part(ring_part),
+    )
+    .add_mate_mm_deg("mount")
+  torso = torso
+    .add_mate_mm_deg("bottom_saddle_mount")
+    .attach(
+      "bottom_saddle_merge",
+      parent_mate="bottom_saddle_mount",
+      bottom_saddle,
+      child_mate="mount",
+      spec=@cad.JointSpec::merge_rigid(),
+      explode=Some(@cad.ExplodeSpec::offset_mm(dx=0.0, dy=0.0, dz=-50.0)),
+    )
   // Left & right gold end rings + white upper cheek domes + top tether arches.
   for side_idx, sign in [1.0, -1.0] {
     let side_tag = if side_idx == 0 { "left" } else { "right" }
-    torso = torso
-      .add_body(
-        @cad.BodyPart::tube_mm(
-          "torso_gold_ring_\{side_tag}",
-          drum_diam_mm + 4.0,
-          drum_diam_mm - 26.0,
-          8.0,
-          y_mm=sign * (half_w + 3.0),
-          rx_deg=90.0,
-          density=@urdf.Density::aluminum_6061(),
-          color=gold_ring(),
-        ).with_part(ring_part),
+    let cheek_shroud = @cad.Component::new(
+        "torso_cheek_\{side_tag}",
+        description="White upper cheek dome shroud",
       )
       .add_body(
         @cad.BodyPart::extruded_profile_mm(
@@ -522,6 +528,31 @@ fn build_roadrunner_torso(
           density=@urdf.Density::carbon_fiber(),
           color=white_trim(),
         ).with_part(drum_part),
+      )
+      .add_mate_mm_deg("mount")
+    torso = torso
+      .add_body(
+        @cad.BodyPart::tube_mm(
+          "torso_gold_ring_\{side_tag}",
+          drum_diam_mm + 4.0,
+          drum_diam_mm - 26.0,
+          8.0,
+          y_mm=sign * (half_w + 3.0),
+          rx_deg=90.0,
+          density=@urdf.Density::aluminum_6061(),
+          color=gold_ring(),
+        ).with_part(ring_part),
+      )
+      .add_mate_mm_deg("cheek_\{side_tag}_mount")
+      .attach(
+        "cheek_\{side_tag}_merge",
+        parent_mate="cheek_\{side_tag}_mount",
+        cheek_shroud,
+        child_mate="mount",
+        spec=@cad.JointSpec::merge_rigid(),
+        explode=Some(
+          @cad.ExplodeSpec::offset_mm(dx=0.0, dy=sign * 35.0, dz=0.0),
+        ),
       )
       .add_body(
         @cad.BodyPart::extruded_profile_mm(
@@ -587,6 +618,7 @@ fn build_roadrunner_torso(
     imu,
     child_mate="mount",
     spec=@cad.JointSpec::merge_rigid(),
+    explode=Some(@cad.ExplodeSpec::offset_mm(dx=0.0, dy=0.0, dz=125.0)),
   )
 }
 
@@ -827,7 +859,7 @@ fn build_roadrunner_leg(
       wheel_drive,
       child_mate="motor_mount",
       spec=@cad.JointSpec::fixed(),
-      explode=Some(@cad.ExplodeSpec::along_mate(distance_mm=60.0)),
+      explode=Some(@cad.ExplodeSpec::along_mate(distance_mm=50.0)),
     )
     .attach_to(
       prefix + "_wheel_drive_rotor",
@@ -836,7 +868,7 @@ fn build_roadrunner_leg(
       wheel,
       child_mate="hub_mount",
       spec=@cad.JointSpec::fixed(offset_mm=24.0),
-      explode=Some(@cad.ExplodeSpec::along_mate(distance_mm=70.0)),
+      explode=Some(@cad.ExplodeSpec::along_mate(distance_mm=55.0)),
     )
   thigh_x = thigh_x
     .attach(
@@ -845,6 +877,7 @@ fn build_roadrunner_leg(
       knee_drive,
       child_mate="motor_mount",
       spec=@cad.JointSpec::fixed(),
+      explode=Some(@cad.ExplodeSpec::along_mate(distance_mm=30.0)),
     )
     .attach_to(
       prefix + "_knee_drive_rotor",
@@ -853,6 +886,7 @@ fn build_roadrunner_leg(
       calf_x,
       child_mate="proximal_mount",
       spec=@cad.JointSpec::fixed(),
+      explode=Some(@cad.ExplodeSpec::along_mate(distance_mm=30.0)),
     )
 
   //
@@ -864,6 +898,7 @@ fn build_roadrunner_leg(
     clevis_clean,
     child_mate="roll_mount",
     spec=@cad.JointSpec::fixed(),
+    explode=Some(@cad.ExplodeSpec::along_mate(distance_mm=35.0)),
   )
   .attach_to(
     prefix + "_hip_clevis",
@@ -872,6 +907,7 @@ fn build_roadrunner_leg(
     hip_pitch_drive,
     child_mate="motor_mount",
     spec=@cad.JointSpec::fixed(),
+    explode=Some(@cad.ExplodeSpec::along_mate(distance_mm=45.0)),
   )
   .attach_to(
     prefix + "_hip_pitch_drive_rotor",
@@ -880,6 +916,7 @@ fn build_roadrunner_leg(
     thigh_x,
     child_mate="proximal_mount",
     spec=@cad.JointSpec::fixed(),
+    explode=Some(@cad.ExplodeSpec::along_mate(distance_mm=45.0)),
   )
 }
 
@@ -938,7 +975,7 @@ pub fn build_roadrunner(
       leg,
       child_mate="motor_mount",
       spec=@cad.JointSpec::fixed(),
-      explode=Some(@cad.ExplodeSpec::offset_mm(dx=0.0, dy=sign * 140.0, dz=0.0)),
+      explode=Some(@cad.ExplodeSpec::offset_mm(dx=0.0, dy=sign * 75.0, dz=0.0)),
     )
   }
   base = base.add_cable_route(

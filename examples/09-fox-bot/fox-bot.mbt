@@ -1109,7 +1109,7 @@ fn build_fox_chassis(params : FoxBotParams) -> @cad.Component {
       fox_head,
       child_mate="mount_rear",
       spec=@cad.JointSpec::fixed(),
-      explode=Some(@cad.ExplodeSpec::along_mate(distance_mm=80.0, order=1)),
+      explode=Some(@cad.ExplodeSpec::along_mate(distance_mm=55.0, order=1)),
     )
     .add_mate_mm_deg("tail_mount", x=-half_len, axis=(-1.0, 0.0, 0.0))
     .attach(
@@ -1118,7 +1118,7 @@ fn build_fox_chassis(params : FoxBotParams) -> @cad.Component {
       fox_tail,
       child_mate="mount_front",
       spec=@cad.JointSpec::fixed(),
-      explode=Some(@cad.ExplodeSpec::along_mate(distance_mm=80.0, order=1)),
+      explode=Some(@cad.ExplodeSpec::along_mate(distance_mm=55.0, order=1)),
     )
     .add_mate_mm_deg("imu_mount", x=10.0 * s, z=deck_top)
     .attach(
@@ -1128,7 +1128,7 @@ fn build_fox_chassis(params : FoxBotParams) -> @cad.Component {
       child_mate="base",
       spec=@cad.JointSpec::fixed(),
       explode=Some(
-        @cad.ExplodeSpec::offset_mm(dx=0.0, dy=0.0, dz=75.0, order=1),
+        @cad.ExplodeSpec::offset_mm(dx=0.0, dy=0.0, dz=55.0, order=1),
       ),
     )
 
@@ -1342,7 +1342,7 @@ fn build_fox_wheel(
     tire_comp,
     child_mate="hub-bore",
     spec=@cad.JointSpec::fixed(),
-    explode=Some(@cad.ExplodeSpec::offset_mm(dx=-60.0, dy=0.0, dz=0.0, order=5)),
+    explode=Some(@cad.ExplodeSpec::offset_mm(dx=-50.0, dy=0.0, dz=0.0, order=1)),
   )
 }
 
@@ -1569,7 +1569,14 @@ fn attach_fox_leg(
       wheel_act,
       child_mate="mount_flange",
       spec=@cad.JointSpec::merge_rigid(),
-      explode=Some(@cad.ExplodeSpec::along_mate(distance_mm=70.0, order=2)),
+      explode=Some(
+        @cad.ExplodeSpec::offset_mm(
+          dx=0.0,
+          dy=-leg_y_sign * 55.0,
+          dz=0.0,
+          order=1,
+        ),
+      ),
     )
     // Wheel spin joint at the outboard face of A12-OUTPUT-HUB-80:
     // `calf_outboard_y + leg_y_sign * hub_t`. Rotate so `TIRE-MOUNT-86.3`'s
@@ -1591,9 +1598,9 @@ fn attach_fox_leg(
       explode=Some(
         @cad.ExplodeSpec::offset_mm(
           dx=0.0,
-          dy=leg_y_sign * 70.0,
+          dy=leg_y_sign * 55.0,
           dz=0.0,
-          order=4,
+          order=1,
         ),
       ),
     )
@@ -1639,9 +1646,9 @@ fn attach_fox_leg(
       explode=Some(
         @cad.ExplodeSpec::offset_mm(
           dx=0.0,
-          dy=leg_y_sign * 55.0,
+          dy=leg_y_sign * 65.0,
           dz=0.0,
-          order=3,
+          order=1,
         ),
       ),
     )
@@ -1725,9 +1732,16 @@ fn attach_fox_leg(
     hip_act,
     child_mate="mount_flange",
     spec=@cad.JointSpec::merge_rigid(),
-    // Negative distance explodes opposing left/right hip actuators OUTBOARD
-    // away from the 24 mm center channel so they never collide.
-    explode=Some(@cad.ExplodeSpec::along_mate(distance_mm=-65.0, order=1)),
+    // Explode hip actuators OUTBOARD along world +/-Y away from the center
+    // channel so opposing left/right actuators stay coaxial and never collide.
+    explode=Some(
+      @cad.ExplodeSpec::offset_mm(
+        dx=0.0,
+        dy=world_y_sign * 40.0,
+        dz=0.0,
+        order=1,
+      ),
+    ),
   )
   .add_mate_mm_deg(
     hip_pivot_mate,
@@ -1749,7 +1763,12 @@ fn attach_fox_leg(
       velocity=18.0,
     ),
     explode=Some(
-      @cad.ExplodeSpec::offset_mm(dx=0.0, dy=leg_y_sign * 45.0, dz=0.0, order=2),
+      @cad.ExplodeSpec::offset_mm(
+        dx=0.0,
+        dy=world_y_sign * 85.0,
+        dz=0.0,
+        order=1,
+      ),
     ),
   )
   .add_mate_mm_deg(
@@ -1774,9 +1793,9 @@ fn attach_fox_leg(
     explode=Some(
       @cad.ExplodeSpec::offset_mm(
         dx=0.0,
-        dy=leg_y_sign * 45.0,
-        dz=25.0,
-        order=2,
+        dy=world_y_sign * 85.0,
+        dz=0.0,
+        order=1,
       ),
     ),
   )

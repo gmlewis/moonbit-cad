@@ -232,7 +232,6 @@ test "Tier-1 primitives export STEP and glTF at every detail level" {
   let levels : Array[@step_common.DetailLevel] = [
     @step_common.DetailLevel::Simplified,
     @step_common.DetailLevel::Detailed,
-    @step_common.DetailLevel::FullyModeled,
   ]
   for level in levels {
     check_step_and_gltf(

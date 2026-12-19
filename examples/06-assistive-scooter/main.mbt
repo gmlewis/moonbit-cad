@@ -16,83 +16,155 @@ fn add_scooter_printable_bodies(
   seat_height : Double,
 ) -> @cad.Component {
   // Printable deck, battery bay, seat pan, backrest, and armrests (all with
-  // filleted first-layer corners to prevent bed warping).
-  let mut out = chassis
-  out = out.add_body(
-    @cad.BodyPart::extruded_sketch_mm(
-      "deck",
-      @step_cad.Sketch2D::rounded_rect(
-        wheelbase * 0.55,
-        track_width * 0.62,
-        8.0,
-      ),
-      @step_cad.Plane::XY,
-      10.0,
-      z_mm=frame_z + 25.0,
-      centered=true,
-      density=@urdf.Density::petg(),
-      color=@step_cad.Rgb::gray(),
-    ).with_part(mobility_fab("WC-DECK", "Foot deck", "PETG", 18.0)),
-  )
-  out = out.add_body(
-    @cad.BodyPart::extruded_sketch_mm(
-      "battery_bay",
-      @step_cad.Sketch2D::rounded_rect(wheelbase * 0.32, track_width * 0.4, 8.0),
-      @step_cad.Plane::XY,
-      120.0,
-      x_mm=-wheelbase * 0.12,
-      z_mm=frame_z - 20.0,
-      centered=true,
-      density=@urdf.Density::petg(),
-      color=@step_cad.Rgb::black(),
-    ).with_part(mobility_fab("WC-BATTERY-BAY", "Battery bay", "PETG", 20.0)),
-  )
-  out = out.add_body(
-    @cad.BodyPart::extruded_sketch_mm(
-      "seat_pan",
-      @step_cad.Sketch2D::rounded_rect(
-        track_width * 0.78,
-        track_width * 0.66,
-        12.0,
-      ),
-      @step_cad.Plane::XY,
-      14.0,
-      x_mm=-wheelbase * 0.10,
-      z_mm=seat_height - 7.0,
-      centered=true,
-      density=@urdf.Density::petg(),
-      color=@step_cad.Rgb::black(),
-    ).with_part(mobility_fab("WC-SEAT-PAN", "Seat pan", "PETG", 26.0)),
-  )
-  out = out.add_body(
-    @cad.BodyPart::extruded_sketch_mm(
-      "backrest",
-      @step_cad.Sketch2D::rounded_rect(track_width * 0.72, 460.0, 14.0),
-      @step_cad.Plane::YZ,
-      16.0,
-      x_mm=-wheelbase * 0.10 - 210.0,
-      z_mm=seat_height + 220.0,
-      centered=true,
-      density=@urdf.Density::petg(),
-      color=@step_cad.Rgb::black(),
-    ).with_part(mobility_fab("WC-BACKREST", "Backrest", "PETG", 24.0)),
-  )
-  for armrest in [("left_armrest", 150.0), ("right_armrest", -150.0)] {
-    out = out.add_body(
+  // filleted first-layer corners to prevent bed warping), attached as rigid
+  // sub-assemblies so each separates cleanly along its physical assembly axis.
+  let deck = @cad.Component::new("deck_panel", description="Foot deck")
+    .add_body(
       @cad.BodyPart::extruded_sketch_mm(
-        armrest.0,
-        @step_cad.Sketch2D::rounded_rect(380.0, 50.0, 10.0),
+        "deck",
+        @step_cad.Sketch2D::rounded_rect(
+          wheelbase * 0.55,
+          track_width * 0.62,
+          8.0,
+        ),
         @step_cad.Plane::XY,
-        40.0,
-        x_mm=-wheelbase * 0.05,
-        y_mm=armrest.1,
-        z_mm=seat_height + 120.0,
+        10.0,
+        z_mm=frame_z + 25.0,
+        centered=true,
+        density=@urdf.Density::petg(),
+        color=@step_cad.Rgb::gray(),
+      ).with_part(mobility_fab("WC-DECK", "Foot deck", "PETG", 18.0)),
+    )
+    .add_mate_mm_deg("mount")
+  let battery_bay = @cad.Component::new(
+      "battery_bay_unit",
+      description="Under-frame battery bay",
+    )
+    .add_body(
+      @cad.BodyPart::extruded_sketch_mm(
+        "battery_bay",
+        @step_cad.Sketch2D::rounded_rect(
+          wheelbase * 0.32,
+          track_width * 0.4,
+          8.0,
+        ),
+        @step_cad.Plane::XY,
+        120.0,
+        x_mm=-wheelbase * 0.12,
+        z_mm=frame_z - 20.0,
         centered=true,
         density=@urdf.Density::petg(),
         color=@step_cad.Rgb::black(),
-      ).with_part(mobility_fab("WC-ARMREST", "Folding armrest", "PETG", 14.0)),
+      ).with_part(mobility_fab("WC-BATTERY-BAY", "Battery bay", "PETG", 20.0)),
     )
+    .add_mate_mm_deg("mount")
+  let seat_pan = @cad.Component::new("seat_pan_unit", description="Seat pan")
+    .add_body(
+      @cad.BodyPart::extruded_sketch_mm(
+        "seat_pan",
+        @step_cad.Sketch2D::rounded_rect(
+          track_width * 0.78,
+          track_width * 0.66,
+          12.0,
+        ),
+        @step_cad.Plane::XY,
+        14.0,
+        x_mm=-wheelbase * 0.10,
+        z_mm=seat_height - 7.0,
+        centered=true,
+        density=@urdf.Density::petg(),
+        color=@step_cad.Rgb::black(),
+      ).with_part(mobility_fab("WC-SEAT-PAN", "Seat pan", "PETG", 26.0)),
+    )
+    .add_mate_mm_deg("mount")
+  let backrest = @cad.Component::new("backrest_unit", description="Backrest")
+    .add_body(
+      @cad.BodyPart::extruded_sketch_mm(
+        "backrest",
+        @step_cad.Sketch2D::rounded_rect(track_width * 0.72, 460.0, 14.0),
+        @step_cad.Plane::YZ,
+        16.0,
+        x_mm=-wheelbase * 0.10 - 210.0,
+        z_mm=seat_height + 220.0,
+        centered=true,
+        density=@urdf.Density::petg(),
+        color=@step_cad.Rgb::black(),
+      ).with_part(mobility_fab("WC-BACKREST", "Backrest", "PETG", 24.0)),
+    )
+    .add_mate_mm_deg("mount")
+  let mut out = chassis
+    .add_mate_mm_deg("deck_mount")
+    .attach(
+      "deck_merge",
+      parent_mate="deck_mount",
+      deck,
+      child_mate="mount",
+      spec=@cad.JointSpec::merge_rigid(),
+      explode=Some(@cad.ExplodeSpec::offset_mm(dx=0.0, dy=0.0, dz=45.0)),
+    )
+    .add_mate_mm_deg("battery_bay_mount")
+    .attach(
+      "battery_bay_merge",
+      parent_mate="battery_bay_mount",
+      battery_bay,
+      child_mate="mount",
+      spec=@cad.JointSpec::merge_rigid(),
+      explode=Some(@cad.ExplodeSpec::offset_mm(dx=0.0, dy=0.0, dz=-85.0)),
+    )
+    .add_mate_mm_deg("seat_pan_mount")
+    .attach(
+      "seat_pan_merge",
+      parent_mate="seat_pan_mount",
+      seat_pan,
+      child_mate="mount",
+      spec=@cad.JointSpec::merge_rigid(),
+      explode=Some(@cad.ExplodeSpec::offset_mm(dx=0.0, dy=0.0, dz=110.0)),
+    )
+    .add_mate_mm_deg("backrest_mount")
+    .attach(
+      "backrest_merge",
+      parent_mate="backrest_mount",
+      backrest,
+      child_mate="mount",
+      spec=@cad.JointSpec::merge_rigid(),
+      explode=Some(@cad.ExplodeSpec::offset_mm(dx=-70.0, dy=0.0, dz=135.0)),
+    )
+  for armrest in [("left_armrest", 150.0, 1.0), ("right_armrest", -150.0, -1.0)] {
+    let (arm_name, arm_y, side) = armrest
+    let arm_comp = @cad.Component::new(
+        arm_name + "_unit",
+        description="Folding armrest",
+      )
+      .add_body(
+        @cad.BodyPart::extruded_sketch_mm(
+          arm_name,
+          @step_cad.Sketch2D::rounded_rect(380.0, 50.0, 10.0),
+          @step_cad.Plane::XY,
+          40.0,
+          x_mm=-wheelbase * 0.05,
+          y_mm=arm_y,
+          z_mm=seat_height + 120.0,
+          centered=true,
+          density=@urdf.Density::petg(),
+          color=@step_cad.Rgb::black(),
+        ).with_part(mobility_fab("WC-ARMREST", "Folding armrest", "PETG", 14.0)),
+      )
+      .add_mate_mm_deg("mount")
+    out = out
+      .add_mate_mm_deg("\{arm_name}_mount")
+      .attach(
+        "\{arm_name}_merge",
+        parent_mate="\{arm_name}_mount",
+        arm_comp,
+        child_mate="mount",
+        spec=@cad.JointSpec::merge_rigid(),
+        explode=Some(
+          @cad.ExplodeSpec::offset_mm(dx=0.0, dy=side * 75.0, dz=135.0),
+        ),
+      )
   }
+
+  //
   out
 }
 
@@ -114,43 +186,20 @@ fn mobility_fab(
 }
 
 ///|
-async fn main {
-  let base_spec = {
-    "layout": @cli.opt_string(help="Layout: wheelchair (default) or scooter"),
-    "wheelbase": @cli.opt_double(680.0, help="Wheelbase in mm"),
-    "trackWidth": @cli.opt_double(480.0, help="Track width in mm"),
-    "seatHeight": @cli.opt_double(420.0, help="Seat height in mm"),
-    "rearWheelDiam": @cli.opt_double(250.0, help="Rear wheel diameter in mm"),
-    "frontWheelDiam": @cli.opt_double(150.0, help="Front wheel diameter in mm"),
-    "gearRatio": @cli.opt_double(
-      25.0,
-      help="Requested total reduction (informational)",
-    ),
-    "stage1Module": @cli.opt_double(2.0, help="Planetary gear module in mm"),
-    "steerDeg": @cli.opt_double(0.0, help="Steering angle in degrees"),
-    "leftWheelDeg": @cli.opt_double(0.0, help="Left wheel angle in degrees"),
-    "rightWheelDeg": @cli.opt_double(0.0, help="Right wheel angle in degrees"),
-  }
-  let spec = @common.with_output_args(base_spec)
-  let args = @common.parse_args(
-    spec,
-    prog="06-assistive-scooter",
-    description="Motorized wheelchair / assistive mobility vehicle.",
-  )
-  let output = @common.output_paths(args)
-  let detail = output.print_detail_level()
-  let layout = args.string_opt("layout").unwrap_or("wheelchair")
-  let wheelbase = args.double("wheelbase")
-  let track_width = args.double("trackWidth")
-  let seat_height = args.double("seatHeight")
-  let rear_wheel_diam = args.double("rearWheelDiam")
-  let front_wheel_diam = args.double("frontWheelDiam")
-  let module_mm = args.double("stage1Module")
+fn build_assistive_scooter(
+  layout~ : String = "wheelchair",
+  wheelbase~ : Double = 680.0,
+  track_width~ : Double = 480.0,
+  seat_height~ : Double = 420.0,
+  rear_wheel_diam~ : Double = 250.0,
+  front_wheel_diam~ : Double = 150.0,
+  module_mm~ : Double = 2.0,
+  detail~ : @step_common.DetailLevel = @step_common.DetailLevel::Simplified,
+) -> @cad.Component {
   let rear_wheel_r = rear_wheel_diam / 2.0
   let front_wheel_r = front_wheel_diam / 2.0
   let half_track = track_width / 2.0
   let frame_z = rear_wheel_r + 60.0
-  let deg = @math.PI / 180.0
   // Two-stage 12/18/48 planetary drive: 25:1, driven by an A12 8318 100KV motor.
   let reduction = @components.planetary_reduction(12, 18, 2)
   let stage_length = 14.0
@@ -260,13 +309,14 @@ async fn main {
   chassis = add_scooter_printable_bodies(
     chassis, wheelbase, track_width, frame_z, seat_height,
   )
-  // Reusable joystick pod on the left armrest.
+  // Reusable joystick pod on the right armrest (y = -150 mm).
+  // Explodes directly above the exploded right armrest (dy = -75, dz = 135 + 70).
   chassis = chassis
     .add_mate_mm_deg(
       "joystick_mount",
       x=wheelbase * 0.20,
       y=-150.0,
-      // The left armrest top is 20 mm above its centerline.
+      // The armrest top is 20 mm above its centerline.
       z=seat_height + 140.0,
     )
     .attach(
@@ -275,9 +325,9 @@ async fn main {
       @components.joystick_pod(name="joystick", detail~),
       child_mate="mount",
       spec=@cad.JointSpec::fixed(),
-      explode=Some(@cad.ExplodeSpec::offset_mm(dx=0.0, dy=0.0, dz=110.0)),
+      explode=Some(@cad.ExplodeSpec::offset_mm(dx=0.0, dy=-75.0, dz=205.0)),
     )
-  // Differential rear planetary drives.
+  // Differential rear planetary drives (coherent drive + wheel sub-assemblies).
   for drive in [("left", 1.0), ("right", -1.0)] {
     let (drive_name, side) = drive
     let mount_y = if side > 0.0 {
@@ -313,7 +363,7 @@ async fn main {
         child_mate="motor_mount",
         spec=@cad.JointSpec::fixed(),
         explode=Some(
-          @cad.ExplodeSpec::offset_mm(dx=0.0, dy=side * 140.0, dz=0.0),
+          @cad.ExplodeSpec::offset_mm(dx=0.0, dy=side * 100.0, dz=0.0),
         ),
       )
   }
@@ -361,6 +411,7 @@ async fn main {
           ),
           transmission_reduction=Some(5.0),
         ),
+        explode=Some(@cad.ExplodeSpec::along_mate(distance_mm=-75.0)),
       )
   } else {
     for caster in [("caster_left", 1.0), ("caster_right", -1.0)] {
@@ -394,6 +445,7 @@ async fn main {
             ),
             dynamics=Some(@urdf.JointDynamics::new(damping=0.2, friction=0.1)),
           ),
+          explode=Some(@cad.ExplodeSpec::along_mate(distance_mm=-75.0)),
         )
     }
   }
@@ -419,6 +471,7 @@ async fn main {
       controller,
       child_mate="mount",
       spec=@cad.JointSpec::merge_rigid(),
+      explode=Some(@cad.ExplodeSpec::offset_mm(dx=0.0, dy=0.0, dz=75.0)),
     )
   let imu = @components.imu_module(name="imu")
   chassis = chassis
@@ -429,6 +482,7 @@ async fn main {
       imu,
       child_mate="mount",
       spec=@cad.JointSpec::merge_rigid(),
+      explode=Some(@cad.ExplodeSpec::offset_mm(dx=0.0, dy=0.0, dz=65.0)),
     )
   let camera = @components.camera_module(name="front_camera")
   chassis = chassis
@@ -439,6 +493,7 @@ async fn main {
       camera,
       child_mate="mount",
       spec=@cad.JointSpec::merge_rigid(),
+      explode=Some(@cad.ExplodeSpec::offset_mm(dx=70.0, dy=0.0, dz=0.0)),
     )
   // Wiring and control.
   chassis = chassis.add_wire_run(
@@ -570,6 +625,49 @@ async fn main {
       soft_lower=Some(-1000.0),
       soft_upper=Some(1000.0),
     ),
+  )
+
+  //
+  chassis
+}
+
+///|
+async fn main {
+  let base_spec = {
+    "layout": @cli.opt_string(help="Layout: wheelchair (default) or scooter"),
+    "wheelbase": @cli.opt_double(680.0, help="Wheelbase in mm"),
+    "trackWidth": @cli.opt_double(480.0, help="Track width in mm"),
+    "seatHeight": @cli.opt_double(420.0, help="Seat height in mm"),
+    "rearWheelDiam": @cli.opt_double(250.0, help="Rear wheel diameter in mm"),
+    "frontWheelDiam": @cli.opt_double(150.0, help="Front wheel diameter in mm"),
+    "gearRatio": @cli.opt_double(
+      25.0,
+      help="Requested total reduction (informational)",
+    ),
+    "stage1Module": @cli.opt_double(2.0, help="Planetary gear module in mm"),
+    "steerDeg": @cli.opt_double(0.0, help="Steering angle in degrees"),
+    "leftWheelDeg": @cli.opt_double(0.0, help="Left wheel angle in degrees"),
+    "rightWheelDeg": @cli.opt_double(0.0, help="Right wheel angle in degrees"),
+  }
+  let spec = @common.with_output_args(base_spec)
+  let args = @common.parse_args(
+    spec,
+    prog="06-assistive-scooter",
+    description="Motorized wheelchair / assistive mobility vehicle.",
+  )
+  let output = @common.output_paths(args)
+  let detail = output.print_detail_level()
+  let layout = args.string_opt("layout").unwrap_or("wheelchair")
+  let deg = @math.PI / 180.0
+  let chassis = build_assistive_scooter(
+    layout~,
+    wheelbase=args.double("wheelbase"),
+    track_width=args.double("trackWidth"),
+    seat_height=args.double("seatHeight"),
+    rear_wheel_diam=args.double("rearWheelDiam"),
+    front_wheel_diam=args.double("frontWheelDiam"),
+    module_mm=args.double("stage1Module"),
+    detail~,
   )
   let positions : Map[String, Double] = Map([])
   positions.set("left_wheel_joint", args.double("leftWheelDeg") * deg)

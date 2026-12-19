@@ -788,7 +788,7 @@ fn galileo_x_leg(
         wheel_drive,
         child_mate="motor_mount",
         spec=@cad.JointSpec::fixed(offset_mm=-26.0),
-        explode=Some(@cad.ExplodeSpec::along_mate(distance_mm=60.0)),
+        explode=Some(@cad.ExplodeSpec::along_mate(distance_mm=45.0)),
       )
       .attach_to(
         prefix + "_wheel_drive_rotor",
@@ -797,7 +797,7 @@ fn galileo_x_leg(
         wheel,
         child_mate="hub_mount",
         spec=@cad.JointSpec::fixed(offset_mm=4.0),
-        explode=Some(@cad.ExplodeSpec::along_mate(distance_mm=70.0)),
+        explode=Some(@cad.ExplodeSpec::along_mate(distance_mm=50.0)),
       )
   } else {
     let foot_part = printable_fab(
@@ -829,6 +829,7 @@ fn galileo_x_leg(
       foot,
       child_mate="mount",
       spec=@cad.JointSpec::fixed(),
+      explode=Some(@cad.ExplodeSpec::along_mate(distance_mm=45.0)),
     )
   }
 
@@ -841,6 +842,7 @@ fn galileo_x_leg(
     yoke,
     child_mate="proximal_mount",
     spec=@cad.JointSpec::fixed(),
+    explode=Some(@cad.ExplodeSpec::along_mate(distance_mm=40.0)),
   )
   .attach_to(
     prefix + "_shoulder_yoke",
@@ -849,6 +851,7 @@ fn galileo_x_leg(
     hip_swivel_drive,
     child_mate="motor_mount",
     spec=@cad.JointSpec::fixed(),
+    explode=Some(@cad.ExplodeSpec::along_mate(distance_mm=40.0)),
   )
   .attach_to(
     prefix + "_hip_swivel_drive_rotor",
@@ -857,6 +860,7 @@ fn galileo_x_leg(
     thigh,
     child_mate="proximal_mount",
     spec=@cad.JointSpec::fixed(offset_mm=1.0),
+    explode=Some(@cad.ExplodeSpec::along_mate(distance_mm=40.0)),
   )
   .attach_to(
     prefix + "_thigh_link",
@@ -865,6 +869,7 @@ fn galileo_x_leg(
     knee_drive,
     child_mate="motor_mount",
     spec=@cad.JointSpec::fixed(),
+    explode=Some(@cad.ExplodeSpec::along_mate(distance_mm=40.0)),
   )
   .attach_to(
     prefix + "_knee_drive_rotor",
@@ -873,6 +878,7 @@ fn galileo_x_leg(
     calf,
     child_mate="proximal_mount",
     spec=@cad.JointSpec::fixed(),
+    explode=Some(@cad.ExplodeSpec::along_mate(distance_mm=40.0)),
   )
 }
 
@@ -962,30 +968,63 @@ fn build_galileo_chassis(
     )
   }
   let batt_profile = chamfered_rect_profile(30.0, body_width * 0.62, 8.0)
-  base = base.add_body(
-    @cad.BodyPart::extruded_profile_mm(
+  let top_battery = @cad.Component::new(
       "top_battery_pack",
-      batt_profile,
-      body_len * 0.34,
-      x_mm=-body_len * 0.14,
-      z_mm=body_height * 0.50 + 13.0,
-      ry_deg=90.0,
-      density=@urdf.Density::aluminum_6061(),
-      color=silver_machined(),
-    ).with_part(hull_part),
-  )
-  base = base.add_body(
-    @cad.BodyPart::extruded_sketch_mm(
+      description="Top removable battery pack",
+    )
+    .add_body(
+      @cad.BodyPart::extruded_profile_mm(
+        "shell",
+        batt_profile,
+        body_len * 0.34,
+        x_mm=-body_len * 0.14,
+        z_mm=body_height * 0.50 + 13.0,
+        ry_deg=90.0,
+        density=@urdf.Density::aluminum_6061(),
+        color=silver_machined(),
+      ).with_part(hull_part),
+    )
+    .add_mate_mm_deg("mount")
+  let belly_heatsink = @cad.Component::new(
       "belly_heatsink",
-      @step_cad.Sketch2D::rounded_rect(body_len * 0.36, body_width * 0.56, 8.0),
-      @step_cad.Plane::XY,
-      26.0,
-      z_mm=-body_height * 0.50 - 8.0,
-      centered=true,
-      density=@urdf.Density::aluminum_6061(),
-      color=matte_black(),
-    ).with_part(trim_part),
-  )
+      description="Lower chassis heatsink plate",
+    )
+    .add_body(
+      @cad.BodyPart::extruded_sketch_mm(
+        "plate",
+        @step_cad.Sketch2D::rounded_rect(
+          body_len * 0.36,
+          body_width * 0.56,
+          8.0,
+        ),
+        @step_cad.Plane::XY,
+        26.0,
+        z_mm=-body_height * 0.50 - 8.0,
+        centered=true,
+        density=@urdf.Density::aluminum_6061(),
+        color=matte_black(),
+      ).with_part(trim_part),
+    )
+    .add_mate_mm_deg("mount")
+  base = base
+    .add_mate_mm_deg("top_battery_mount")
+    .attach(
+      "top_battery_merge",
+      parent_mate="top_battery_mount",
+      top_battery,
+      child_mate="mount",
+      spec=@cad.JointSpec::merge_rigid(),
+      explode=Some(@cad.ExplodeSpec::offset_mm(dx=0.0, dy=0.0, dz=95.0)),
+    )
+    .add_mate_mm_deg("belly_heatsink_mount")
+    .attach(
+      "belly_heatsink_merge",
+      parent_mate="belly_heatsink_mount",
+      belly_heatsink,
+      child_mate="mount",
+      spec=@cad.JointSpec::merge_rigid(),
+      explode=Some(@cad.ExplodeSpec::offset_mm(dx=0.0, dy=0.0, dz=-70.0)),
+    )
   for
     h_pos in [
       ("front_grab_handle", body_len * 0.30),
@@ -1126,6 +1165,7 @@ fn build_galileo_chassis(
       controller,
       child_mate="mount",
       spec=@cad.JointSpec::merge_rigid(),
+      explode=Some(@cad.ExplodeSpec::offset_mm(dx=0.0, dy=0.0, dz=55.0)),
     )
   for i in 0..<4 {
     let standoff = @components.hex_standoff(
@@ -1141,6 +1181,7 @@ fn build_galileo_chassis(
       standoff,
       child_mate="bottom",
       spec=@cad.JointSpec::merge_rigid(),
+      explode=Some(@cad.ExplodeSpec::offset_mm(dx=0.0, dy=0.0, dz=35.0)),
     )
   }
   let imu = @components.imu_module(name="imu")
@@ -1152,6 +1193,7 @@ fn build_galileo_chassis(
       imu,
       child_mate="mount",
       spec=@cad.JointSpec::merge_rigid(),
+      explode=Some(@cad.ExplodeSpec::offset_mm(dx=0.0, dy=0.0, dz=75.0)),
     )
   let camera = @components.camera_module(name="front_camera")
   base = base
@@ -1162,6 +1204,7 @@ fn build_galileo_chassis(
       camera,
       child_mate="mount",
       spec=@cad.JointSpec::merge_rigid(),
+      explode=Some(@cad.ExplodeSpec::offset_mm(dx=65.0, dy=0.0, dz=0.0)),
     )
 
   //
@@ -1169,56 +1212,16 @@ fn build_galileo_chassis(
 }
 
 ///|
-async fn main {
-  let base_spec = {
-    "bodyLength": @cli.opt_double(600.0, help="Chassis length in mm"),
-    "bodyWidth": @cli.opt_double(220.0, help="Central fuselage width in mm"),
-    "bodyHeight": @cli.opt_double(140.0, help="Chassis height in mm"),
-    "thighLength": @cli.opt_double(225.0, help="Canted thigh link length in mm"),
-    "calfLength": @cli.opt_double(225.0, help="Calf link length in mm"),
-    "wheelDiam": @cli.opt_double(210.0, help="Wheel outer diameter in mm"),
-    "mode": @cli.opt_string(
-      help="Pose preset: all-terrain, cruise, omni, or bicycle",
-    ),
-    "hipPitchDeg": @cli.opt_double(56.0, help="Shoulder pitch angle in deg"),
-    "hipSwivelDeg": @cli.opt_double(0.0, help="Hip swivel/steer angle in deg"),
-    "kneePitchDeg": @cli.opt_double(-72.0, help="Knee pitch angle in deg"),
-    "wheelSpinDeg": @cli.opt_double(0.0, help="Wheel spin angle in deg"),
-    "foot": @cli.flag(help="Build rubber feet instead of driven wheels"),
-  }
-  let spec = @common.with_output_args(base_spec)
-  let args = @common.parse_args(
-    spec,
-    prog="05-galileo-quadruped",
-    description="Galileo X adaptive wheel-legged quadruped robot.",
-  )
-  let output = @common.output_paths(args)
-  let detail = output.print_detail_level()
-  let body_len = args.double("bodyLength")
-  let body_width = args.double("bodyWidth")
-  let body_height = args.double("bodyHeight")
-  let thigh_len = args.double("thighLength")
-  let calf_len = args.double("calfLength")
-  let wheel_diam = args.double("wheelDiam")
-  let wheeled = !args.flag("foot")
-  let mode = args.string_opt("mode").unwrap_or("all-terrain")
-  let (mode_pitch, mode_swivel, mode_knee) = mode_pose_defaults(mode)
-  let has_custom_pose = args.string_opt("mode") is Some(_)
-  let hip_pitch_deg = if has_custom_pose {
-    mode_pitch
-  } else {
-    args.double("hipPitchDeg")
-  }
-  let hip_swivel_deg = if has_custom_pose {
-    mode_swivel
-  } else {
-    args.double("hipSwivelDeg")
-  }
-  let knee_pitch_deg = if has_custom_pose {
-    mode_knee
-  } else {
-    args.double("kneePitchDeg")
-  }
+fn build_galileo_quadruped(
+  body_len~ : Double = 600.0,
+  body_width~ : Double = 220.0,
+  body_height~ : Double = 140.0,
+  thigh_len~ : Double = 225.0,
+  calf_len~ : Double = 225.0,
+  wheel_diam~ : Double = 210.0,
+  wheeled~ : Bool = true,
+  detail~ : @step_common.DetailLevel = @step_common.DetailLevel::Simplified,
+) -> @cad.Component {
   let leg_effort = 90.0
   let leg_velocity = 18.0
   let mut base = build_galileo_chassis(
@@ -1261,7 +1264,7 @@ async fn main {
       leg,
       child_mate="motor_mount",
       spec=@cad.JointSpec::fixed(),
-      explode=Some(@cad.ExplodeSpec::offset_mm(dx=0.0, dy=sign * 140.0, dz=0.0)),
+      explode=Some(@cad.ExplodeSpec::along_mate(distance_mm=65.0)),
     )
   }
   let trunk = @cad.CableRoute::new(
@@ -1328,6 +1331,20 @@ async fn main {
       channel = channel + 1
     }
   }
+
+  //
+  base
+}
+
+///|
+fn galileo_pose_positions(
+  mode~ : String = "all-terrain",
+  hip_pitch_deg~ : Double = 56.0,
+  hip_swivel_deg~ : Double = 0.0,
+  knee_pitch_deg~ : Double = -72.0,
+  wheel_spin_deg~ : Double = 0.0,
+  wheeled~ : Bool = true,
+) -> Map[String, Double] {
   let deg = @math.PI / 180.0
   let positions : Map[String, Double] = Map([])
   for prefix in ["fl", "fr", "rl", "rr"] {
@@ -1348,12 +1365,83 @@ async fn main {
     positions.set("\{prefix}_hip_swivel_joint", swivel_val * deg)
     positions.set("\{prefix}_knee_joint", knee_val * deg * side)
     if wheeled {
-      positions.set(
-        "\{prefix}_wheel_joint",
-        args.double("wheelSpinDeg") * deg * side,
-      )
+      positions.set("\{prefix}_wheel_joint", wheel_spin_deg * deg * side)
     }
   }
+
+  //
+  positions
+}
+
+///|
+async fn main {
+  let base_spec = {
+    "bodyLength": @cli.opt_double(600.0, help="Chassis length in mm"),
+    "bodyWidth": @cli.opt_double(220.0, help="Central fuselage width in mm"),
+    "bodyHeight": @cli.opt_double(140.0, help="Chassis height in mm"),
+    "thighLength": @cli.opt_double(225.0, help="Canted thigh link length in mm"),
+    "calfLength": @cli.opt_double(225.0, help="Calf link length in mm"),
+    "wheelDiam": @cli.opt_double(210.0, help="Wheel outer diameter in mm"),
+    "mode": @cli.opt_string(
+      help="Pose preset: all-terrain, cruise, omni, or bicycle",
+    ),
+    "hipPitchDeg": @cli.opt_double(56.0, help="Shoulder pitch angle in deg"),
+    "hipSwivelDeg": @cli.opt_double(0.0, help="Hip swivel/steer angle in deg"),
+    "kneePitchDeg": @cli.opt_double(-72.0, help="Knee pitch angle in deg"),
+    "wheelSpinDeg": @cli.opt_double(0.0, help="Wheel spin angle in deg"),
+    "foot": @cli.flag(help="Build rubber feet instead of driven wheels"),
+  }
+  let spec = @common.with_output_args(base_spec)
+  let args = @common.parse_args(
+    spec,
+    prog="05-galileo-quadruped",
+    description="Galileo X adaptive wheel-legged quadruped robot.",
+  )
+  let output = @common.output_paths(args)
+  let detail = output.print_detail_level()
+  let body_len = args.double("bodyLength")
+  let body_width = args.double("bodyWidth")
+  let body_height = args.double("bodyHeight")
+  let thigh_len = args.double("thighLength")
+  let calf_len = args.double("calfLength")
+  let wheel_diam = args.double("wheelDiam")
+  let wheeled = !args.flag("foot")
+  let mode = args.string_opt("mode").unwrap_or("all-terrain")
+  let (mode_pitch, mode_swivel, mode_knee) = mode_pose_defaults(mode)
+  let has_custom_pose = args.string_opt("mode") is Some(_)
+  let hip_pitch_deg = if has_custom_pose {
+    mode_pitch
+  } else {
+    args.double("hipPitchDeg")
+  }
+  let hip_swivel_deg = if has_custom_pose {
+    mode_swivel
+  } else {
+    args.double("hipSwivelDeg")
+  }
+  let knee_pitch_deg = if has_custom_pose {
+    mode_knee
+  } else {
+    args.double("kneePitchDeg")
+  }
+  let base = build_galileo_quadruped(
+    body_len~,
+    body_width~,
+    body_height~,
+    thigh_len~,
+    calf_len~,
+    wheel_diam~,
+    wheeled~,
+    detail~,
+  )
+  let positions = galileo_pose_positions(
+    mode~,
+    hip_pitch_deg~,
+    hip_swivel_deg~,
+    knee_pitch_deg~,
+    wheel_spin_deg=args.double("wheelSpinDeg"),
+    wheeled~,
+  )
   @common.write_output(
     base,
     output,

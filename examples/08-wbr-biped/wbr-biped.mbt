@@ -1633,7 +1633,7 @@ pub fn build_wbr(
         wheel_act,
         spec=@cad.JointSpec::fixed(),
         explode=Some(
-          @cad.ExplodeSpec::offset_mm(dx=0.0, dy=sign * 60.0, dz=0.0),
+          @cad.ExplodeSpec::offset_mm(dx=0.0, dy=-sign * 75.0, dz=0.0),
         ),
       )
       // Outboard wheel joint at W
@@ -1650,7 +1650,7 @@ pub fn build_wbr(
         build_wbr_wheel(prefix + "_wheel_link", params),
         child_mate="axle",
         spec=@cad.JointSpec::continuous_limit(effort=35.0, velocity=30.0),
-        explode=Some(@cad.ExplodeSpec::along_mate(distance_mm=sign * 70.0)),
+        explode=Some(@cad.ExplodeSpec::along_mate(distance_mm=sign * 75.0)),
       )
 
     upper_arm = upper_arm.attach(
@@ -1666,7 +1666,7 @@ pub fn build_wbr(
           velocity=20.0,
         ),
       ),
-      explode=Some(@cad.ExplodeSpec::along_mate(distance_mm=sign * 90.0)),
+      explode=Some(@cad.ExplodeSpec::along_mate(distance_mm=sign * 80.0)),
     )
 
     // 4. Forward Parallel Guide Rocker Link (C -> D) in Plane 1.
@@ -1733,7 +1733,7 @@ pub fn build_wbr(
           effort=90.0,
           velocity=15.0,
         ),
-        explode=Some(@cad.ExplodeSpec::along_mate(distance_mm=sign * 120.0)),
+        explode=Some(@cad.ExplodeSpec::along_mate(distance_mm=sign * 110.0)),
       )
       .add_mate_mm_deg(
         prefix + "_guide_pivot",
@@ -1755,7 +1755,7 @@ pub fn build_wbr(
             velocity=20.0,
           ),
         ),
-        explode=Some(@cad.ExplodeSpec::along_mate(distance_mm=sign * 100.0)),
+        explode=Some(@cad.ExplodeSpec::along_mate(distance_mm=sign * 110.0)),
       )
     // Closed-chain 4-bar: the calf's D pivot and the guide link's D pivot are
     // the same physical joint. The calf rides on plane2 and the guide on
