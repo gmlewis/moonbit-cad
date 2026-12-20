@@ -3,10 +3,13 @@ package "gmlewis/cad/examples/10-makerstore-joint"
 
 import {
   "gmlewis/cad",
+  "gmlewis/step/components/common",
 }
 
 // Values
 pub fn build_example(plate_leg_mm? : Double, spacer_length_mm? : Double) -> @cad.Component
+
+pub fn makerstore_joint_motions(plate_leg_mm? : Double) -> Array[@common.MotionClip]
 
 pub async fn run_cli() -> Unit
 

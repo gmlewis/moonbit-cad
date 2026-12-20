@@ -759,5 +759,5 @@ pub fn a12_planetary_actuator(params : A12ActuatorParams) -> @cad.Component {
   }
 
   //
-  result
+  result.with_motions(a12_actuator_motions(params))
 }

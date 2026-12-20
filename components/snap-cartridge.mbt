@@ -35,6 +35,38 @@ pub struct SnapCartridgePair {
   total_length_mm : Double
   /// Total number of snap-fit pin/socket pairs.
   snap_count : Int32
+  /// Physically accurate kinematic motion clips for the assembled and exploded cartridge,
+  /// keyed by canonical name in insertion order.
+  motions : Map[String, @cad.MotionClip]
+}
+
+///|
+fn clips_to_motion_map(
+  clips : Array[@cad.MotionClip],
+) -> Map[String, @cad.MotionClip] {
+  let motions : Map[String, @cad.MotionClip] = Map([])
+  for clip in clips {
+    motions.set(clip.name(), clip)
+  }
+
+  //
+  motions
+}
+
+///|
+/// Returns a shallow copy of the kinematic motion clips attached to this
+/// snap-together cartridge pair, keyed by canonical name in insertion order.
+pub fn SnapCartridgePair::motions(
+  self : SnapCartridgePair,
+) -> Map[String, @cad.MotionClip] {
+  self.motions.copy()
+}
+
+///|
+/// Serializes all motion clips attached to this snap-together cartridge pair
+/// to a `motions.json` document (`gmlewis/step/motions@1`).
+pub fn SnapCartridgePair::motions_json(self : SnapCartridgePair) -> String {
+  @step_common.motions_to_json(self.name, self.motions.values().collect())
 }
 
 ///|
@@ -399,6 +431,20 @@ pub fn stepped_snap_cartridge(
     exploded = exploded.add(dash)
   }
   let _ = layout0
+  let motions = clips_to_motion_map(
+    snap_cartridge_motions(
+      kind="stepped",
+      name~,
+      module_mm=params.module_mm,
+      sun_teeth=params.sun_teeth,
+      planet1_teeth=params.planet_sun_teeth,
+      planet2_teeth=params.planet_ring_teeth,
+      planet_count=params.planet_count,
+      z_center_mm=total_len / 2.0,
+    ),
+  )
+
+  //
   Ok({
     name,
     kind: "stepped",
@@ -409,6 +455,7 @@ pub fn stepped_snap_cartridge(
     z_split_mm: z_split,
     total_length_mm: total_len,
     snap_count: all_snap_pts.length(),
+    motions,
   })
 }
 
@@ -592,6 +639,20 @@ pub fn wolfrom_snap_cartridge(
     ) {
     exploded = exploded.add(dash)
   }
+  let motions = clips_to_motion_map(
+    snap_cartridge_motions(
+      kind="wolfrom",
+      name~,
+      module_mm=params.module_mm,
+      sun_teeth=params.sun_teeth,
+      planet1_teeth=params.planet_teeth,
+      ring_tooth_diff=params.ring_tooth_diff,
+      planet_count=params.planet_count,
+      z_center_mm=total_len / 2.0,
+    ),
+  )
+
+  //
   Ok({
     name,
     kind: "wolfrom",
@@ -602,5 +663,6 @@ pub fn wolfrom_snap_cartridge(
     z_split_mm: z_split,
     total_length_mm: total_len,
     snap_count: all_snap_pts.length(),
+    motions,
   })
 }

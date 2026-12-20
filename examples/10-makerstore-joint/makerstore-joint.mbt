@@ -39,7 +39,8 @@ pub fn build_example(
   )
 
   //
-  plate.attach(
+  plate
+  .attach(
     "plate_to_post",
     parent_mate="spacer_stack",
     post,
@@ -47,6 +48,7 @@ pub fn build_example(
     spec=@cad.JointSpec::fixed(),
     explode=Some(@cad.ExplodeSpec::offset_mm(dx=0.0, dy=0.0, dz=16.0)),
   )
+  .with_motions(makerstore_joint_motions(plate_leg_mm~))
 }
 
 ///|

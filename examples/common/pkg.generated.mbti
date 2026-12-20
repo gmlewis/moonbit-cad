@@ -127,6 +127,8 @@ pub(all) struct OutputPaths {
   report : String?
   control : String?
   pins : String?
+  motions : String?
+  list_motions : Bool
   build_package : String?
   print_parts : String?
   posed_parts : String?

@@ -2250,5 +2250,5 @@ pub fn motorized_gearbox(
   }
 
   //
-  out
+  out.with_motions(motorized_gearbox_motions(stages, name~))
 }

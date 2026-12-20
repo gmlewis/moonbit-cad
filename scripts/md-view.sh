@@ -60,9 +60,9 @@ pandoc "$IN" \
   --metadata title="$(basename "$IN" .md)" \
   --metadata lang=en
 
-# If rendering START-HERE.md, embed the high-quality OCCT assembly.glb (base64)
-# and explode.json when present (falling back to assembly.gltf) so the
-# interactive animated Three.js 3D viewer works even over file://.
+# If rendering START-HERE.md, embed the high-quality OCCT assembly.glb (base64),
+# explode.json, and motions.json when present (falling back to assembly.gltf)
+# so the interactive animated Three.js 3D viewer works even over file://.
 if [[ "$(basename "$IN")" == "START-HERE.md" ]]; then
   python3 - "$OUT" "$IN_DIR" <<'PY'
 import base64, pathlib, sys
@@ -74,6 +74,7 @@ tags = []
 glb_path = in_dir / "assembly.glb"
 gltf_path = in_dir / "assembly.gltf"
 explode_path = in_dir / "explode.json"
+motions_path = in_dir / "motions.json"
 
 if glb_path.exists() and 'id="embedded-assembly-glb"' not in html:
     b64 = base64.b64encode(glb_path.read_bytes()).decode("ascii")
@@ -85,6 +86,10 @@ elif gltf_path.exists() and 'id="embedded-assembly-gltf"' not in html:
 if explode_path.exists() and 'id="embedded-explode-json"' not in html:
     exp = explode_path.read_text(encoding="utf-8").replace("</script", "<\\/script")
     tags.append(f'<script id="embedded-explode-json" type="application/json">{exp}</script>\n')
+
+if motions_path.exists() and 'id="embedded-motions-json"' not in html:
+    mot = motions_path.read_text(encoding="utf-8").replace("</script", "<\\/script")
+    tags.append(f'<script id="embedded-motions-json" type="application/json">{mot}</script>\n')
 
 if tags:
     blob = "".join(tags)

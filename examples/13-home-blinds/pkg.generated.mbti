@@ -9,6 +9,8 @@ import {
 // Values
 pub fn build_home_blinds(params? : BlindsParams) -> @cad.Component
 
+pub fn home_blinds_motions(BlindsParams) -> Array[@common.MotionClip]
+
 pub fn motor_kind_name(BlindMotorKind) -> String
 
 pub fn parse_motor_kind(String) -> BlindMotorKind?

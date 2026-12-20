@@ -988,7 +988,34 @@ pub fn planetary_gearbox(
   smooth~ : Bool = false,
   detail~ : @step_common.DetailLevel = @step_common.DetailLevel::Simplified,
 ) -> @cad.Component {
-  pgb_build(name, params, smooth, detail, true)
+  let ring_teeth = params.sun_teeth + 2 * params.planet_teeth
+  let orbit_radius_mm = params.gear_module *
+    (params.sun_teeth + params.planet_teeth).to_double() /
+    2.0
+  let planet_patterns : Array[String] = []
+  for i in 0..<params.num_planets {
+    planet_patterns.push("\{name}_planet_\{i}")
+  }
+  let carrier_pattern = if params.include_carrier {
+    "\{name}_carrier"
+  } else {
+    ""
+  }
+  let clips = @step_kinematics.planetary_gearbox_motions(
+    sun_teeth=params.sun_teeth,
+    planet_teeth=params.planet_teeth,
+    ring_teeth~,
+    num_planets=params.num_planets,
+    orbit_radius_mm~,
+    z_center_mm=params.gear_length_mm / 2.0,
+    sun_pattern="\{name}_sun",
+    planet_patterns~,
+    carrier_pattern~,
+    ring_pattern="\{name}_ring_housing",
+  )
+
+  //
+  pgb_build(name, params, smooth, detail, true).with_motions(clips)
 }
 
 ///|

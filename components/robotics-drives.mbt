@@ -180,7 +180,15 @@ pub fn capstan_drive_component(
     .with_param("output_joint", out_joint)
 
   //
-  frame
+  frame.with_motions(
+    robotics_drive_motions(
+      "capstan",
+      ratio=layout.signed_reduction,
+      name~,
+      center_distance_mm=c,
+      travel_deg~,
+    ),
+  )
 }
 
 ///|
@@ -313,7 +321,14 @@ pub fn worm_drive_component(
     .with_param("output_joint", out_joint)
 
   //
-  housing
+  housing.with_motions(
+    robotics_drive_motions(
+      "worm_drive",
+      ratio=layout.reduction_ratio,
+      name~,
+      center_distance_mm=a,
+    ),
+  )
 }
 
 ///|
@@ -489,7 +504,9 @@ pub fn bevel_differential_component(
     .with_param("roll_joint", roll_joint)
 
   //
-  yoke
+  yoke.with_motions(
+    robotics_drive_motions("bevel_differential", ratio=layout.roll_ratio, name~),
+  )
 }
 
 ///|
@@ -617,7 +634,9 @@ pub fn timing_belt_drive_component(
     .with_param("output_joint", out_joint)
 
   //
-  frame
+  frame.with_motions(
+    robotics_drive_motions("timing_belt", ratio~, name~, center_distance_mm~),
+  )
 }
 
 ///|
@@ -732,4 +751,7 @@ pub fn ball_screw_actuator_component(
   .with_param("command_joint", in_joint)
   .with_param("output_joint", out_joint)
   .with_part(housing_part)
+  .with_motions(
+    robotics_drive_motions("ball_screw", name~, lead_mm~, stroke_mm~),
+  )
 }

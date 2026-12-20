@@ -3368,6 +3368,7 @@ async fn main {
         length_mm=40.0,
       ),
     )
+    .with_motions(krc_actuator_motions())
 
   let positions : Map[String, Double] = Map([])
 

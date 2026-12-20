@@ -480,7 +480,7 @@ fn Component::mjcf_options(
   }
 
   //
-  @urdf.MjcfOptions::new(
+  let mut opts = @urdf.MjcfOptions::new(
     mesh_dir="../meshes",
     home_qpos=joint_positions,
     actuators~,
@@ -489,6 +489,12 @@ fn Component::mjcf_options(
     default_armature=0.01,
     exclude_adjacent_contacts=true,
   )
+  if self.motions.length() > 0 {
+    opts = opts.with_motion_keyframes(self.motions.values().collect())
+  }
+
+  //
+  opts
 }
 
 ///|
@@ -508,6 +514,9 @@ pub fn Component::to_urdf_bundle(
   let mut bundle = @urdf.UrdfBundle::new(pkg, robot).with_mjcf_options(
     self.mjcf_options(joint_positions),
   )
+  if self.motions.length() > 0 {
+    bundle = bundle.with_motions(self.motions_json())
+  }
   for link in links {
     if link.bodies.length() > 0 {
       let mut design = @step_cad.Design::new(name=link.name)

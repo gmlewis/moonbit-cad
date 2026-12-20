@@ -936,9 +936,20 @@ async fn main {
   // sourcing CSV, and START-HERE guide all point at real products.
   let links_path = "examples/02-planetary-actuator/supplier-links.txt"
   let links_text = @fs.read_file(links_path).text() catch { _ => "" }
-  let comp = comp
+  let comp = { ..comp, motions: Map([]), }
     .with_supplier_links(@cad.parse_supplier_links(links_text))
     .with_param("exploded_view", "exploded.step")
+    .with_motions(
+      planetary_actuator_motions(
+        motor_kind~,
+        stages~,
+        module_mm~,
+        sun_teeth~,
+        planet_teeth~,
+        planet_count~,
+        gear_length_mm=gear_length,
+      ),
+    )
   let explode_name = "02-planetary-actuator-exploded"
   @common.write_output(
     comp,

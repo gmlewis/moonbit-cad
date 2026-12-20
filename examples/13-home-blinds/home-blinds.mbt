@@ -6200,7 +6200,7 @@ pub fn build_home_blinds(
   }
 
   //
-  root
+  root.with_motions(home_blinds_motions(params))
 }
 
 ///|

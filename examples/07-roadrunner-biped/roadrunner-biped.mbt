@@ -1044,7 +1044,10 @@ pub fn build_roadrunner(
   }
 
   //
-  base
+  base.with_joint_motions(
+    roadrunner_motion_clips(),
+    base_joint_positions=pose_positions(),
+  )
 }
 
 ///|

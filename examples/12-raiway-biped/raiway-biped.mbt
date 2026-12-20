@@ -1007,6 +1007,10 @@ pub fn build_raiway(
   .with_param("tolerance_mm", params.tolerance_mm.to_string())
   .add_mate_mm_deg("torso_mount", x=0.0, y=0.0, z=hip_z)
   .attach("torso", parent_mate="torso_mount", torso_full)
+  .with_joint_motions(
+    raiway_motion_clips(params),
+    base_joint_positions=pose_positions(params),
+  )
 }
 
 ///|

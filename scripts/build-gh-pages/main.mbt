@@ -1664,9 +1664,9 @@ async fn render_example_page(
   )
   let has_glb = is_file(path_join(build_dir, "assembly.glb"))
   let asset_names = if has_glb {
-    ["assembly.glb", "explode.json"]
+    ["assembly.glb", "explode.json", "motions.json"]
   } else {
-    ["assembly.gltf", "explode.json"]
+    ["assembly.gltf", "explode.json", "motions.json"]
   }
   for fname in asset_names {
     let src = path_join(build_dir, fname)
@@ -1922,9 +1922,9 @@ async fn copy_cached_geometry_to_build(
   }
   let has_glb = is_file(path_join(cached_ex_dir, "assembly.glb"))
   let asset_names = if has_glb {
-    ["assembly.glb", "explode.json"]
+    ["assembly.glb", "explode.json", "motions.json"]
   } else {
-    ["assembly.gltf", "explode.json"]
+    ["assembly.gltf", "explode.json", "motions.json"]
   }
   for fname in asset_names {
     let src = path_join(cached_ex_dir, fname)

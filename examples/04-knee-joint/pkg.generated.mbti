@@ -11,6 +11,8 @@ pub async fn build_knee_joint(config? : @gmlewis/cad/examples/common.GearboxConf
 
 pub fn default_config() -> @gmlewis/cad/examples/common.GearboxConfig
 
+pub fn knee_joint_motions(@gmlewis/cad/examples/common.GearboxConfig, Array[@components.MotorizedStageSpec]) -> Array[@gmlewis/step/components/common.MotionClip]
+
 pub async fn run_cli() -> Unit
 
 // Errors

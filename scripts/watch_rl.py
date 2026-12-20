@@ -29,7 +29,7 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
-from rl_env import CadRlEnv  # noqa: E402
+from rl_env import CadRlEnv, MotionLibrary  # noqa: E402
 import train_rl  # noqa: E402
 
 
@@ -48,7 +48,38 @@ def load_policy(policy_path: Path, obs_dim: int, act_dim: int):
     return theta, mean, std, policy_kind, hidden
 
 
+def make_kinematic_action_fn(env: CadRlEnv):
+    """Drive actuators directly toward the named motion's joint_tracks."""
+
+    def act(_obs):
+        q_ref, qd_ref, _phase = env.sample_motion_joints(
+            env.motion_name, env.time_s, reverse=env.motion_reverse
+        )
+        action = np.zeros(env.act_dim, dtype=np.float64)
+        for index, actuator in enumerate(env.actuators):
+            joint = actuator["joint"]
+            if joint not in q_ref:
+                continue
+            scale = actuator["scale"]
+            if abs(scale) <= 1.0e-9:
+                continue
+            if actuator["kind"] == "position":
+                val = (q_ref[joint] - actuator["home"]) / scale
+            else:
+                q_cur = float(env.data.qpos[actuator["qadr"]])
+                qd_cur = float(env.data.qvel[actuator["dadr"]])
+                torque = 20.0 * (q_ref[joint] - q_cur) + 2.0 * (qd_ref[joint] - qd_cur)
+                val = torque / scale
+            action[index] = max(-1.0, min(1.0, val))
+        return action
+
+    suffix = " reverse" if env.motion_reverse else ""
+    return act, f"kinematic ({env.motion_name}{suffix})"
+
+
 def make_action_fn(args, build_dir: Path, env: CadRlEnv):
+    if args.motion_kinematic:
+        return make_kinematic_action_fn(env)
     if args.zero:
         zeros = np.zeros(env.act_dim, dtype=np.float64)
         return lambda _obs: zeros, "zero-hold"
@@ -72,6 +103,8 @@ def run_headless(env: CadRlEnv, action_fn, seed: int) -> dict:
     obs, _info = env.reset(seed=seed)
     total_return = 0.0
     forward_vels = []
+    motion_rewards = []
+    motion_pos_errs = []
     steps = 0
     terminated = False
     truncated = False
@@ -80,10 +113,14 @@ def run_headless(env: CadRlEnv, action_fn, seed: int) -> dict:
         obs, reward, terminated, truncated, info = env.step(act)
         total_return += reward
         forward_vels.append(info["forward_vel"])
+        if "motion_reward" in info:
+            motion_rewards.append(info["motion_reward"])
+        if "motion_pos_err" in info:
+            motion_pos_errs.append(info["motion_pos_err"])
         steps += 1
         if terminated or truncated:
             break
-    return {
+    result = {
         "steps": steps,
         "return": total_return,
         "mean_forward_vel": float(np.mean(forward_vels)) if forward_vels else 0.0,
@@ -92,6 +129,16 @@ def run_headless(env: CadRlEnv, action_fn, seed: int) -> dict:
         "truncated": truncated,
         "finite": bool(math.isfinite(total_return)),
     }
+    if env.motion_name is not None:
+        result["motion"] = env.motion_name
+        result["motion_reverse"] = env.motion_reverse
+        result["mean_motion_reward"] = (
+            float(np.mean(motion_rewards)) if motion_rewards else 0.0
+        )
+        result["mean_motion_pos_err"] = (
+            float(np.mean(motion_pos_errs)) if motion_pos_errs else 0.0
+        )
+    return result
 
 
 def run_interactive(env: CadRlEnv, action_fn, args, label: str) -> int:
@@ -190,17 +237,70 @@ def parse_args(argv):
         action="store_true",
         help="Run one rollout without opening a GUI window and print JSON summary",
     )
+    parser.add_argument(
+        "--list-motions",
+        action="store_true",
+        help="List available named motions for the build package and exit",
+    )
+    parser.add_argument(
+        "--motion",
+        default=None,
+        help="Named motion from motions.json (auto-detected from policy.json when omitted)",
+    )
+    parser.add_argument(
+        "--motion-reverse",
+        action="store_true",
+        help="Play/track the named motion in reverse",
+    )
+    parser.add_argument(
+        "--motion-kinematic",
+        action="store_true",
+        help="Drive joints directly along the named motion's joint_tracks without a trained policy",
+    )
     return parser.parse_args(argv)
 
 
 def main(argv):
     args = parse_args(argv)
     build_dir = train_rl.resolve_build_dir(args.example, args.build_dir)
+    if args.list_motions:
+        print(MotionLibrary.from_build_dir(build_dir).format_summary())
+        return 0
+
+    motion = args.motion
+    motion_reverse = bool(args.motion_reverse)
+    if motion is None and not args.zero and not args.motion_kinematic:
+        policy_path = (
+            Path(args.policy_file)
+            if args.policy_file
+            else build_dir / "rl" / "policy.json"
+        )
+        if policy_path.is_file():
+            payload = json.loads(policy_path.read_text())
+            detected = payload.get("motion") or payload.get("meta", {}).get("motion")
+            if detected:
+                motion = detected
+                if not args.motion_reverse:
+                    motion_reverse = bool(
+                        payload.get(
+                            "motion_reverse",
+                            payload.get("meta", {}).get("motion_reverse", False),
+                        )
+                    )
+
+    if args.motion_kinematic and motion is None:
+        raise SystemExit(
+            "error: --motion-kinematic requires --motion <name> "
+            "(use --list-motions to see available motions)"
+        )
+
     env = CadRlEnv(
         build_dir,
         seed=args.seed,
         randomize=bool(args.randomize),
         episode_steps=args.episode_steps,
+        motion=motion,
+        motion_reverse=motion_reverse,
     )
     action_fn, label = make_action_fn(args, build_dir, env)
     if args.headless:

@@ -41,6 +41,10 @@ pub(all) struct OutputPaths {
   control : String?
   /// Destination path for the firmware pin-map CSV (`--pins`); `Some("-")` writes to stdout.
   pins : String?
+  /// Destination path for the `motions.json` animation clips (`--motions`); `Some("-")` writes to stdout.
+  motions : String?
+  /// True when `--list-motions` was passed; print available motion clip names and descriptions to stdout.
+  list_motions : Bool
   /// Destination directory for the complete build package (BOM, sourcing, printable STEP parts, control, URDF bundle) (`--package`).
   build_package : String?
   /// Destination directory for the standalone 3D-printable STEP parts and print-list.csv (`--print-parts`).
@@ -1052,6 +1056,16 @@ pub fn with_output_args(spec : Map[String, @cli.Arg]) -> Map[String, @cli.Arg] {
     @cli.opt_string(help="Write firmware pin-map CSV to path ('-' for stdout)"),
   )
   spec.set(
+    "motions",
+    @cli.opt_string(
+      help="Write motions.json animation clips to path ('-' for stdout)",
+    ),
+  )
+  spec.set(
+    "list-motions",
+    @cli.flag(help="List available motion clips and descriptions to stdout"),
+  )
+  spec.set(
     "package",
     @cli.opt_string(
       help="Write the complete build package (BOM, sourcing, printable STEP parts, control, URDF bundle) to a directory",
@@ -1233,6 +1247,8 @@ pub fn output_paths(args : @cli.Args) -> OutputPaths {
     report: args.string_opt("report"),
     control: args.string_opt("control"),
     pins: args.string_opt("pins"),
+    motions: args.string_opt("motions"),
+    list_motions: args.flag("list-motions"),
     build_package: args.string_opt("package"),
     print_parts: args.string_opt("print-parts"),
     posed_parts: args.string_opt("posed-parts"),
@@ -1405,6 +1421,8 @@ fn any_output(output : OutputPaths) -> Bool {
   output.report is Some(_) ||
   output.control is Some(_) ||
   output.pins is Some(_) ||
+  output.motions is Some(_) ||
+  output.list_motions ||
   output.build_package is Some(_) ||
   output.print_parts is Some(_) ||
   output.posed_parts is Some(_) ||
@@ -1437,6 +1455,7 @@ fn has_file_output(output : OutputPaths) -> Bool {
   output.report is Some(_) ||
   output.control is Some(_) ||
   output.pins is Some(_) ||
+  output.motions is Some(_) ||
   output.build_package is Some(_) ||
   output.print_parts is Some(_) ||
   output.posed_parts is Some(_) ||
@@ -1555,6 +1574,7 @@ fn file_output_paths(output : OutputPaths) -> Array[(String, String)] {
     ("--bake", output.bake),
     ("--eval", output.eval),
     ("--gltf", output.gltf),
+    ("--motions", output.motions),
     ("--pins", output.pins),
     ("--plan", output.plan),
     ("--report", output.report),
@@ -2057,6 +2077,45 @@ pub async fn write_output(
         ])
     }
   }
+  if output.list_motions {
+    let clips = comp.motions()
+    if clips.is_empty() {
+      println("No motions defined.")
+    } else {
+      for _name, clip in clips {
+        let flags : Array[String] = []
+        if clip.default_loop() {
+          flags.push("loop")
+        }
+        if clip.reversible() {
+          flags.push("reversible")
+        }
+        if clip.supports_exploded() {
+          flags.push("exploded")
+        }
+        let flag_text = if flags.is_empty() {
+          ""
+        } else {
+          " [" + flags.join(", ") + "]"
+        }
+        let desc_text = if clip.description() == "" {
+          ""
+        } else {
+          " — " + clip.description()
+        }
+        println(
+          clip.name() +
+          " (" +
+          clip.label() +
+          ", " +
+          clip.duration_s().to_string() +
+          "s)" +
+          flag_text +
+          desc_text,
+        )
+      }
+    }
+  }
   if output.analyze {
     print_robot_analysis(
       @cad.analyze_robot(comp, [("default", joint_positions)]),
@@ -2221,6 +2280,14 @@ pub async fn write_output(
   match output.pins {
     Some(_) =>
       @step_cad.write_text_file(comp.to_pin_map_csv(), stdout_path(output.pins))
+    None => ()
+  }
+  match output.motions {
+    Some(_) =>
+      @step_cad.write_text_file(
+        comp.motions_json(),
+        stdout_path(output.motions),
+      )
     None => ()
   }
   match output.posed_parts {

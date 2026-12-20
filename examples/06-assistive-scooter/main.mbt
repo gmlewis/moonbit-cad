@@ -714,6 +714,10 @@ async fn main {
       ],
     )
   }
+  let chassis = chassis.with_joint_motions(
+    scooter_motion_clips(layout~),
+    base_joint_positions=positions,
+  )
   @common.write_output(
     chassis,
     output,

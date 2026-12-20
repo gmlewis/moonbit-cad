@@ -26,7 +26,8 @@ pub fn build_example(
   let upper_m = (length_mm - travel_mm) / 1000.0
 
   //
-  rail.attach(
+  rail
+  .attach(
     "rail_to_carriage",
     parent_mate="carriage_seat",
     carriage,
@@ -41,6 +42,7 @@ pub fn build_example(
     ),
     explode=Some(@cad.ExplodeSpec::offset_mm(dx=0.0, dy=0.0, dz=35.0)),
   )
+  .with_joint_motions(hiwin_guide_motions(length_mm~, travel_mm~))
 }
 
 ///|

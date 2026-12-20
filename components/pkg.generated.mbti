@@ -13,6 +13,8 @@ import {
 }
 
 // Values
+pub fn a12_actuator_motions(A12ActuatorParams, duration_s? : Double, fps? : Int32, input_turns_per_cycle? : Double) -> Array[@common.MotionClip]
+
 pub fn a12_motor_mount(name~ : String, casing_outer~ : Double, flange_outer_radius~ : Double, casing_bolt_radius~ : Double, frame_bolt_circle_mm~ : Double, housing_part~ : @gmlewis/cad.PartMeta, heat_set_inserts? : Bool, moteus_shroud? : Bool, detail? : @common.DetailLevel) -> @gmlewis/cad.Component
 
 pub fn a12_planetary_actuator(A12ActuatorParams) -> @gmlewis/cad.Component
@@ -76,6 +78,8 @@ pub fn flanged_bearing_fr8_2rs() -> FlangedBearingSpec
 pub fn flattened_geometry(String, @gmlewis/cad.Component, x_mm? : Double, y_mm? : Double, z_mm? : Double, rx_deg? : Double, ry_deg? : Double, rz_deg? : Double) -> @gmlewis/cad.Component
 
 pub fn force_sensor(name? : String, body_len_mm? : Double, body_w_mm? : Double, body_h_mm? : Double, voltage_v? : Double, current_ma? : Double) -> @gmlewis/cad.Component
+
+pub fn gearbox_stage_motions(MotorizedStageSpec, prefix? : String, z_center_mm? : Double, axis? : (Double, Double, Double), duration_s? : Double, fps? : Int32, input_turns_per_cycle? : Double) -> Array[@common.MotionClip]
 
 pub fn gobilda_sonic_hub(name? : String, density? : @urdf.Density) -> @gmlewis/cad.Component
 
@@ -149,6 +153,8 @@ pub fn moteus_rear_mount_cutters(Bool) -> Array[@gmlewis/step/cad.SceneNode]
 
 pub fn motorized_gearbox(name? : String, preset? : String, stages~ : Array[MotorizedStageSpec], casing_wall_mm? : Double, flange_thickness_mm? : Double, flange_extra_mm? : Double, carrier_thickness_mm? : Double, carrier_margin_mm? : Double, casing_radial_clearance_mm? : Double, min_smooth_wall_mm? : Double, top_gap_mm? : Double, coupling_shaft_mm? : Double, tolerance_mm? : Double, output_bearing? : String, output_free_length_mm? : Double, output_collar_width_mm? : Double, output_collar_outer_diam_mm? : Double, output_hub? : Bool, bolted_output_flange? : Bool, output_hub_diam_mm? : Double, output_hub_thickness_mm? : Double, output_bolt_circle_mm? : Double, tire_mount_bolt_circle_mm? : Double, tire_mount_bolt_count? : Int32, tire_mount_bolt_phase_deg? : Double, tire_mount_bolt_hole_mm? : Double, frame_bolt_circle_mm? : Double, heat_set_inserts? : Bool, dual_output_bearing? : Bool, tire_mount_flush? : Bool, moteus_shroud? : Bool, motor_enclosure? : Bool, detail? : @common.DetailLevel, motor_source? : String, joint_name? : String, add_binding? : Bool) -> @gmlewis/cad.Component
 
+pub fn motorized_gearbox_motions(Array[MotorizedStageSpec], name? : String, duration_s? : Double, fps? : Int32, input_turns_per_cycle? : Double) -> Array[@common.MotionClip]
+
 pub fn motorized_stage_cartridge(name? : String, preset? : String, stages~ : Array[MotorizedStageSpec], stage_index? : Int32, casing_wall_mm? : Double, flange_thickness_mm? : Double, flange_extra_mm? : Double, carrier_thickness_mm? : Double, carrier_margin_mm? : Double, casing_radial_clearance_mm? : Double, min_smooth_wall_mm? : Double, top_gap_mm? : Double, coupling_shaft_mm? : Double, tolerance_mm? : Double, motor_source? : String, detail? : @common.DetailLevel) -> @gmlewis/cad.Component
 
 pub fn nema_frame_dims(String) -> (Double, Double, Double, Double)
@@ -172,6 +178,8 @@ pub fn pcb_from_kicad(name? : String, footprints? : Array[KiCadFootprint], board
 pub fn planetary_actuator_cartridge(name? : String, preset? : String, module_mm? : Double, sun_teeth? : Int32, planet_teeth? : Int32, planet_count? : Int32, gear_length_mm? : Double, num_elbows? : Int32, detail? : @common.DetailLevel) -> @gmlewis/cad.Component
 
 pub fn planetary_bldc_actuator(name? : String, preset? : String, stages? : Int32, module_mm? : Double, sun_teeth? : Int32, planet_teeth? : Int32, planet_count? : Int32, gear_length_mm? : Double, gear_type? : String, num_elbows? : Int32, detail? : @common.DetailLevel, joint_name? : String, add_binding? : Bool, output_encoder? : Bool, output_shaft_extension_mm? : Double, heat_set_inserts? : Bool, motor_source? : String, output_sensor? : String, magnet_diameter_mm? : Double, magnet_height_mm? : Double, high_torque_output? : Bool) -> @gmlewis/cad.Component
+
+pub fn planetary_bldc_actuator_motions(name? : String, stages? : Int32, module_mm? : Double, sun_teeth? : Int32, planet_teeth? : Int32, planet_count? : Int32, gear_length_mm? : Double, duration_s? : Double, fps? : Int32, input_turns_per_cycle? : Double) -> Array[@common.MotionClip]
 
 pub fn planetary_gearbox(name? : String, params? : PlanetaryGearboxParams, smooth? : Bool, detail? : @common.DetailLevel) -> @gmlewis/cad.Component
 
@@ -201,6 +209,8 @@ pub fn rigid_coupling_part(name? : String, outer_diam_mm? : Double, bore_diam_mm
 
 pub fn robot_leg_segment(String, length_mm~ : Double, width_mm? : Double, thickness_mm? : Double, bore_diam_mm? : Double, hub_bore_mm? : Double, distal_cup_offset_mm? : Double, detail? : @common.DetailLevel, density? : @urdf.Density, color? : @gmlewis/step/cad.Rgb) -> @gmlewis/cad.Component
 
+pub fn robotics_drive_motions(String, ratio? : Double, name? : String, center_distance_mm? : Double, lead_mm? : Double, stroke_mm? : Double, travel_deg? : Double, duration_s? : Double, fps? : Int32, input_turns_per_cycle? : Double) -> Array[@common.MotionClip]
+
 pub fn sensor_mount_bracket(name? : String, width_mm? : Double, height_mm? : Double, thickness_mm? : Double, hole_diam_mm? : Double, detail? : @common.DetailLevel) -> @gmlewis/cad.Component
 
 pub fn set_joint_mimic(@gmlewis/cad.Component, String, @urdf.JointMimic) -> Unit
@@ -210,6 +220,8 @@ pub fn shaft_collar(name? : String, bore_diam_mm? : Double, outer_diam_mm? : Dou
 pub fn shaft_coupler(name? : String, outer_diam_mm? : Double, bore_in_mm? : Double, bore_out_mm? : Double, length_mm? : Double, density? : @urdf.Density, color? : @gmlewis/step/cad.Rgb) -> @gmlewis/cad.Component
 
 pub fn sleeve_bushing(name? : String, bore_diam_mm? : Double, outer_diam_mm? : Double, length_mm? : Double) -> @gmlewis/cad.Component
+
+pub fn snap_cartridge_motions(kind~ : String, name? : String, module_mm? : Double, sun_teeth? : Int32, planet1_teeth? : Int32, planet2_teeth? : Int32, ring_tooth_diff? : Int32, planet_count? : Int32, z_center_mm? : Double, duration_s? : Double, fps? : Int32, input_turns_per_cycle? : Double) -> Array[@common.MotionClip]
 
 pub fn spur_gear_part(name? : String, module_mm? : Double, teeth? : Int32, face_width_mm? : Double, bore_diameter_mm? : Double, pressure_angle_deg? : Double, backlash_mm? : Double, smooth? : Bool, detail? : @common.DetailLevel, color? : @gmlewis/step/cad.Rgb) -> @gmlewis/cad.Component
 
@@ -416,7 +428,10 @@ pub struct SnapCartridgePair {
   z_split_mm : Double
   total_length_mm : Double
   snap_count : Int32
+  motions : Map[String, @common.MotionClip]
 }
+pub fn SnapCartridgePair::motions(Self) -> Map[String, @common.MotionClip]
+pub fn SnapCartridgePair::motions_json(Self) -> String
 
 pub(all) struct StageRecommendation {
   spec : MotorizedStageSpec

@@ -1856,6 +1856,10 @@ pub fn Component::build_manifest(
     "| `firmware.h` | C header with joint bindings and sensor interfaces. |\n"
   out = out +
     "| `bundle/` | URDF, `package.xml`, glTF meshes, and per-link STEP parts. |\n"
+  if self.motions.length() > 0 {
+    out = out +
+      "| `motions.json` | Declared kinematic and procedural motion clips for the 3D viewer and simulators. |\n"
+  }
   out = out + "\n## Validation\n\n"
   out = out + "```bash\n"
   out = out +
@@ -1904,6 +1908,9 @@ pub fn Component::build_package_files(
     files.push(
       BuildFile::new("rl_task.json", self.rl_task_json(joint_positions~)),
     )
+  }
+  if self.motions.length() > 0 {
+    files.push(BuildFile::new("motions.json", self.motions_json()))
   }
   let fea_cases = self.fea_load_cases()
   if fea_cases.length() > 0 {

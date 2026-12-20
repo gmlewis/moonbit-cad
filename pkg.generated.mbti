@@ -295,6 +295,7 @@ pub(all) struct Component {
   rl_task : RlTaskSpec?
   fea_load_cases : Array[FeaLoadCase]
   analysis_poses : Array[(String, Map[String, Double])]
+  motions : Map[String, @common.MotionClip]
 }
 pub fn Component::add_bodies(Self, Array[BodyPart]) -> Self
 pub fn Component::add_body(Self, BodyPart) -> Self
@@ -354,6 +355,8 @@ pub fn Component::link_design(Self, String) -> @gmlewis/step/cad.Design?
 pub fn Component::link_parts_csv(Self) -> String
 pub fn Component::lqr_model_python(Self, joint_positions? : Map[String, Double]) -> String
 pub fn Component::lqr_poses(Self, joint_positions? : Map[String, Double]) -> Array[LqrPose]
+pub fn Component::motions(Self) -> Map[String, @common.MotionClip]
+pub fn Component::motions_json(Self) -> String
 pub fn Component::name_key_text(Self, name? : String) -> String
 pub fn Component::new(String, description? : String) -> Self
 pub fn Component::pcb_placements_csv(Self) -> String
@@ -387,6 +390,10 @@ pub fn Component::with_analysis_poses(Self, Array[(String, Map[String, Double])]
 pub fn Component::with_cable_route(Self, CableRoute) -> Self
 pub fn Component::with_collision_cylinder_mm(Self, radius_mm~ : Double, length_mm~ : Double, x_mm? : Double, y_mm? : Double, z_mm? : Double, rx_deg? : Double, ry_deg? : Double, rz_deg? : Double) -> Self
 pub fn Component::with_description(Self, String) -> Self
+pub fn Component::with_joint_motion(Self, @common.MotionClip, base_joint_positions? : Map[String, Double]) -> Self
+pub fn Component::with_joint_motions(Self, Array[@common.MotionClip], base_joint_positions? : Map[String, Double]) -> Self
+pub fn Component::with_motion(Self, @common.MotionClip) -> Self
+pub fn Component::with_motions(Self, Array[@common.MotionClip]) -> Self
 pub fn Component::with_param(Self, String, String) -> Self
 pub fn Component::with_part(Self, PartMeta) -> Self
 pub fn Component::with_pcb(Self, PcbSpec) -> Self
@@ -980,5 +987,24 @@ pub(all) struct WireRun {
 pub fn WireRun::new(String, from_component~ : String, from_port~ : String, to_component~ : String, to_port~ : String, gauge_awg? : Int32, length_mm? : Double, notes? : String) -> Self
 
 // Type aliases
+pub using @common {type MotionClip}
+
+pub using @common {type MotionDriver}
+
+pub using @common {type MotionEvalContext}
+
+pub using @common {type MotionMatchMode}
+
+pub using @common {type MotionNode}
+
+pub using @common {type MotionPartTransform}
+
+pub using @common {type MotionPivotMode}
+
+pub using @common {type MotionRig}
+
+pub using @common {type MotionSample}
+
+pub using @common {type Quat}
 
 // Traits

@@ -661,6 +661,10 @@ pub(all) struct Component {
   /// Named poses for static analysis and control-constant generation. Empty
   /// means "use the zero pose"; see `Component::analysis_poses`.
   analysis_poses : Array[(String, Map[String, Double])]
+  /// Declared kinematic or procedural motion clips for this component, keyed by
+  /// canonical name in insertion order, exported as `motions.json` and as MJCF
+  /// keyframes in URDF bundles.
+  motions : Map[String, @step_common.MotionClip]
 }
 
 ///|
@@ -693,6 +697,7 @@ pub fn Component::new(name : String, description~ : String = "") -> Component {
     rl_task: None,
     fea_load_cases: [],
     analysis_poses: [],
+    motions: Map([]),
   }
 }
 

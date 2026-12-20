@@ -1887,6 +1887,10 @@ pub fn fox_bot(
       ),
     ),
   )
+  .with_joint_motions(
+    fox_motion_clips(params),
+    base_joint_positions=params.pose_positions(),
+  )
 }
 
 ///|

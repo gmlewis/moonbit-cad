@@ -1832,7 +1832,8 @@ pub fn build_wbr(
     )
 
   //
-  base.with_rl_task(
+  base
+  .with_rl_task(
     @cad.RlTaskSpec::new(
       kind=@cad.RlTaskKind::Balance,
       control_dt_s=0.01,
@@ -1851,6 +1852,10 @@ pub fn build_wbr(
         obs_noise_std=0.01,
       ),
     ),
+  )
+  .with_joint_motions(
+    wbr_motion_clips(params),
+    base_joint_positions=pose_positions(params),
   )
 }
 

@@ -89,5 +89,7 @@
     "kp_scale_range": [0.9, 1.1],
     "push_impulse_ns": 2,
     "obs_noise_std": 0.01
-  }
+  },
+  "motion_names": ["balance_sway"],
+  "motions_path": "motions.json"
 }

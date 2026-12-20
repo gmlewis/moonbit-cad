@@ -25,7 +25,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.path.insert(0, str(HERE))
 
-from rl_env import CadRlEnv  # noqa: E402
+from rl_env import CadRlEnv, MotionLibrary  # noqa: E402
 
 
 def resolve_build_dir(example: str | None, build_dir: str | None) -> Path:
@@ -123,9 +123,23 @@ def normalize_obs(obs, mean, std):
 
 # ------------------------------------------------------------------ evaluation
 class Runner:
-    def __init__(self, build_dir: Path, randomize: bool, episode_steps: int):
+    def __init__(
+        self,
+        build_dir: Path,
+        randomize: bool,
+        episode_steps: int,
+        motion: str | None = None,
+        motion_reverse: bool = False,
+        motion_reward_weight: float = 2.0,
+    ):
         self.env = CadRlEnv(
-            build_dir, seed=0, randomize=randomize, episode_steps=episode_steps
+            build_dir,
+            seed=0,
+            randomize=randomize,
+            episode_steps=episode_steps,
+            motion=motion,
+            motion_reverse=motion_reverse,
+            motion_reward_weight=motion_reward_weight,
         )
         self.obs_dim = self.env.obs_dim
         self.act_dim = self.env.act_dim
@@ -393,6 +407,9 @@ def train_ars(args, runner, build_dir):
         "meta": {
             "build_dir": str(build_dir),
             "kind": runner.env.task.get("kind", ""),
+            "motion": args.motion,
+            "motion_reverse": bool(args.motion_reverse),
+            "motion_weight": float(args.motion_weight),
             "iterations": args.iterations,
             "directions": args.directions,
             "top_k": args.top_k,
@@ -404,6 +421,9 @@ def train_ars(args, runner, build_dir):
             "best_return": best_return,
         },
     }
+    if args.motion is not None:
+        payload["motion"] = args.motion
+        payload["motion_reverse"] = bool(args.motion_reverse)
     payload.update(
         structured_policy(
             best_theta, args.policy, runner.obs_dim, runner.act_dim, args.hidden
@@ -438,6 +458,9 @@ def run_ppo(args, build_dir):
         seed=args.seed,
         randomize=bool(args.randomize),
         episode_steps=args.episode_steps,
+        motion=args.motion,
+        motion_reverse=bool(args.motion_reverse),
+        motion_reward_weight=args.motion_weight,
     ).as_gymnasium_env()
     model = PPO("MlpPolicy", env, seed=args.seed, verbose=1)
     model.learn(total_timesteps=args.iterations * max(1, args.directions) * 200)
@@ -454,7 +477,25 @@ def evaluate_saved(args, build_dir):
     if not policy_path.is_file():
         raise SystemExit(f"error: {policy_path} is missing")
     payload = json.loads(policy_path.read_text())
-    runner = Runner(build_dir, randomize=bool(args.randomize), episode_steps=args.episode_steps)
+    motion = args.motion
+    motion_reverse = bool(args.motion_reverse)
+    if motion is None:
+        motion = payload.get("motion") or payload.get("meta", {}).get("motion")
+        if motion is not None and not args.motion_reverse:
+            motion_reverse = bool(
+                payload.get(
+                    "motion_reverse",
+                    payload.get("meta", {}).get("motion_reverse", False),
+                )
+            )
+    runner = Runner(
+        build_dir,
+        randomize=bool(args.randomize),
+        episode_steps=args.episode_steps,
+        motion=motion,
+        motion_reverse=motion_reverse,
+        motion_reward_weight=args.motion_weight,
+    )
     theta = theta_from_policy(payload, runner.obs_dim, runner.act_dim)
     mean = np.asarray(payload["obs_mean"], dtype=np.float64)
     std = np.asarray(payload["obs_std"], dtype=np.float64)
@@ -497,9 +538,33 @@ def main(argv=None):
     parser.add_argument("--randomize", action="store_true")
     parser.add_argument("--eval-only", action="store_true")
     parser.add_argument("--out-dir")
+    parser.add_argument(
+        "--list-motions",
+        action="store_true",
+        help="List available named motions for the build package and exit",
+    )
+    parser.add_argument(
+        "--motion",
+        default=None,
+        help="Named motion from motions.json to track during RL training",
+    )
+    parser.add_argument(
+        "--motion-reverse",
+        action="store_true",
+        help="Play/track the named motion in reverse",
+    )
+    parser.add_argument(
+        "--motion-weight",
+        type=float,
+        default=2.0,
+        help="Weight on the motion-tracking reward term (default 2.0)",
+    )
     args = parser.parse_args(argv)
 
     build_dir = resolve_build_dir(args.example, args.build_dir)
+    if args.list_motions:
+        print(MotionLibrary.from_build_dir(build_dir).format_summary())
+        return 0
     if args.out_dir is None:
         args.out_dir = str(build_dir / "rl")
     if args.episode_steps is None:
@@ -521,7 +586,14 @@ def main(argv=None):
     if args.algo == "ppo":
         return run_ppo(args, build_dir)
 
-    runner = Runner(build_dir, randomize=bool(args.randomize), episode_steps=args.episode_steps)
+    runner = Runner(
+        build_dir,
+        randomize=bool(args.randomize),
+        episode_steps=args.episode_steps,
+        motion=args.motion,
+        motion_reverse=bool(args.motion_reverse),
+        motion_reward_weight=args.motion_weight,
+    )
     return train_ars(args, runner, build_dir)
 
 

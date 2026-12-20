@@ -1442,6 +1442,10 @@ async fn main {
     wheel_spin_deg=args.double("wheelSpinDeg"),
     wheeled~,
   )
+  let base = base.with_joint_motions(
+    galileo_motion_clips(wheeled~),
+    base_joint_positions=positions,
+  )
   @common.write_output(
     base,
     output,

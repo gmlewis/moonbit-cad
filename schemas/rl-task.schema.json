@@ -24,7 +24,8 @@
     "obs_spec",
     "action_spec",
     "rewards",
-    "domain_rand"
+    "domain_rand",
+    "motion_names"
   ],
   "properties": {
     "schema": {
@@ -193,6 +194,15 @@
         "push_impulse_ns": { "type": "number", "minimum": 0 },
         "obs_noise_std": { "type": "number", "minimum": 0 }
       }
+    },
+    "motion_names": {
+      "type": "array",
+      "description": "Ordered names of pre-canned motions attached to this component.",
+      "items": { "type": "string" }
+    },
+    "motions_path": {
+      "type": "string",
+      "description": "Package-relative path to `motions.json` when one or more motions are attached."
     }
   }
 }

@@ -121,3 +121,19 @@ async test "an oversize printable STEP is left unchamfered, not an error" {
     _ => ()
   }
 }
+
+///|
+async test "motions and list-motions flags parse cleanly" {
+  let spec = @common.with_output_args(Map([]))
+  let parsed = @cli.parse(spec, prog="test", description="test", cli_args=[
+    "--motions", "/tmp/demo-motions.json", "--list-motions",
+  ])
+  match parsed {
+    Some(args) => {
+      let paths = @common.output_paths(args)
+      assert_eq(paths.motions, Some("/tmp/demo-motions.json"))
+      assert_true(paths.list_motions)
+    }
+    None => fail("expected a successful parse")
+  }
+}

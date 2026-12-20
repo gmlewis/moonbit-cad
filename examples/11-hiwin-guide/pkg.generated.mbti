@@ -3,10 +3,13 @@ package "gmlewis/cad/examples/11-hiwin-guide"
 
 import {
   "gmlewis/cad",
+  "gmlewis/step/components/common",
 }
 
 // Values
 pub fn build_example(length_mm? : Double, travel_mm? : Double) -> @cad.Component
+
+pub fn hiwin_guide_motions(length_mm? : Double, travel_mm? : Double) -> Array[@common.MotionClip]
 
 pub async fn run_cli() -> Unit
 

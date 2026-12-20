@@ -3162,7 +3162,17 @@ pub fn planetary_bldc_actuator(
   }
 
   //
-  out
+  out.with_motions(
+    planetary_bldc_actuator_motions(
+      name~,
+      stages=stage_count,
+      module_mm~,
+      sun_teeth~,
+      planet_teeth~,
+      planet_count~,
+      gear_length_mm~,
+    ),
+  )
 }
 
 ///|

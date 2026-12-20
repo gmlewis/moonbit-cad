@@ -42,6 +42,14 @@
       "items": { "type": "array", "items": { "type": "number" } }
     },
     "b2": { "type": "array", "items": { "type": "number" } },
+    "motion": {
+      "type": "string",
+      "description": "Optional named motion from `motions.json` tracked by this policy."
+    },
+    "motion_reverse": {
+      "type": "boolean",
+      "description": "Whether the tracked motion is played in reverse."
+    },
     "meta": { "type": "object", "additionalProperties": true }
   }
 }

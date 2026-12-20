@@ -409,7 +409,7 @@ pub fn Component::rl_task_json(
   }
 
   //
-  inspect_object([
+  let entries : Array[(String, @json.Json)] = [
     ("schema", @json.Json::string("gmlewis/cad/rl-task@1")),
     ("name", @json.Json::string(self.display_name())),
     ("kind", @json.Json::string(spec.kind.to_string())),
@@ -471,5 +471,17 @@ pub fn Component::rl_task_json(
     ),
     ("rewards", rl_reward_json(spec.rewards)),
     ("domain_rand", rl_domain_rand_json(spec.domain_rand)),
-  ]).stringify()
+    (
+      "motion_names",
+      @json.Json::array(
+        self.motions.keys().collect().map(fn(name) { @json.Json::string(name) }),
+      ),
+    ),
+  ]
+  if self.motions.length() > 0 {
+    entries.push(("motions_path", @json.Json::string("motions.json")))
+  }
+
+  //
+  inspect_object(entries).stringify()
 }

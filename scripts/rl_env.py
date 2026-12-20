@@ -16,7 +16,10 @@ import json
 import math
 from pathlib import Path
 
-import mujoco
+try:
+    import mujoco
+except ImportError:  # pragma: no cover - allows MotionLibrary without mujoco
+    mujoco = None
 import numpy as np
 
 DEFAULT_OBS_SCALES = {
@@ -46,6 +49,147 @@ def tilt_deg(rotation):
     return math.degrees(math.acos(max(-1.0, min(1.0, float(rotation[2, 2])))))
 
 
+class MotionLibrary:
+    """Loader and interpolator for gmlewis/step/motions@1 files."""
+
+    def __init__(self, build_dir, motions_path="motions.json", fallback_names=None):
+        self.build_dir = Path(build_dir)
+        self.path = self.build_dir / (motions_path or "motions.json")
+        self.schema = None
+        self.component = ""
+        self._motions: dict[str, dict] = {}
+        self._fallback_names = list(fallback_names or [])
+        if self.path.is_file():
+            payload = json.loads(self.path.read_text())
+            self.schema = payload.get("schema")
+            self.component = str(payload.get("component", ""))
+            for entry in payload.get("motions", []):
+                name = entry.get("name")
+                if name:
+                    self._motions[str(name)] = entry
+
+    @classmethod
+    def from_build_dir(cls, build_dir):
+        build_path = Path(build_dir)
+        task_path = build_path / "rl_task.json"
+        motions_path = "motions.json"
+        fallback_names = []
+        if task_path.is_file():
+            task = json.loads(task_path.read_text())
+            motions_path = task.get("motions_path", "motions.json")
+            fallback_names = task.get("motion_names", [])
+        return cls(build_path, motions_path=motions_path, fallback_names=fallback_names)
+
+    @property
+    def names(self) -> list[str]:
+        if self._motions:
+            return list(self._motions.keys())
+        return list(self._fallback_names)
+
+    def get(self, name: str) -> dict:
+        if name in self._motions:
+            return self._motions[name]
+        available = self.names
+        if available:
+            raise ValueError(
+                f"unknown motion '{name}'; available motions: {', '.join(available)}"
+            )
+        raise ValueError(
+            f"unknown motion '{name}'; no motions available in {self.path}"
+        )
+
+    def sample_joints(
+        self, name: str, time_s: float, reverse: bool = False
+    ) -> tuple[dict[str, float], dict[str, float], float]:
+        """Interpolate joint_tracks linearly at time_s.
+
+        Returns ``(q_ref, qd_ref, phase)`` where ``phase`` is in ``[0, 1]``.
+        """
+        motion = self.get(name)
+        duration = float(motion.get("duration_s", 0.0))
+        loop = bool(motion.get("loop", False))
+        fps = float(motion.get("fps", 30.0))
+        joint_tracks = motion.get("joint_tracks") or {}
+
+        clamped_end = False
+        if duration <= 0.0:
+            t_eff = 0.0
+            phase = 0.0
+            clamped_end = True
+        else:
+            t_in = float(time_s)
+            if loop:
+                t_mod = t_in % duration
+            else:
+                if t_in <= 0.0:
+                    t_mod = 0.0
+                    clamped_end = t_in < 0.0
+                elif t_in >= duration:
+                    t_mod = duration
+                    clamped_end = True
+                else:
+                    t_mod = t_in
+            phase = t_mod / duration
+            t_eff = (duration - t_mod) if reverse else t_mod
+
+        q_ref: dict[str, float] = {}
+        qd_ref: dict[str, float] = {}
+        for joint, samples in joint_tracks.items():
+            n = len(samples)
+            if n == 0:
+                continue
+            if n == 1:
+                q_ref[joint] = float(samples[0])
+                qd_ref[joint] = 0.0
+                continue
+            dt = (duration / (n - 1)) if duration > 0.0 else (1.0 / max(1.0, fps))
+            u = (t_eff / duration) * (n - 1) if duration > 0.0 else 0.0
+            u = max(0.0, min(float(n - 1), u))
+            i0 = int(math.floor(u))
+            if i0 >= n - 1:
+                i0 = n - 2
+                i1 = n - 1
+                alpha = 1.0
+            else:
+                i1 = i0 + 1
+                alpha = u - i0
+            v0 = float(samples[i0])
+            v1 = float(samples[i1])
+            q_ref[joint] = (1.0 - alpha) * v0 + alpha * v1
+            if clamped_end or dt <= 0.0:
+                qd = 0.0
+            else:
+                qd = (v1 - v0) / dt
+                if reverse:
+                    qd = -qd
+            qd_ref[joint] = qd
+        return q_ref, qd_ref, float(phase)
+
+    def format_summary(self) -> str:
+        names = self.names
+        if not names:
+            return f"No motions available in {self.build_dir}."
+        lines = [f"Available motions for {self.build_dir}:"]
+        for name in names:
+            if name in self._motions:
+                m = self._motions[name]
+                label = m.get("label", "")
+                duration = float(m.get("duration_s", 0.0))
+                flags = []
+                flags.append("loop" if m.get("loop", False) else "once")
+                if m.get("reversible", False):
+                    flags.append("reversible")
+                joint_count = len(m.get("joint_tracks") or {})
+                label_part = f" ({label})" if label else ""
+                lines.append(
+                    f"  {name}{label_part}: {duration:.2f}s, "
+                    f"{'/'.join(flags)}, {joint_count} joints"
+                )
+            else:
+                lines.append(f"  {name}")
+        return "\n".join(lines)
+
+
 class CadRlEnv:
     """Observation/action/reward environment for a gmlewis/cad build package."""
 
@@ -56,7 +200,12 @@ class CadRlEnv:
         randomize=True,
         episode_steps=None,
         obs_scales=None,
+        motion=None,
+        motion_reverse=False,
+        motion_reward_weight=2.0,
     ):
+        if mujoco is None:
+            raise ImportError("mujoco is required to instantiate CadRlEnv")
         self.build_dir = Path(build_dir)
         self.task_path = self.build_dir / "rl_task.json"
         if not self.task_path.is_file():
@@ -65,6 +214,18 @@ class CadRlEnv:
                 "that declares an RlTaskSpec"
             )
         self.task = json.loads(self.task_path.read_text())
+        self.motion_library = MotionLibrary(
+            self.build_dir,
+            motions_path=self.task.get("motions_path", "motions.json"),
+            fallback_names=self.task.get("motion_names", []),
+        )
+        self.motion_name = motion
+        self.motion_reverse = bool(motion_reverse)
+        self.motion_reward_weight = float(motion_reward_weight)
+        self.motion_spec = None
+        if self.motion_name is not None:
+            self.motion_spec = self.get_motion(self.motion_name)
+
         self.model = mujoco.MjModel.from_xml_path(
             str(self.build_dir / self.task["mjcf_path"])
         )
@@ -90,7 +251,7 @@ class CadRlEnv:
         self._resolve_free_joint()
         self._save_model_defaults()
 
-        self.obs_dim = 10 + 3 * len(self.actuators)
+        self.obs_dim = 10 + 3 * len(self.actuators) + (2 if self.motion_name is not None else 0)
         self.act_dim = len(self.actuators)
         self.action_low = np.full(self.act_dim, -1.0, dtype=np.float32)
         self.action_high = np.full(self.act_dim, 1.0, dtype=np.float32)
@@ -99,6 +260,18 @@ class CadRlEnv:
         self.prev_action = np.zeros(self.act_dim, dtype=np.float64)
         self.push_time_s = None
         self.push_applied = False
+
+    @property
+    def motion_names(self) -> list[str]:
+        return self.motion_library.names
+
+    def get_motion(self, name: str) -> dict:
+        return self.motion_library.get(name)
+
+    def sample_motion_joints(
+        self, name: str, time_s: float, reverse: bool = False
+    ) -> tuple[dict[str, float], dict[str, float], float]:
+        return self.motion_library.sample_joints(name, time_s, reverse=reverse)
 
     # ------------------------------------------------------------------ setup
     def _resolve_actuators(self):
@@ -217,17 +390,22 @@ class CadRlEnv:
                 for a in self.actuators
             ]
         )
-        obs = np.concatenate(
-            [
-                base_z * self.obs_scales["base_z"],
-                gravity,
-                ang_vel,
-                lin_vel,
-                joint_pos,
-                joint_vel,
-                self.prev_action * self.obs_scales["prev_action"],
-            ]
-        )
+        parts = [
+            base_z * self.obs_scales["base_z"],
+            gravity,
+            ang_vel,
+            lin_vel,
+            joint_pos,
+            joint_vel,
+            self.prev_action * self.obs_scales["prev_action"],
+        ]
+        if self.motion_name is not None:
+            _q_ref, _qd_ref, phase = self.sample_motion_joints(
+                self.motion_name, self.time_s, reverse=self.motion_reverse
+            )
+            angle = 2.0 * math.pi * phase
+            parts.append(np.array([math.sin(angle), math.cos(angle)], dtype=np.float64))
+        obs = np.concatenate(parts)
         if self.randomize:
             noise_std = float(
                 self.task.get("domain_rand", {}).get("obs_noise_std", 0.0)
@@ -273,6 +451,28 @@ class CadRlEnv:
         alive = float(weights.get("alive", 0.0))
         return forward + height + upright_term + energy + smoothness + alive
 
+    def _motion_tracking_reward(self):
+        q_ref, qd_ref, phase = self.sample_motion_joints(
+            self.motion_name, self.time_s, reverse=self.motion_reverse
+        )
+        pos_sq_errs = []
+        vel_sq_errs = []
+        for actuator in self.actuators:
+            joint = actuator["joint"]
+            if joint in q_ref:
+                q_err = float(self.data.qpos[actuator["qadr"]]) - q_ref[joint]
+                qd_err = float(self.data.qvel[actuator["dadr"]]) - qd_ref[joint]
+                pos_sq_errs.append(q_err * q_err)
+                vel_sq_errs.append(qd_err * qd_err)
+        if not pos_sq_errs:
+            return 0.0, phase, 0.0
+        pos_err_sq = float(np.mean(pos_sq_errs))
+        vel_err_sq = float(np.mean(vel_sq_errs))
+        motion_reward = self.motion_reward_weight * (
+            0.7 * math.exp(-2.0 * pos_err_sq) + 0.3 * math.exp(-0.1 * vel_err_sq)
+        )
+        return motion_reward, phase, math.sqrt(pos_err_sq)
+
     def _termination_limits(self):
         term = self.task.get("termination", {})
         max_tilt = float(
@@ -296,6 +496,16 @@ class CadRlEnv:
         if self.randomize:
             self._apply_domain_randomization()
         mujoco.mj_resetDataKeyframe(self.model, self.data, 0)
+        q_ref = {}
+        motion_phase = 0.0
+        if self.motion_name is not None:
+            q_ref, _qd_ref, motion_phase = self.sample_motion_joints(
+                self.motion_name, 0.0, reverse=self.motion_reverse
+            )
+            for actuator in self.actuators:
+                joint = actuator["joint"]
+                if joint in q_ref:
+                    self.data.qpos[actuator["qadr"]] = q_ref[joint]
         mujoco.mj_forward(self.model, self.data)
         self.prev_action = np.zeros(self.act_dim, dtype=np.float64)
         self.step_count = 0
@@ -309,20 +519,27 @@ class CadRlEnv:
         else:
             self.push_time_s = None
         self.data.xfrc_applied[self.root_body, :] = 0.0
-        # Hold the home pose until the policy acts.
+        # Hold the home (or motion start) pose until the policy acts.
         for actuator in self.actuators:
-            target = 0.0 if actuator["kind"] != "position" else actuator["home"]
+            if actuator["kind"] == "position":
+                target = q_ref.get(actuator["joint"], actuator["home"])
+            else:
+                target = 0.0
             target = max(actuator["ctrl_min"], min(actuator["ctrl_max"], target))
             self.data.ctrl[actuator["actuator"]] = target
         obs, rotation = self._observation()
         body_vx = float(
             (rotation.T @ self.data.qvel[self.root_dadr : self.root_dadr + 3])[0]
         )
-        return obs, {
+        info = {
             "time_s": 0.0,
             "base_z": float(self.data.qpos[self.root_qadr + 2]),
             "forward_vel": body_vx,
         }
+        if self.motion_name is not None:
+            info["motion"] = self.motion_name
+            info["motion_phase"] = motion_phase
+        return obs, info
 
     def step(self, action):
         action = self._map_action(action)
@@ -356,6 +573,14 @@ class CadRlEnv:
         self.time_s += self.control_dt
         obs, rotation = self._observation()
         reward = self._reward(action, rotation)
+        motion_reward = None
+        motion_phase = None
+        motion_pos_err = None
+        if self.motion_name is not None:
+            motion_reward, motion_phase, motion_pos_err = (
+                self._motion_tracking_reward()
+            )
+            reward += motion_reward
         tilt = tilt_deg(rotation)
         base_z = float(self.data.qpos[self.root_qadr + 2])
         body_vx = float(
@@ -373,6 +598,11 @@ class CadRlEnv:
             "tilt_deg": tilt,
             "survival_s": self.time_s,
         }
+        if self.motion_name is not None:
+            info["motion"] = self.motion_name
+            info["motion_phase"] = motion_phase
+            info["motion_reward"] = motion_reward
+            info["motion_pos_err"] = motion_pos_err
         return obs, float(reward), bool(terminated), bool(truncated), info
 
     def action_space_sample(self):

@@ -13,6 +13,8 @@ pub fn default_config() -> @gmlewis/cad/examples/common.GearboxConfig
 
 pub async fn run_cli() -> Unit
 
+pub fn wheel_motions(@gmlewis/cad/examples/common.GearboxConfig, Array[@components.MotorizedStageSpec]) -> Array[@gmlewis/step/components/common.MotionClip]
+
 // Errors
 
 // Types and methods

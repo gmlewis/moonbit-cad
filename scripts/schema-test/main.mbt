@@ -483,9 +483,11 @@ async fn main {
         ""
       }
     }
-    if schema_tag != "" && !schema_tag.has_prefix("gmlewis/cad/") {
+    if schema_tag != "" &&
+      !schema_tag.has_prefix("gmlewis/cad/") &&
+      !schema_tag.has_prefix("gmlewis/step/") {
       failures.push(
-        "\{file}: schema tag '\{schema_tag}' must start with gmlewis/cad/",
+        "\{file}: schema tag '\{schema_tag}' must start with gmlewis/cad/ or gmlewis/step/",
       )
     }
     let example_file = "schemas/" + stem + ".example.json"
