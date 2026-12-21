@@ -1,6 +1,20 @@
 #!/bin/bash
 set -euo pipefail
 
+# By default, sets `MOON_TEST_SHORT=1` (analogous to Go's `go test -short`) so
+# local runs stay fast; pass `--full` to run every slow B-Rep test locally
+# (CI leaves `MOON_TEST_SHORT` unset and always runs the full suite).
+SHORT_MODE=1
+for arg in "$@"; do
+  case "$arg" in
+    --full) SHORT_MODE=0 ;;
+    *)
+      echo "usage: $0 [--full]" >&2
+      exit 2
+      ;;
+  esac
+done
+
 # `moon.work` is a local, gitignored workspace manifest. When present, a bare
 # `moon fmt|info|check|test` here also runs and rewrites the sibling repos.
 # This suite tests only this module (as CI does), so hide the manifest for the
@@ -35,7 +49,7 @@ run_quiet() {
 run_quiet moon fmt
 run_quiet moon info
 test_log="$(mktemp /tmp/test-all-cad-XXXXXX)"
-if ! SKIP_CAD_KERNEL=1 moon test -j 12 --deny-warn >"$test_log" 2>&1; then
+if ! SKIP_CAD_KERNEL=1 MOON_TEST_SHORT="$SHORT_MODE" moon test -j 12 --deny-warn >"$test_log" 2>&1; then
   cat "$test_log" >&2
   rm -f "$test_log"
   exit 1

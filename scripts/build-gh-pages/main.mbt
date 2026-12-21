@@ -324,6 +324,7 @@ let catalog_css : String =
   #|  box-shadow: var(--shadow-hover);
   #|}
   #|.thumb-wrap {
+  #|  position: relative;
   #|  aspect-ratio: 4 / 3;
   #|  background: radial-gradient(circle at 50% 45%, rgba(100, 145, 210, 0.14), transparent 75%);
   #|  display: flex;
@@ -337,6 +338,24 @@ let catalog_css : String =
   #|  height: 100%;
   #|  object-fit: contain;
   #|  display: block;
+  #|}
+  #|.motion-badge {
+  #|  position: absolute;
+  #|  top: 0.55rem;
+  #|  right: 0.55rem;
+  #|  display: inline-flex;
+  #|  align-items: center;
+  #|  gap: 0.3rem;
+  #|  padding: 0.18rem 0.55rem;
+  #|  border-radius: 999px;
+  #|  background: rgba(9, 105, 218, 0.9);
+  #|  color: #ffffff;
+  #|  font-size: 0.72rem;
+  #|  font-weight: 650;
+  #|  letter-spacing: 0.02em;
+  #|  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22);
+  #|  backdrop-filter: blur(4px);
+  #|  pointer-events: none;
   #|}
   #|.thumb-placeholder {
   #|  color: var(--muted);
@@ -1575,7 +1594,11 @@ async fn make_card_from_site(
   let (title, desc) = extract_example_meta(ex_dir, slug)
   let mut thumb_rel = ""
   let views_dst = path_join(site_ex_dir, "views")
-  if is_file(path_join(views_dst, "iso.png")) {
+  if is_file(path_join(site_ex_dir, "motion-demo.gif")) {
+    thumb_rel = "examples/\{slug}/motion-demo.gif"
+  } else if is_file(path_join(views_dst, "isometric.png")) {
+    thumb_rel = "examples/\{slug}/views/isometric.png"
+  } else if is_file(path_join(views_dst, "iso.png")) {
     thumb_rel = "examples/\{slug}/views/iso.png"
   } else if is_dir(views_dst) {
     let entries = @fs.readdir(views_dst, sort=true) catch { _ => [] }
@@ -1587,6 +1610,123 @@ async fn make_card_from_site(
     }
   }
   { slug, title, desc, href: "examples/\{slug}/", thumb: thumb_rel, }
+}
+
+///|
+async fn maybe_generate_motion_gif(
+  repo_root : String,
+  slug : String,
+  build_dir : String,
+  site_ex_dir : String,
+  runner : async (String, Array[String], String) -> Int32 raise BuildError,
+) -> Unit noraise {
+  let out_gif = path_join(site_ex_dir, "motion-demo.gif")
+  if is_file(out_gif) {
+    return
+  }
+
+  //
+  let motions_path = if is_file(path_join(build_dir, "motions.json")) {
+    path_join(build_dir, "motions.json")
+  } else if is_file(path_join(site_ex_dir, "motions.json")) {
+    path_join(site_ex_dir, "motions.json")
+  } else {
+    return
+  }
+
+  //
+  let run_sh = path_join(
+    path_join(path_join(repo_root, "tools"), "motion-gif"),
+    "run.sh",
+  )
+  if !is_file(run_sh) {
+    return
+  }
+
+  //
+  let build_gltf = path_join(build_dir, "assembly.gltf")
+  let site_gltf = path_join(site_ex_dir, "assembly.gltf")
+  let build_glb = path_join(build_dir, "assembly.glb")
+  let site_glb = path_join(site_ex_dir, "assembly.glb")
+  let mut source_gltf = ""
+  let mut temp_glb = ""
+  if is_file(build_gltf) {
+    source_gltf = build_gltf
+  } else if is_file(site_gltf) {
+    source_gltf = site_gltf
+  } else {
+    let glb_src = if is_file(build_glb) {
+      build_glb
+    } else if is_file(site_glb) {
+      site_glb
+    } else {
+      ""
+    }
+    if glb_src == "" {
+      return
+    }
+    let tmp_path = "/tmp/motion-gif-raw-\{slug}.glb"
+    let dec_code = runner(
+      "npx",
+      ["--yes", "@gltf-transform/cli", "copy", glb_src, tmp_path],
+      repo_root,
+    ) catch {
+      BuildError(msg) => {
+        eprintln(
+          "warning: motion-gif GLB decompress failed for \{slug}: \{msg}",
+        )
+        -1
+      }
+    }
+    if dec_code != 0 || !is_file(tmp_path) {
+      eprintln(
+        "warning: motion-gif could not decompress \{glb_src} for \{slug}; skipping motion-demo.gif",
+      )
+      @fs.remove(tmp_path) catch {
+        _ => ()
+      }
+      return
+    }
+    source_gltf = tmp_path
+    temp_glb = tmp_path
+  }
+
+  //
+  let args : Array[String] = [
+    "--gltf", source_gltf, "--motions", motions_path, "--out", out_gif,
+  ]
+  let explode_path = if is_file(path_join(build_dir, "explode.json")) {
+    path_join(build_dir, "explode.json")
+  } else if is_file(path_join(site_ex_dir, "explode.json")) {
+    path_join(site_ex_dir, "explode.json")
+  } else {
+    ""
+  }
+  if explode_path != "" {
+    args.push("--explode")
+    args.push(explode_path)
+  }
+
+  //
+  println("==> Rendering motion-demo.gif for \{slug} ...")
+  let code = runner(run_sh, args, repo_root) catch {
+    BuildError(msg) => {
+      eprintln("warning: motion-gif failed for \{slug}: \{msg}")
+      -1
+    }
+  }
+  if code != 0 {
+    eprintln(
+      "warning: motion-gif exited with status \{code} for \{slug}; continuing without motion-demo.gif",
+    )
+  }
+
+  //
+  if temp_glb != "" {
+    @fs.remove(temp_glb) catch {
+      _ => ()
+    }
+  }
 }
 
 ///|
@@ -1664,9 +1804,9 @@ async fn render_example_page(
   )
   let has_glb = is_file(path_join(build_dir, "assembly.glb"))
   let asset_names = if has_glb {
-    ["assembly.glb", "explode.json", "motions.json"]
+    ["assembly.glb", "explode.json", "motions.json", "motion-demo.gif"]
   } else {
-    ["assembly.gltf", "explode.json", "motions.json"]
+    ["assembly.gltf", "explode.json", "motions.json", "motion-demo.gif"]
   }
   for fname in asset_names {
     let src = path_join(build_dir, fname)
@@ -1674,6 +1814,7 @@ async fn render_example_page(
       copy_file(src, path_join(site_ex_dir, fname))
     }
   }
+  maybe_generate_motion_gif(repo_root, slug, build_dir, site_ex_dir, runner)
   if has_glb {
     let stale_gltf = path_join(site_ex_dir, "assembly.gltf")
     if is_file(stale_gltf) {
@@ -1704,7 +1845,9 @@ async fn render_example_page(
         copy_file(path_join(views_src, name), path_join(views_dst, name))
       }
     }
-    if is_file(path_join(views_dst, "iso.png")) {
+    if is_file(path_join(views_dst, "isometric.png")) {
+      thumb_rel = "examples/\{slug}/views/isometric.png"
+    } else if is_file(path_join(views_dst, "iso.png")) {
       thumb_rel = "examples/\{slug}/views/iso.png"
     } else {
       let dst_entries = @fs.readdir(views_dst, sort=true) catch { _ => [] }
@@ -1715,6 +1858,9 @@ async fn render_example_page(
         }
       }
     }
+  }
+  if is_file(path_join(site_ex_dir, "motion-demo.gif")) {
+    thumb_rel = "examples/\{slug}/motion-demo.gif"
   }
   let mut page_html = @fs.read_file(out_html).text() catch {
     err => raise BuildError("cannot read \{out_html}: \{err}")
@@ -1781,10 +1927,15 @@ async fn write_catalog_index(
     } else {
       "<span class=\"thumb-placeholder\">Interactive 3D Assembly</span>"
     }
+    let badge = if c.thumb.has_suffix("/motion-demo.gif") {
+      "<span class=\"motion-badge\">3D Motion</span>"
+    } else {
+      ""
+    }
     let search_raw = "\{c.slug} \{c.title} \{c.desc}".to_lower()
     card_buf.write_string(
       "<a class=\"card\" href=\"\{html_escape(c.href)}\" data-search=\"\{html_escape(search_raw)}\">\n" +
-      "  <div class=\"thumb-wrap\">\{thumb}</div>\n" +
+      "  <div class=\"thumb-wrap\">\{thumb}\{badge}</div>\n" +
       "  <div class=\"card-body\">\n" +
       "    <div class=\"card-tag\">examples/\{html_escape(c.slug)}</div>\n" +
       "    <h2 class=\"card-title\">\{html_escape(c.title)}</h2>\n" +
@@ -1922,9 +2073,9 @@ async fn copy_cached_geometry_to_build(
   }
   let has_glb = is_file(path_join(cached_ex_dir, "assembly.glb"))
   let asset_names = if has_glb {
-    ["assembly.glb", "explode.json", "motions.json"]
+    ["assembly.glb", "explode.json", "motions.json", "motion-demo.gif"]
   } else {
-    ["assembly.gltf", "explode.json", "motions.json"]
+    ["assembly.gltf", "explode.json", "motions.json", "motion-demo.gif"]
   }
   for fname in asset_names {
     let src = path_join(cached_ex_dir, fname)

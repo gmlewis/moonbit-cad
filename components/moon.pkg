@@ -32,5 +32,6 @@ import {
   "gmlewis/step/components/stepped" @step_stepped,
   "gmlewis/step/components/wolfrom" @step_wolfrom,
   "gmlewis/urdf",
+  "moonbitlang/core/env",
   "moonbitlang/core/math",
 } for "test"

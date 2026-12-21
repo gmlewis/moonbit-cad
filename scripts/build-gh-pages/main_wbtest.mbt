@@ -452,3 +452,38 @@ async test "write_catalog_index emits cards in numeric slug order" {
   assert_true(html.contains("pageshow"))
   @fs.rmdir(td, recursive=true, allow_missing=true)
 }
+
+///|
+async test "motion-demo.gif takes priority as card thumb with 3D Motion badge" {
+  let td = @fs.tmpdir(prefix="bgp_motion_card_")
+  let ex_dir = path_join(td, "examples/01-wheel")
+  let site_ex_dir = path_join(td, "_site/examples/01-wheel")
+  write_text(path_join(ex_dir, "README.md"), "# Wheel\n\nA wheel.\n")
+  write_text(path_join(site_ex_dir, "views/isometric.png"), "PNG")
+  write_text(path_join(site_ex_dir, "motion-demo.gif"), "GIF89a")
+
+  //
+  let card = make_card_from_site(ex_dir, "01-wheel", site_ex_dir)
+  assert_eq(card.thumb, "examples/01-wheel/motion-demo.gif")
+
+  //
+  write_catalog_index(
+    path_join(td, "_site"),
+    "gmlewis/cad",
+    "0.0.0",
+    "https://example.com/repo",
+    [card],
+  )
+  let html = @fs.read_file(path_join(td, "_site/index.html")).text()
+  assert_true(html.contains("examples/01-wheel/motion-demo.gif"))
+  assert_true(html.contains("3D Motion"))
+  assert_true(html.contains("motion-badge"))
+
+  //
+  @fs.remove(path_join(site_ex_dir, "motion-demo.gif"))
+  let fallback = make_card_from_site(ex_dir, "01-wheel", site_ex_dir)
+  assert_eq(fallback.thumb, "examples/01-wheel/views/isometric.png")
+
+  //
+  @fs.rmdir(td, recursive=true, allow_missing=true)
+}

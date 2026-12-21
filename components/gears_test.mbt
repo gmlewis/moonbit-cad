@@ -58,6 +58,11 @@ test "gearbox exports every gear as a printable part" {
 
 ///|
 test "herringbone gear accepts detail levels" {
+  if test_short_mode() {
+    return
+  }
+
+  //
   let simple = @components.involute_gear_component(
     "gear",
     gear_module=2.0,
@@ -96,6 +101,11 @@ test "Tier-1 spur gear wrapper is printable" {
 
 ///|
 test "planetary gearbox and smooth spur gear export glTF" {
+  if test_short_mode() {
+    return
+  }
+
+  //
   let gearbox = @components.planetary_gearbox(
     detail=@step_common.DetailLevel::Simplified,
   )

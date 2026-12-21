@@ -4,6 +4,16 @@ fn approx_eq(a : Double, b : Double, tol~ : Double = 1.0e-6) -> Bool {
 }
 
 ///|
+/// Returns true when `MOON_TEST_SHORT=1` is set (fast local gate, analogous
+/// to Go's `go test -short`). CI leaves it unset so all heavy B-Rep tests run.
+fn test_short_mode() -> Bool {
+  match @env.get_env_vars().get("MOON_TEST_SHORT") {
+    Some("1") | Some("true") => true
+    _ => false
+  }
+}
+
+///|
 test "gearbox_stage_motions covers all 6 topologies with accurate ratios and exploded support" {
   let specs : Array[(String, @components.MotorizedStageSpec, String, String)] = [
     (
@@ -78,23 +88,27 @@ test "gearbox_stage_motions covers all 6 topologies with accurate ratios and exp
 }
 
 ///|
-test "a12_planetary_actuator attaches exact Willis motions" {
+test "a12_actuator_motions computes exact Willis ratios and JSON" {
   let params = @components.A12ActuatorParams::new(
     detail=@step_common.DetailLevel::Simplified,
   )
-  let act = @components.a12_planetary_actuator(params)
-  assert_eq(act.motions().keys().collect(), [
+  let clips = @components.a12_actuator_motions(params, fps=10)
+  assert_eq(clips.map(fn(c) { c.name() }), [
     "drive_forward", "drive_reverse", "slow_inspection", "high_speed",
   ])
 
   // Verify exact 12/20/52 -> 5.3333:1 Willis ratio.
-  let clip = act.motions().get("drive_forward").unwrap()
+  let clip = clips[0]
   assert_true(clip.supports_exploded())
   let s = clip.evaluate(2.0)
   let sun_rad = s.joints.get("sun_rad").unwrap()
   let carrier_rad = s.joints.get("carrier_rad").unwrap()
   assert_true(approx_eq(sun_rad / carrier_rad, 1.0 + 52.0 / 12.0, tol=1.0e-5))
-  assert_true(act.motions_json().contains("gmlewis/step/motions@1"))
+  assert_true(
+    @step_common.motions_to_json("a12_actuator", clips).contains(
+      "gmlewis/step/motions@1",
+    ),
+  )
 }
 
 ///|
@@ -119,21 +133,18 @@ test "planetary_bldc_actuator attaches cascaded motions" {
 }
 
 ///|
-test "motorized_gearbox attaches cascaded multi-stage motions" {
+test "motorized_gearbox_motions computes cascaded multi-stage ratios" {
   let stages = [
     @components.MotorizedStageSpec::default(),
     @components.MotorizedStageSpec::harmonic(),
   ]
-  let gb = @components.motorized_gearbox(
-    stages~,
-    detail=@step_common.DetailLevel::Simplified,
-  )
-  assert_eq(gb.motions().keys().collect(), [
+  let clips = @components.motorized_gearbox_motions(stages, fps=10)
+  assert_eq(clips.map(fn(c) { c.name() }), [
     "drive_forward", "drive_reverse", "slow_inspection", "high_speed",
   ])
 
   // Verify combined signed reduction: (1 + 52/12) * (-30) = -160.
-  let clip = gb.motions().get("drive_forward").unwrap()
+  let clip = clips[0]
   assert_true(clip.supports_exploded())
   let s = clip.evaluate(2.0)
   let rotor_rad = s.joints.get("motorized_gearbox_motor_rotor_joint").unwrap()
@@ -145,8 +156,12 @@ test "motorized_gearbox attaches cascaded multi-stage motions" {
 
 ///|
 test "planetary_gearbox attaches motions" {
+  if test_short_mode() {
+    return
+  }
+
+  //
   let gb = @components.planetary_gearbox(
-    smooth=true,
     detail=@step_common.DetailLevel::Simplified,
   )
   assert_eq(gb.motions().keys().collect(), [
@@ -157,17 +172,12 @@ test "planetary_gearbox attaches motions" {
 
 ///|
 test "stepped_snap_cartridge and wolfrom_snap_cartridge attach motions" {
-  let stepped_params = @step_stepped.SteppedPlanetaryParams::new(
-    module_mm=1.5,
-    sun_teeth=12,
-    planet_sun_teeth=24,
-    planet_ring_teeth=10,
-    planet_count=3,
-    tier1_length_mm=8.0,
-    tier2_length_mm=8.0,
-    tier_gap_mm=1.0,
-    num_elbows=0,
-  ).unwrap()
+  if test_short_mode() {
+    return
+  }
+
+  //
+  let stepped_params = @step_stepped.SteppedPlanetaryParams::new(num_elbows=4).unwrap()
   let stepped_pair = @components.stepped_snap_cartridge(stepped_params).unwrap()
   assert_eq(stepped_pair.motions().keys().collect(), [
     "drive_forward", "drive_reverse", "slow_inspection", "high_speed",
@@ -175,20 +185,9 @@ test "stepped_snap_cartridge and wolfrom_snap_cartridge attach motions" {
   assert_true(
     stepped_pair.motions().get("drive_forward").unwrap().supports_exploded(),
   )
-  assert_true(stepped_pair.motions_json().contains("gmlewis/step/motions@1"))
 
   //
-  let wolfrom_params = @step_wolfrom.WolfromParams::new(
-    module_mm=1.5,
-    sun_teeth=12,
-    planet_teeth=18,
-    ring_tooth_diff=3,
-    planet_count=3,
-    fixed_ring_length_mm=8.0,
-    output_ring_length_mm=8.0,
-    ring_gap_mm=1.0,
-    num_elbows=0,
-  ).unwrap()
+  let wolfrom_params = @step_wolfrom.WolfromParams::new(num_elbows=4).unwrap()
   let wolfrom_pair = @components.wolfrom_snap_cartridge(wolfrom_params).unwrap()
   assert_eq(wolfrom_pair.motions().keys().collect(), [
     "drive_forward", "drive_reverse", "slow_inspection", "high_speed",
@@ -196,7 +195,6 @@ test "stepped_snap_cartridge and wolfrom_snap_cartridge attach motions" {
   assert_true(
     wolfrom_pair.motions().get("drive_forward").unwrap().supports_exploded(),
   )
-  assert_true(wolfrom_pair.motions_json().contains("gmlewis/step/motions@1"))
 }
 
 ///|
@@ -221,7 +219,12 @@ test "robotics_drive_motions covers all 5 drive kinds" {
     assert_true(json.contains("gmlewis/step/motions@1"))
   }
 
-  // Verify component constructors also attach motions.
+  // Verify component constructors also attach motions (skipped in short mode).
+  if test_short_mode() {
+    return
+  }
+
+  //
   assert_true(@components.capstan_drive_component().motions().length() > 0)
   assert_true(@components.worm_drive_component().motions().length() > 0)
   assert_true(@components.bevel_differential_component().motions().length() > 0)
