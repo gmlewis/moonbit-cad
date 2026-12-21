@@ -161,7 +161,13 @@ pub fn nema_frame_dims(String) -> (Double, Double, Double, Double)
 
 pub fn nema_mount_plate_part(name? : String, designation? : String, width_mm? : Double, height_mm? : Double, thickness_mm? : Double, detail? : @common.DetailLevel) -> @gmlewis/cad.Component
 
-pub fn nema_stepper(name? : String, frame_size_mm? : Double, body_length_mm? : Double, boss_diam_mm? : Double, boss_height_mm? : Double, shaft_diam_mm? : Double, shaft_length_mm? : Double, max_effort_nm? : Double, max_vel_rad_s? : Double, detail? : @common.DetailLevel, threads? : @common.ThreadRepresentation, designation? : String, mount_plate? : Bool) -> @gmlewis/cad.Component
+pub fn nema_preset(String) -> NemaPreset?
+
+pub fn nema_preset_names() -> Array[String]
+
+pub fn nema_stepper(name? : String, frame_size_mm? : Double, body_length_mm? : Double, boss_diam_mm? : Double, boss_height_mm? : Double, shaft_diam_mm? : Double, shaft_length_mm? : Double, max_effort_nm? : Double, max_vel_rad_s? : Double, detail? : @common.DetailLevel, threads? : @common.ThreadRepresentation, designation? : String, mount_plate? : Bool, joint_name? : String, voltage_v? : Double, current_rated_a? : Double, current_stall_a? : Double, driver? : String, include_mount_screws? : Bool) -> @gmlewis/cad.Component
+
+pub fn nema_stepper_by_preset(name? : String, preset? : String, detail? : @common.DetailLevel, joint_name? : String, mount_plate? : Bool, include_mount_screws? : Bool) -> @gmlewis/cad.Component
 
 pub fn output_flange_hub(name~ : String, output_shaft_diam_mm~ : Double, hub_diam_mm? : Double, hub_thickness_mm? : Double, bolt_circle_mm? : Double, collar_width_mm? : Double, collar_outer_diam_mm? : Double, collar_between_mm? : Double, tire_mount_bolt_circle_mm? : Double, tire_mount_bolt_count? : Int32, tire_mount_bolt_phase_deg? : Double, tire_mount_bolt_hole_mm? : Double, tire_mount_flush? : Bool, dual_output_bearing? : Bool, detail? : @common.DetailLevel) -> @gmlewis/cad.Component
 
@@ -394,6 +400,26 @@ pub fn MotorizedStageSpec::signed_reduction(Self) -> Double
 pub fn MotorizedStageSpec::stage_kind(Self) -> GearboxStageKind
 pub fn MotorizedStageSpec::stepped_planetary(module_mm? : Double, sun_teeth? : Int32, planet_sun_teeth? : Int32, planet_ring_teeth? : Int32, planet_count? : Int32, tier1_length_mm? : Double, tier2_length_mm? : Double, tier_gap_mm? : Double, num_elbows? : Int32) -> Self
 pub fn MotorizedStageSpec::wolfrom(module_mm? : Double, sun_teeth? : Int32, planet_teeth? : Int32, ring_tooth_diff? : Int32, planet_count? : Int32, fixed_ring_length_mm? : Double, output_ring_length_mm? : Double, ring_gap_mm? : Double, num_elbows? : Int32) -> Self
+
+pub(all) struct NemaPreset {
+  name : String
+  designation : String
+  frame_mm : Double
+  bolt_spacing_mm : Double
+  mounting_hole_diameter_mm : Double
+  pilot_diameter_mm : Double
+  pilot_length_mm : Double
+  shaft_diameter_mm : Double
+  body_length_mm : Double
+  shaft_length_mm : Double
+  torque_rated_nm : Double
+  max_vel_rad_s : Double
+  voltage_v : Double
+  current_rated_a : Double
+  current_stall_a : Double
+  driver : String
+  cost_usd : Double
+}
 
 pub(all) struct PlanetaryGearboxParams {
   gear_module : Double

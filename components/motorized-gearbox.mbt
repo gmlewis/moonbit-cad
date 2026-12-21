@@ -230,7 +230,10 @@ fn mg_tag_bodies(prefix : String, comp : @cad.Component) -> @cad.Component {
 /// Builds the multi-stage motorized gearbox.
 ///
 /// `stages` is ordered from the motor (stage 1) to the output (last stage).
-/// All stage parameters are independent.
+/// All stage parameters are independent. A NEMA preset name (`nema8` through
+/// `nema42`) in `preset` or `motor_source` mounts that stepper on the motor
+/// cap; the first stage scales only when its input bore cannot clear the NEMA
+/// shaft.
 pub fn motorized_gearbox(
   name~ : String = "motorized_gearbox",
   preset~ : String = "5010_360kv",
@@ -277,26 +280,49 @@ pub fn motorized_gearbox(
   if stages.length() < 1 {
     abort("motorized_gearbox needs at least one stage")
   }
-  let is_a12 = motor_source == "a12"
-  let p = if is_a12 {
+  let nema_opt = nema_preset_for_selection(preset, motor_source)
+  let is_nema = nema_opt is Some(_)
+  let nema = match nema_opt {
+    Some(np) => np
+    None => resolve_nema_preset("nema17")
+  }
+  let is_a12 = !is_nema && motor_source == "a12"
+  let p = if is_nema {
+    nema_preset_as_bldc(nema)
+  } else if is_a12 {
     resolve_bldc_preset("a12_8318_100kv")
   } else {
     resolve_bldc_preset(preset)
+  }
+  let effective_stages : Array[MotorizedStageSpec] = []
+  for k in 0..<stages.length() {
+    let spec = stages[k]
+    if is_nema && k == 0 {
+      effective_stages.push(
+        nema_fit_stage_spec(spec, p.shaft_diameter_mm / 2.0 + 0.1, tolerance_mm),
+      )
+    } else {
+      effective_stages.push(spec)
+    }
   }
   let mut eff_frame_bolt_circle = if frame_bolt_circle_mm > 0.0 {
     frame_bolt_circle_mm
   } else if is_a12 {
     114.0
+  } else if is_nema {
+    let nema_corner = nema.bolt_spacing_mm * 0.7071067811865476 +
+      nema.mounting_hole_diameter_mm / 2.0
+    ((nema_corner + 8.0) * 2.0).max(90.0)
   } else {
     90.0
   }
   let mut stage_flush = is_a12
-  for spec in stages {
+  for spec in effective_stages {
     if spec.num_elbows > 0 {
       stage_flush = true
     }
   }
-  let stage_count = stages.length()
+  let stage_count = effective_stages.length()
   let clearance = pgb_carrier_clearance_mm
   let rotor_joint = if joint_name == "" {
     name + "_motor_rotor_joint"
@@ -305,7 +331,15 @@ pub fn motorized_gearbox(
   }
   let out_bearing = resolve_flanged_bearing(output_bearing)
   let output_shaft_diam = out_bearing.bore_mm
-  let mut motor = if is_a12 {
+  let mut motor = if is_nema {
+    nema_stepper_by_preset(
+      name=name + "_motor",
+      preset=nema.name,
+      detail~,
+      joint_name=rotor_joint,
+      include_mount_screws=false,
+    )
+  } else if is_a12 {
     step_a12_motor(name=name + "_motor", joint_name=rotor_joint)
   } else if motor_source == "brushless" {
     step_brushless_motor(
@@ -331,7 +365,7 @@ pub fn motorized_gearbox(
   let infos : Array[MotorizedStage] = []
   let mut z = 0.0
   for k in 0..<stage_count {
-    let spec = stages[k]
+    let spec = effective_stages[k]
     let bearing = resolve_flanged_bearing(spec.planet_bearing)
     let smooth = spec.num_elbows == 0
     let input_shaft_diam = if k == 0 {
@@ -1600,27 +1634,48 @@ pub fn motorized_gearbox(
       "MG-MOTOR-CAP", "Printed motor end cap with motor bolt pattern, motor-bearing clearance bore, casing screws, and frame mounting holes",
       "carbon fiber nylon", "3D print", 12.0,
     )
-    let motor_bolt_radius = p.bolt_circle_mm / 2.0
-    let bearing_bore = bldc_front_bearing_outer(p.name) + 0.2
-    let bolt_clear = 2.0 *
-      (p.bolt_circle_mm / 2.0 - p.mount_hole_mm / 2.0 - 0.5)
-    let motor_cap_bore = if bearing_bore < bolt_clear {
-      bearing_bore
+    let nema_corner_radius = nema.bolt_spacing_mm * 0.7071067811865476
+    let motor_cap_outer_radius = if is_nema {
+      (nema_corner_radius + nema.mounting_hole_diameter_mm / 2.0 + 4.0)
+      .max(eff_frame_bolt_circle / 2.0 + 4.0)
+      .max(flange_outer_radius)
     } else {
-      bolt_clear
+      flange_outer_radius
+    }
+    let motor_cap_bore = if is_nema {
+      nema.pilot_diameter_mm + 0.2
+    } else {
+      let bearing_bore = bldc_front_bearing_outer(p.name) + 0.2
+      let bolt_clear = 2.0 *
+        (p.bolt_circle_mm / 2.0 - p.mount_hole_mm / 2.0 - 0.5)
+      if bearing_bore < bolt_clear {
+        bearing_bore
+      } else {
+        bolt_clear
+      }
     }
     let motor_cap_holes : Array[(Double, Double, Double)] = [
       (0.0, 0.0, motor_cap_bore),
     ]
-    for i in 0..<4 {
-      let theta = 2.0 * @math.PI * i.to_double() / 4.0
-      motor_cap_holes.push(
-        (
-          motor_bolt_radius * @math.cos(theta),
-          motor_bolt_radius * @math.sin(theta),
-          p.mount_hole_mm,
-        ),
-      )
+    if is_nema {
+      let half = nema.bolt_spacing_mm / 2.0
+      let hole_d = nema.mounting_hole_diameter_mm
+      motor_cap_holes.push((half, half, hole_d))
+      motor_cap_holes.push((-half, half, hole_d))
+      motor_cap_holes.push((-half, -half, hole_d))
+      motor_cap_holes.push((half, -half, hole_d))
+    } else {
+      let motor_bolt_radius = p.bolt_circle_mm / 2.0
+      for i in 0..<4 {
+        let theta = 2.0 * @math.PI * i.to_double() / 4.0
+        motor_cap_holes.push(
+          (
+            motor_bolt_radius * @math.cos(theta),
+            motor_bolt_radius * @math.sin(theta),
+            p.mount_hole_mm,
+          ),
+        )
+      }
     }
     for i in 0..<6 {
       let theta = 2.0 * @math.PI * i.to_double() / 6.0
@@ -1642,17 +1697,19 @@ pub fn motorized_gearbox(
         ),
       )
     }
-    let phase_radius = p.diameter_mm * 0.5 + 3.0
-    // Place phase-wire passthrough at 25 deg so it clears motor bolts (0/90 deg),
-    // frame mount bolts (45/135 deg), and casing flange bolts (0/60 deg).
-    let phase_angle = 25.0 * @math.PI / 180.0
-    motor_cap_holes.push(
-      (
-        phase_radius * @math.cos(phase_angle),
-        phase_radius * @math.sin(phase_angle),
-        5.0,
-      ),
-    )
+    if !is_nema {
+      // Place phase-wire passthrough at 25 deg so it clears motor bolts (0/90 deg),
+      // frame mount bolts (45/135 deg), and casing flange bolts (0/60 deg).
+      let phase_radius = p.diameter_mm * 0.5 + 3.0
+      let phase_angle = 25.0 * @math.PI / 180.0
+      motor_cap_holes.push(
+        (
+          phase_radius * @math.cos(phase_angle),
+          phase_radius * @math.sin(phase_angle),
+          5.0,
+        ),
+      )
+    }
     let motor_cap_comp = @cad.Component::new(
         name + "_motor_cap_component",
         description="Printed motor end cap",
@@ -1661,7 +1718,7 @@ pub fn motorized_gearbox(
       .add_body(
         actuator_plate_body(
           name + "_motor_cap",
-          flange_outer_radius * 2.0,
+          motor_cap_outer_radius * 2.0,
           motor_cap_thickness,
           0.0,
           motor_cap_holes,
@@ -1680,6 +1737,43 @@ pub fn motorized_gearbox(
       )
       .add_mate_mm_deg("motor_mount", z=motor_cap_bottom, axis=(0.0, 0.0, -1.0))
       .add_mate_mm_deg("frame_mount", z=motor_cap_bottom, axis=(0.0, 0.0, -1.0))
+    if is_nema {
+      let half = nema.bolt_spacing_mm / 2.0
+      casing = casing
+        .add_mate_mm_deg(
+          "nema_mount",
+          z=motor_cap_bottom,
+          axis=(0.0, 0.0, -1.0),
+        )
+        .add_mate_mm_deg(
+          "nema_mount_hole_0",
+          x=half,
+          y=half,
+          z=motor_cap_bottom,
+          axis=(0.0, 0.0, -1.0),
+        )
+        .add_mate_mm_deg(
+          "nema_mount_hole_1",
+          x=-half,
+          y=half,
+          z=motor_cap_bottom,
+          axis=(0.0, 0.0, -1.0),
+        )
+        .add_mate_mm_deg(
+          "nema_mount_hole_2",
+          x=-half,
+          y=-half,
+          z=motor_cap_bottom,
+          axis=(0.0, 0.0, -1.0),
+        )
+        .add_mate_mm_deg(
+          "nema_mount_hole_3",
+          x=half,
+          y=-half,
+          z=motor_cap_bottom,
+          axis=(0.0, 0.0, -1.0),
+        )
+    }
     for i in 0..<4 {
       let theta = 2.0 * @math.PI * (i.to_double() + 0.5) / 4.0
       casing = casing.add_mate_mm_deg(
@@ -1758,19 +1852,36 @@ pub fn motorized_gearbox(
       )
     }
     // The motor is a purchased solid, so its mounting screws are a schedule.
-    let motor_m4 = p.mount_hole_mm > 3.5
-    let motor_screw_thread = if motor_m4 { "M4" } else { "M3" }
+    let motor_screw_size = if is_nema {
+      mount_screw_size_for_hole(nema.mounting_hole_diameter_mm)
+    } else if p.mount_hole_mm > 3.5 {
+      @step_standards.M4
+    } else {
+      @step_standards.M3
+    }
+    let motor_screw_thread = motor_screw_size.designation()
+    let motor_m4 = motor_screw_thread == "M4"
     let motor_screw_length = standard_shcs_len(motor_cap_thickness + 4.0)
+    let motor_screw_cost = if is_nema {
+      mount_screw_cost_usd(motor_screw_size)
+    } else if motor_m4 {
+      0.50
+    } else {
+      0.35
+    }
     let motor_screw_part = purchased_part(
       "ISO4762-\{motor_screw_thread}x\{fmt_mm(motor_screw_length)}",
       "ISO 4762 socket head cap screw \{motor_screw_thread} x \{fmt_mm(motor_screw_length)} mm",
       "steel",
-      if motor_m4 {
-        0.50
-      } else {
-        0.35
-      },
+      motor_screw_cost,
     )
+    let motor_screw_torque = if is_nema {
+      mount_screw_torque_nm(motor_screw_size)
+    } else if motor_m4 {
+      2.0
+    } else {
+      0.8
+    }
     casing = casing.add_fastener(
       @cad.Fastener::new(
         "motor_mount_screws",
@@ -1779,7 +1890,7 @@ pub fn motorized_gearbox(
         length_mm=motor_screw_length,
         engagement_mm=5.0,
         quantity=4,
-        torque_nm=if motor_m4 { 2.0 } else { 0.8 },
+        torque_nm=motor_screw_torque,
         references=[name + "_motor_cap"],
         part=Some(motor_screw_part),
       ),
@@ -2188,17 +2299,36 @@ pub fn motorized_gearbox(
     )
   }
   let total_reduction = signed_reduction.abs()
-  let output_torque = bldc_rated_torque(p) * total_reduction * efficiency
+  let input_torque = if is_nema {
+    nema.torque_rated_nm
+  } else {
+    bldc_rated_torque(p)
+  }
+  let output_torque = input_torque * total_reduction * efficiency
   let geared_spec = @cad.ActuatorSpec::new(
-    @cad.ActuatorKind::Bldc,
+    if is_nema {
+      @cad.ActuatorKind::Stepper
+    } else {
+      @cad.ActuatorKind::Bldc
+    },
     model="Motorized gearbox (" + stage_type_names.join("+") + ") " + p.name,
     voltage_v=p.voltage_v,
     current_rated_a=p.current_rated_a,
     current_stall_a=p.current_peak_a,
     torque_rated_nm=output_torque,
-    driver=if is_a12 { "moteus C1 / FOC" } else { "VESC / SimpleFOC" },
-    interface="CAN",
-    encoder="rotor magnet read by a rear-mounted moteus C1 (AS5047P); 1:1 with stage-1 input",
+    driver=if is_nema {
+      nema.driver
+    } else if is_a12 {
+      "moteus C1 / FOC"
+    } else {
+      "VESC / SimpleFOC"
+    },
+    interface=if is_nema { "STEP/DIR" } else { "CAN" },
+    encoder=if is_nema {
+      "none (stepper open-loop; optional external encoder)"
+    } else {
+      "rotor magnet read by a rear-mounted moteus C1 (AS5047P); 1:1 with stage-1 input"
+    },
   )
   let mut out = casing
     .with_actuator(geared_spec)
@@ -2241,7 +2371,7 @@ pub fn motorized_gearbox(
       @cad.ControlBinding::new(
         rotor_joint,
         actuator=name + "_motor_stator",
-        channel="can0:1",
+        channel=if is_nema { "step0" } else { "can0:1" },
         gear_ratio=total_reduction,
         soft_lower=Some(-1000.0),
         soft_upper=Some(1000.0),
@@ -2250,5 +2380,5 @@ pub fn motorized_gearbox(
   }
 
   //
-  out.with_motions(motorized_gearbox_motions(stages, name~))
+  out.with_motions(motorized_gearbox_motions(effective_stages, name~))
 }

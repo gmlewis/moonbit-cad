@@ -2,7 +2,8 @@
 /// Actuator & Gearbox Studio — native GPU-rendered interactive designer for
 /// `gmlewis/cad/components::motorized_gearbox` supporting all 6 gearbox
 /// topologies (Planetary, Stepped Planetary, Wolfrom 3K, Cycloidal, Cup
-/// Harmonic, Flat Harmonic) and all 5 BLDC motor presets.
+/// Harmonic, Flat Harmonic), all 5 BLDC motor presets, and the 8 common NEMA
+/// stepper presets (NEMA8 through NEMA42).
 
 ///|
 const ANIM_TIMER_ID : Int64 = 101L
@@ -254,7 +255,11 @@ fn ActuatorState::refresh_recommendations(self : ActuatorState) -> Unit {
         ],
         motor_shaft_radius=match @components.bldc_preset(self.motor_preset) {
           Some(p) => p.shaft_diameter_mm / 2.0
-          None => 2.0
+          None =>
+            match @components.nema_preset(self.motor_preset) {
+              Some(n) => n.shaft_diameter_mm / 2.0
+              None => 2.0
+            }
         },
       )
     None => self.recommendations = []
@@ -2051,22 +2056,46 @@ fn render_view(state : ActuatorState) -> @gpui.Node {
     total_eff = total_eff * s.efficiency()
   }
   let ratio_mag = total_signed_red.abs()
-  let motor = match @components.bldc_preset(state.motor_preset) {
-    Some(m) => m
-    None => @components.bldc_preset("5010_360kv").unwrap()
+  let nema_motor = @components.nema_preset(state.motor_preset)
+  let bldc_motor = match @components.bldc_preset(state.motor_preset) {
+    Some(m) => Some(m)
+    None =>
+      match nema_motor {
+        Some(_) => None
+        None => @components.bldc_preset("5010_360kv")
+      }
   }
-  let no_load_motor_rpm = motor.kv * motor.voltage_v
+  let (no_load_motor_rpm, rated_nm, peak_nm, motor_info) = match
+    (bldc_motor, nema_motor) {
+    (Some(m), _) => {
+      let kt = @components.bldc_torque_constant(m)
+      (
+        m.kv * m.voltage_v,
+        kt * m.current_rated_a * ratio_mag * total_eff,
+        kt * m.current_peak_a * ratio_mag * total_eff,
+        "Ø\{fmt1(m.diameter_mm)}×\{fmt1(m.body_length_mm)} mm · \{fmt1(m.kv)} KV · \{fmt1(m.voltage_v)}V · \{fmt1(m.mass_g)}g · $\{fmt1(m.cost_usd)}",
+      )
+    }
+    (None, Some(n)) => {
+      let rated_nm = n.torque_rated_nm * ratio_mag * total_eff
+      let peak_nm = rated_nm * (n.current_stall_a / n.current_rated_a)
+      (
+        n.max_vel_rad_s * 60.0 / (2.0 * @math.PI),
+        rated_nm,
+        peak_nm,
+        "\{n.designation} \{fmt1(n.frame_mm)}×\{fmt1(n.frame_mm)}×\{fmt1(n.body_length_mm)} mm · Ø\{fmt1(n.shaft_diameter_mm)} shaft · \{fmt1(n.voltage_v)}V \{fmt1(n.current_rated_a)}A · \{n.driver} · $\{fmt1(n.cost_usd)}",
+      )
+    }
+    (None, None) => (0.0, 0.0, 0.0, "")
+  }
   let out_rpm = if ratio_mag > 1.0e-6 {
     no_load_motor_rpm / ratio_mag
   } else {
     0.0
   }
-  let kt = @components.bldc_torque_constant(motor)
-  let rated_nm = kt * motor.current_rated_a * ratio_mag * total_eff
-  let peak_nm = kt * motor.current_peak_a * ratio_mag * total_eff
   let is_pip = state.supports_elbows() && state.num_elbows > 0
 
-  // Motor preset buttons
+  // Motor preset buttons: BLDC row plus two NEMA rows.
   let motor_row = @gpui.div().flex_row().gap(4).w_full()
   let motor_items : Array[(String, String)] = [
     ("5010_360kv", "5010"),
@@ -2089,6 +2118,35 @@ fn render_view(state : ActuatorState) -> @gpui.Node {
       ),
     )
     |> ignore
+  }
+  let nema_row1 = @gpui.div().flex_row().gap(4).w_full()
+  let nema_row2 = @gpui.div().flex_row().gap(4).w_full()
+  let nema_items : Array[(String, String)] = [
+    ("nema8", "NEMA8"),
+    ("nema11", "NEMA11"),
+    ("nema14", "NEMA14"),
+    ("nema17", "NEMA17"),
+    ("nema23", "NEMA23"),
+    ("nema24", "NEMA24"),
+    ("nema34", "NEMA34"),
+    ("nema42", "NEMA42"),
+  ]
+  for i in 0..<nema_items.length() {
+    let (id, label) = nema_items[i]
+    let button = pill_button(
+      label,
+      state.motor_preset == id,
+      fn() {
+        state.motor_preset = id
+        state.status = "Selected NEMA stepper: " + id
+      },
+      grow=true,
+    )
+    if i < 4 {
+      nema_row1.child(button) |> ignore
+    } else {
+      nema_row2.child(button) |> ignore
+    }
   }
 
   // Topology buttons (2 rows of 3)
@@ -2287,13 +2345,10 @@ fn render_view(state : ActuatorState) -> @gpui.Node {
       .w_full()
       .child(section_header("BLDC MOTOR PRESET"))
       .child(motor_row)
-      .child(
-        @gpui.text_view(
-          "Ø\{fmt1(motor.diameter_mm)}×\{fmt1(motor.body_length_mm)} mm · \{fmt1(motor.kv)} KV · \{fmt1(motor.voltage_v)}V · \{fmt1(motor.mass_g)}g · $\{fmt1(motor.cost_usd)}",
-        )
-        .text_size(10)
-        .text_color("#94a3b8"),
-      ),
+      .child(section_header("NEMA STEPPER PRESET"))
+      .child(nema_row1)
+      .child(nema_row2)
+      .child(@gpui.text_view(motor_info).text_size(10).text_color("#94a3b8")),
     )
     .child(
       @gpui.div()
@@ -2598,6 +2653,21 @@ fn main {
           state.kind = @components.GearboxStageKind::FlatHarmonic
         _ => ()
       }
+    } else if args[i] == "--motor" && i + 1 < args.length() {
+      let name = args[i + 1]
+      if @components.bldc_preset(name) is None &&
+        @components.nema_preset(name) is None {
+        abort(
+          "unknown motor preset '" +
+          name +
+          "'; choose a BLDC preset (" +
+          @components.bldc_preset_names().join(", ") +
+          ") or a NEMA preset (" +
+          @components.nema_preset_names().join(", ") +
+          ")",
+        )
+      }
+      state.motor_preset = name
     } else if args[i] == "--angle" && i + 1 < args.length() {
       let parsed = @json.parse(args[i + 1]) catch { _ => @json.Json::null() }
       match parsed {

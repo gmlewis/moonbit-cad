@@ -32,9 +32,13 @@ pub(all) struct GearboxConfig {
   harmonic_module : String
   /// Comma-separated harmonic flexspline cup lengths per stage, in millimeters.
   harmonic_cup_length : String
-  /// BLDC preset name (`5010_360kv`, `5008_335kv`, `5208_180kv`, `5065_270kv`, `6354_190kv`); empty means use the configured motor source.
+  /// Motor preset name: a BLDC preset (`5010_360kv`, `5008_335kv`,
+  /// `5208_180kv`, `5065_270kv`, `6354_190kv`) or a NEMA stepper preset
+  /// (`nema8`, `nema11`, `nema14`, `nema17`, `nema23`, `nema24`, `nema34`,
+  /// `nema42`); empty means use the configured motor source.
   preset : String
-  /// Motor geometry source: `a12` (measured A12 8318 100KV + housing), `preset` (compact preset), or `brushless`.
+  /// Motor geometry source: `a12` (measured A12 8318 100KV + housing),
+  /// `preset` (compact preset), `brushless`, or a NEMA preset name.
   motor_source : String
   /// Comma-separated gear modules per stage, in millimeters.
   modules : String
@@ -502,21 +506,25 @@ async fn build_gearbox_component_with_cache(
       spec=@cad.JointSpec::merge_rigid(angle_deg=mount_spec.bolt_hole_phase_deg),
     )
   }
-  let board_path = "components/vendor/20240305-moteus-c1-r1_2.step"
-  let board_text = @fs.read_file(board_path).text() catch {
-    _ =>
-      report_failure(json_errors_flag(), EXIT_FAILURE, "input_read_failed", [
-        "cannot read " + board_path,
-      ])
+  let nema_selected = @components.nema_preset(preset) is Some(_) ||
+    @components.nema_preset(motor_source) is Some(_)
+  if !nema_selected {
+    let board_path = "components/vendor/20240305-moteus-c1-r1_2.step"
+    let board_text = @fs.read_file(board_path).text() catch {
+      _ =>
+        report_failure(json_errors_flag(), EXIT_FAILURE, "input_read_failed", [
+          "cannot read " + board_path,
+        ])
+    }
+    assembly = assembly.attach_to(
+      config.gearbox_name + "_motor_stator",
+      "rotor_sensor_merge",
+      parent_mate="encoder_mount",
+      @components.moteus_c1_board(board_text, name="moteus"),
+      child_mate="mount",
+      spec=@cad.JointSpec::merge_rigid(),
+    )
   }
-  assembly = assembly.attach_to(
-    config.gearbox_name + "_motor_stator",
-    "rotor_sensor_merge",
-    parent_mate="encoder_mount",
-    @components.moteus_c1_board(board_text, name="moteus"),
-    child_mate="mount",
-    spec=@cad.JointSpec::merge_rigid(),
-  )
   let links_text = @fs.read_file(config.links_path).text() catch { _ => "" }
 
   //
@@ -560,7 +568,7 @@ pub async fn run_gearbox_cli(defaults : GearboxConfig) -> Unit {
       help="Comma-separated harmonic flexspline cup lengths in mm per stage (default \{defaults.harmonic_cup_length})",
     ),
     "preset": @cli.opt_string(
-      help="BLDC preset: 5010_360kv, 5008_335kv, 5208_180kv, 5065_270kv, 6354_190kv",
+      help="Motor preset: 5010_360kv, 5008_335kv, 5208_180kv, 5065_270kv, 6354_190kv, or nema8, nema11, nema14, nema17, nema23, nema24, nema34, nema42",
     ),
     "module": @cli.opt_string(
       help="Comma-separated gear modules per stage (default \{defaults.modules})",
@@ -631,7 +639,7 @@ pub async fn run_gearbox_cli(defaults : GearboxConfig) -> Unit {
     ),
     "noShroud": @cli.flag(help="Omit the protective rear shroud over moteus C1"),
     "motorSource": @cli.opt_string(
-      help="Motor geometry: a12 (measured A12 8318 100KV + housing), preset (compact), or brushless; default \{defaults.motor_source}",
+      help="Motor geometry: a12 (measured A12 8318 100KV + housing), preset (compact), brushless, or a NEMA preset (nema8..nema42); default \{defaults.motor_source}",
     ),
     "motorDeg": @cli.opt_double(
       defaults.motor_deg,

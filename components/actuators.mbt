@@ -10,47 +10,93 @@
 /// Builds a NEMA stepper motor from the Tier-1 envelope: a square body with
 /// four mounting holes, a front pilot boss, and a rotor shaft.
 ///
-/// `designation` selects a standard frame (NEMA17/NEMA23); the explicit
-/// dimensions build a non-standard envelope under the same interface.
+/// `designation` selects a standard frame (NEMA8, NEMA11, NEMA14, NEMA17,
+/// NEMA23, NEMA24, NEMA34, or NEMA42); the explicit dimensions build a
+/// non-standard envelope under the same interface. The stator exposes a
+/// front `mount` mate at the motor face for bolting into a gearbox or plate.
 pub fn nema_stepper(
   name~ : String = "nema17",
   frame_size_mm~ : Double = 42.3,
   body_length_mm~ : Double = 40.0,
-  boss_diam_mm~ : Double = 22.0,
-  boss_height_mm~ : Double = 2.0,
-  shaft_diam_mm~ : Double = 5.0,
-  shaft_length_mm~ : Double = 24.0,
+  boss_diam_mm~ : Double = 0.0,
+  boss_height_mm~ : Double = 0.0,
+  shaft_diam_mm~ : Double = 0.0,
+  shaft_length_mm~ : Double = 0.0,
   max_effort_nm~ : Double = 0.45,
   max_vel_rad_s~ : Double = 30.0,
   detail~ : @step_common.DetailLevel = @step_common.DetailLevel::Simplified,
   threads? : @step_common.ThreadRepresentation,
   designation~ : String = "",
   mount_plate~ : Bool = false,
+  joint_name~ : String = "",
+  voltage_v~ : Double = 24.0,
+  current_rated_a~ : Double = 1.5,
+  current_stall_a~ : Double = 1.9,
+  driver~ : String = "A4988",
+  include_mount_screws~ : Bool = true,
 ) -> @cad.Component {
   let _ = threads
   let frame = if designation != "" {
     expect_step("NEMA frame", @step_motors.nema_frame(designation))
   } else {
+    let default_boss_diam = if boss_diam_mm > 0.0 { boss_diam_mm } else { 22.0 }
+    let default_boss_height = if boss_height_mm > 0.0 {
+      boss_height_mm
+    } else {
+      2.0
+    }
+    let default_shaft_diam = if shaft_diam_mm > 0.0 {
+      shaft_diam_mm
+    } else {
+      5.0
+    }
+    let default_shaft_len = if shaft_length_mm > 0.0 {
+      shaft_length_mm
+    } else {
+      24.0
+    }
+
+    //
     {
       designation: "NEMA-\{frame_size_mm}",
       frame_mm: frame_size_mm,
       bolt_spacing_mm: frame_size_mm * 0.73,
       mounting_hole_diameter_mm: 3.384,
-      pilot_diameter_mm: boss_diam_mm,
-      pilot_length_mm: boss_height_mm,
-      shaft_diameter_mm: shaft_diam_mm,
-      default_shaft_length_mm: shaft_length_mm,
+      pilot_diameter_mm: default_boss_diam,
+      pilot_length_mm: default_boss_height,
+      shaft_diameter_mm: default_shaft_diam,
+      default_shaft_length_mm: default_shaft_len,
     }
+  }
+  let resolved_boss_diam = if boss_diam_mm > 0.0 {
+    boss_diam_mm
+  } else {
+    frame.pilot_diameter_mm
+  }
+  let resolved_boss_height = if boss_height_mm > 0.0 {
+    boss_height_mm
+  } else {
+    frame.pilot_length_mm
+  }
+  let resolved_shaft_diam = if shaft_diam_mm > 0.0 {
+    shaft_diam_mm
+  } else {
+    frame.shaft_diameter_mm
+  }
+  let resolved_shaft_length = if shaft_length_mm > 0.0 {
+    shaft_length_mm
+  } else {
+    frame.default_shaft_length_mm
   }
   let step_comp = expect_step(
     "NEMA stepper motor",
     @step_motors.nema_stepper_motor(
       frame,
       body_length_mm,
-      shaft_length_mm~,
-      shaft_diameter_mm=shaft_diam_mm,
-      pilot_diameter_mm=boss_diam_mm,
-      pilot_length_mm=boss_height_mm,
+      shaft_length_mm=resolved_shaft_length,
+      shaft_diameter_mm=resolved_shaft_diam,
+      pilot_diameter_mm=resolved_boss_diam,
+      pilot_length_mm=resolved_boss_height,
       detail~,
     ),
   )
@@ -79,8 +125,9 @@ pub fn nema_stepper(
   stator = stator
     .add_bodies(pilot.bodies)
     .add_mate_mm_deg("face_mount", z=body_length_mm)
+    .add_mate_mm_deg("mount", z=body_length_mm, axis=(0.0, 0.0, -1.0))
     .add_mate_mm_deg("rear_mount")
-    .add_mate_mm_deg("shaft_base", z=body_length_mm + boss_height_mm)
+    .add_mate_mm_deg("shaft_base", z=body_length_mm + resolved_boss_height)
   let half_spacing = frame.bolt_spacing_mm / 2.0
   for i in 0..<4 {
     let sx = if i == 0 || i == 3 { half_spacing } else { -half_spacing }
@@ -96,25 +143,25 @@ pub fn nema_stepper(
     let keyed = expect_step(
       "keyed shaft",
       @step_motion.keyed_shaft(
-        shaft_diam_mm,
-        shaft_length_mm,
-        shaft_diam_mm * 0.3,
-        shaft_diam_mm * 0.15,
+        resolved_shaft_diam,
+        resolved_shaft_length,
+        resolved_shaft_diam * 0.3,
+        resolved_shaft_diam * 0.15,
         segments=@step_common.DetailPolicy::for_level(detail).circle_segments,
       ),
     )
     @cad.Component::new(rotor_name, description="NEMA stepper rotor")
-    .with_param("shaft_diam_mm", shaft_diam_mm.to_string())
-    .with_param("shaft_length_mm", shaft_length_mm.to_string())
+    .with_param("shaft_diam_mm", resolved_shaft_diam.to_string())
+    .with_param("shaft_length_mm", resolved_shaft_length.to_string())
     .add_bodies(
       @cad.BodyPart::from_step_component(
         keyed,
         density=@urdf.Density::steel_mild(),
-        z_mm=-shaft_length_mm / 2.0,
+        z_mm=-resolved_shaft_length / 2.0,
       ),
     )
-    .add_mate_mm_deg("base", z=-shaft_length_mm / 2.0)
-    .add_mate_mm_deg("shaft_tip", z=shaft_length_mm / 2.0)
+    .add_mate_mm_deg("base", z=-resolved_shaft_length / 2.0)
+    .add_mate_mm_deg("shaft_tip", z=resolved_shaft_length / 2.0)
   } else {
     let shaft = @cad.Component::from_step_layer(
       rotor_name,
@@ -125,12 +172,12 @@ pub fn nema_stepper(
     )
     let centered = shaft.bodies.map(fn(body) {
       body.transform_by(
-        @cad.urdf_transform_from_mm_deg(z_mm=-shaft_length_mm / 2.0),
+        @cad.urdf_transform_from_mm_deg(z_mm=-resolved_shaft_length / 2.0),
       )
     })
     { ..shaft, bodies: centered, }
-    .add_mate_mm_deg("base", z=-shaft_length_mm / 2.0)
-    .add_mate_mm_deg("shaft_tip", z=shaft_length_mm / 2.0)
+    .add_mate_mm_deg("base", z=-resolved_shaft_length / 2.0)
+    .add_mate_mm_deg("shaft_tip", z=resolved_shaft_length / 2.0)
   }
   if mount_plate {
     let plate = if designation != "" {
@@ -151,88 +198,125 @@ pub fn nema_stepper(
         detail~,
       )
     }
+    let plate_mate = if designation != "" { "mounting-face" } else { "origin" }
     stator = stator.attach(
       "mount_plate_merge",
       parent_mate="face_mount",
       plate,
-      child_mate="origin",
+      child_mate=plate_mate,
       spec=@cad.JointSpec::merge_rigid(),
     )
   }
   let spec = @cad.ActuatorSpec::new(
     @cad.ActuatorKind::Stepper,
     model="NEMA " + frame.designation,
-    voltage_v=24.0,
-    current_rated_a=1.5,
-    current_stall_a=1.9,
+    voltage_v~,
+    current_rated_a~,
+    current_stall_a~,
     torque_rated_nm=max_effort_nm,
-    driver="A4988",
+    driver~,
     interface="STEP/DIR",
     encoder="none",
   )
-  let m4_mount = frame.mounting_hole_diameter_mm > 3.5
-  let mount_thread = if m4_mount { "M4" } else { "M3" }
-  let mount_length = if m4_mount { 12.0 } else { 10.0 }
+  let mount_size = mount_screw_size_for_hole(frame.mounting_hole_diameter_mm)
+  let mount_thread = mount_size.designation()
+  let mount_length = mount_screw_length_for_size(mount_size)
+  let mount_torque_nm = mount_screw_torque_nm(mount_size)
+  let mount_part_number = "ISO4762-\{mount_thread}x\{mount_length.to_int()}"
   let mount_part = purchased_part(
-    if m4_mount {
-      "ISO4762-M4x12"
-    } else {
-      "ISO4762-M3x10"
-    },
-    if m4_mount {
-      "ISO 4762 socket head cap screw M4 x 12 mm"
-    } else {
-      "ISO 4762 socket head cap screw M3 x 10 mm"
-    },
+    mount_part_number,
+    "ISO 4762 socket head cap screw \{mount_thread} x \{mount_length.to_int()} mm",
     "steel",
-    if m4_mount {
-      0.50
-    } else {
-      0.35
-    },
+    mount_screw_cost_usd(mount_size),
   )
+  let shaft_joint = if joint_name == "" {
+    name + "_shaft_joint"
+  } else {
+    joint_name
+  }
 
   //
-  stator
-  .with_actuator(spec)
-  .add_port(@cad.Port::new("power", @cad.PortKind::Power, spec="24 V, 1.5 A"))
-  .add_port(
-    @cad.Port::new("step_dir", @cad.PortKind::Signal, spec="TTL STEP/DIR"),
-  )
-  .add_port(@cad.Port::new("enable", @cad.PortKind::Signal, spec="TTL"))
-  .add_port(@cad.Port::new("ground", @cad.PortKind::Ground, spec="0 V"))
-  .attach(
-    "\{name}_shaft_joint",
-    parent_mate="shaft_base",
-    rotor,
-    child_mate="base",
-    spec=@cad.JointSpec::continuous(
-      limit=Some(
-        @urdf.JointLimit::new(effort=max_effort_nm, velocity=max_vel_rad_s),
+  let mut out = stator
+    .with_actuator(spec)
+    .add_port(
+      @cad.Port::new(
+        "power",
+        @cad.PortKind::Power,
+        spec=voltage_v.to_string() + " V, " + current_rated_a.to_string() + " A",
       ),
-      dynamics=Some(@urdf.JointDynamics::new(damping=0.02, friction=0.01)),
-      transmission_reduction=Some(1.0),
-    ),
-    bom_external=false,
-  )
-  .add_fastener(
-    @cad.Fastener::new(
-      "motor_mount_screws",
-      @cad.FastenerKind::Screw,
-      thread=mount_thread,
-      length_mm=mount_length,
-      engagement_mm=4.0,
-      quantity=4,
-      torque_nm=if m4_mount { 2.0 } else { 0.8 },
-      references=[stator_name],
-      part=Some(mount_part),
-    ),
-  )
-  .with_part(part)
+    )
+    .add_port(
+      @cad.Port::new("step_dir", @cad.PortKind::Signal, spec="TTL STEP/DIR"),
+    )
+    .add_port(@cad.Port::new("enable", @cad.PortKind::Signal, spec="TTL"))
+    .add_port(@cad.Port::new("ground", @cad.PortKind::Ground, spec="0 V"))
+    .attach(
+      shaft_joint,
+      parent_mate="shaft_base",
+      rotor,
+      child_mate="base",
+      spec=@cad.JointSpec::continuous(
+        limit=Some(
+          @urdf.JointLimit::new(effort=max_effort_nm, velocity=max_vel_rad_s),
+        ),
+        dynamics=Some(@urdf.JointDynamics::new(damping=0.02, friction=0.01)),
+        transmission_reduction=Some(1.0),
+      ),
+      bom_external=false,
+    )
+  if include_mount_screws {
+    out = out.add_fastener(
+      @cad.Fastener::new(
+        "motor_mount_screws",
+        @cad.FastenerKind::Screw,
+        thread=mount_thread,
+        length_mm=mount_length,
+        engagement_mm=4.0,
+        quantity=4,
+        torque_nm=mount_torque_nm,
+        references=[stator_name],
+        part=Some(mount_part),
+      ),
+    )
+  }
+  out.with_part(part)
 }
 
 ///|
-/// shaft_diameter_mm)` for a NEMA frame designation.
+/// nema_stepper_by_preset builds a NEMA stepper from a typical preset name
+/// such as "nema8", "nema17", or "nema42".
+pub fn nema_stepper_by_preset(
+  name~ : String = "nema_motor",
+  preset~ : String = "nema17",
+  detail~ : @step_common.DetailLevel = @step_common.DetailLevel::Simplified,
+  joint_name~ : String = "",
+  mount_plate~ : Bool = false,
+  include_mount_screws~ : Bool = false,
+) -> @cad.Component {
+  let np = resolve_nema_preset(preset)
+
+  //
+  nema_stepper(
+    name~,
+    designation=np.designation,
+    body_length_mm=np.body_length_mm,
+    shaft_length_mm=np.shaft_length_mm,
+    max_effort_nm=np.torque_rated_nm,
+    max_vel_rad_s=np.max_vel_rad_s,
+    detail~,
+    joint_name~,
+    mount_plate~,
+    voltage_v=np.voltage_v,
+    current_rated_a=np.current_rated_a,
+    current_stall_a=np.current_stall_a,
+    driver=np.driver,
+    include_mount_screws~,
+  )
+}
+
+///|
+/// nema_frame_dims returns `(pilot_diameter_mm, bolt_spacing_mm,
+/// mounting_hole_diameter_mm, shaft_diameter_mm)` for a NEMA frame designation.
 pub fn nema_frame_dims(
   designation : String,
 ) -> (Double, Double, Double, Double) {
@@ -1722,6 +1806,11 @@ pub fn step_a12_motor(
 /// `stages = 1` gives a ~5:1–9:1 reduction; `stages = 2` compounds it to
 /// ~16:1–25:1. The motor rotor is the command input and the sun mimics it, so
 /// one continuous joint drives the whole train.
+///
+/// A NEMA preset name (`nema8` through `nema42`) in `preset` or `motor_source`
+/// mounts that stepper on the motor plate with its square bolt pattern and
+/// pilot bore; the first stage module grows only when needed to clear the
+/// NEMA shaft.
 pub fn planetary_bldc_actuator(
   name~ : String = "bldc_actuator",
   preset~ : String = "5010_360kv",
@@ -1750,9 +1839,20 @@ pub fn planetary_bldc_actuator(
   // such as the moteus C1.
   // `motor_source` selects the motor geometry: "preset" uses the compact
   // `low_kv_bldc_motor`; "brushless" uses the measured Tier-1
-  // `step_brushless_motor` envelope.
-  let p = resolve_bldc_preset(preset)
-  let is_a12 = p.name == "A12-8318-100KV" || motor_source == "a12"
+  // `step_brushless_motor` envelope. A NEMA frame preset (e.g. "nema17"
+  // or "NEMA17") in `preset` or `motor_source` selects that stepper motor.
+  let nema_opt = nema_preset_for_selection(preset, motor_source)
+  let is_nema = nema_opt is Some(_)
+  let nema = match nema_opt {
+    Some(np) => np
+    None => resolve_nema_preset("nema17")
+  }
+  let p = if is_nema {
+    nema_preset_as_bldc(nema)
+  } else {
+    resolve_bldc_preset(preset)
+  }
+  let is_a12 = !is_nema && (p.name == "A12-8318-100KV" || motor_source == "a12")
   let p = if is_a12 { resolve_bldc_preset("a12_8318_100kv") } else { p }
   let stage_count = if stages < 1 { 1 } else if stages > 2 { 2 } else { stages }
   // Only an explicit spur request uses exact line/arc gears. The default
@@ -1764,7 +1864,15 @@ pub fn planetary_bldc_actuator(
   } else {
     joint_name
   }
-  let motor = if is_a12 {
+  let motor = if is_nema {
+    nema_stepper_by_preset(
+      name=name + "_motor",
+      preset=nema.name,
+      detail~,
+      joint_name=rotor_joint,
+      include_mount_screws=false,
+    )
+  } else if is_a12 {
     step_a12_motor(name=name + "_motor", joint_name=rotor_joint)
   } else if motor_source == "brushless" {
     step_brushless_motor(
@@ -1794,10 +1902,20 @@ pub fn planetary_bldc_actuator(
   let tolerance = @step_common.DEFAULT_GEAR_TOLERANCE_MM
   let pa_deg = 20.0
   let deg = @math.PI / 180.0
-  let ring_outer = module_mm *
+  let stage1_sun_bore = if is_a12 {
+    3.5
+  } else {
+    p.shaft_diameter_mm / 2.0 + 0.1
+  }
+  let effective_module_mm = if is_nema {
+    module_mm.max(nema_min_planetary_module(stage1_sun_bore, sun_teeth, 1.5))
+  } else {
+    module_mm
+  }
+  let ring_outer = effective_module_mm *
     (sun_teeth.to_double() + 2.0 * planet_teeth.to_double()) /
     2.0 +
-    module_mm +
+    effective_module_mm +
     center_delta +
     tolerance / @math.sin(pa_deg * deg) +
     gear_outer_thickness
@@ -1844,18 +1962,14 @@ pub fn planetary_bldc_actuator(
   } else {
     final_shaft_len
   }
-  let stage1_sun_bore = if is_a12 {
-    3.5
-  } else {
-    p.shaft_diameter_mm / 2.0 + 0.1
-  }
   let stage1_sun_hole_type = if is_a12 { "Hexagonal" } else { "" }
   let coupling_shaft_diam = 8.0
   let coupling_bore = coupling_shaft_diam / 2.0 + 0.1
   // A 688 bearing (8 x 16 x 5) needs a planet root radius above about 9.5 mm
   // so at least 1.5 mm of printed material remains around the bore. Smaller
   // planet gears fall back to a plain 4 mm bore on a 3.8 mm pin.
-  let planet_root = module_mm * (planet_teeth.to_double() / 2.0 - 1.25)
+  let planet_root = effective_module_mm *
+    (planet_teeth.to_double() / 2.0 - 1.25)
   let use_planet_bearing = planet_root > 9.5
   let planet_bore_radius = if use_planet_bearing { 8.0 } else { 2.0 }
   let planet_pin_diam = if use_planet_bearing { 8.0 } else { 3.8 }
@@ -1863,7 +1977,7 @@ pub fn planetary_bldc_actuator(
   let mut first = pgb_build(
     name + "_stage1",
     {
-      gear_module: module_mm,
+      gear_module: effective_module_mm,
       gear_length_mm,
       helix_angle_deg: 30.0,
       sun_teeth,
@@ -1969,26 +2083,48 @@ pub fn planetary_bldc_actuator(
     "carbon fiber nylon", "3D print", 4.0,
   )
   let motor_bolt_radius = p.bolt_circle_mm / 2.0
-  let plate_holes : Array[(Double, Double, Double)] = []
-  // Size the plate bore to the motor's own front bearing, but never so large
-  // that it breaks into the motor mounting holes.
-  let bearing_bore = bldc_front_bearing_outer(p.name) + 0.2
-  let bolt_clear = 2.0 * (p.bolt_circle_mm / 2.0 - p.mount_hole_mm / 2.0 - 0.5)
-  let plate_bore = if bearing_bore < bolt_clear {
-    bearing_bore
+  let nema_corner_radius = nema.bolt_spacing_mm * 0.7071067811865476
+  let motor_plate_radius = if is_nema {
+    (nema_corner_radius + nema.mounting_hole_diameter_mm / 2.0 + 4.0).max(
+      barrel_outer,
+    )
   } else {
-    bolt_clear
+    barrel_outer
+  }
+  let plate_holes : Array[(Double, Double, Double)] = []
+  // Size the plate bore to the motor's own front bearing (or NEMA pilot),
+  // but never so large that it breaks into the motor mounting holes.
+  let plate_bore = if is_nema {
+    nema.pilot_diameter_mm + 0.2
+  } else {
+    let bearing_bore = bldc_front_bearing_outer(p.name) + 0.2
+    let bolt_clear = 2.0 *
+      (p.bolt_circle_mm / 2.0 - p.mount_hole_mm / 2.0 - 0.5)
+    if bearing_bore < bolt_clear {
+      bearing_bore
+    } else {
+      bolt_clear
+    }
   }
   plate_holes.push((0.0, 0.0, plate_bore))
-  for i in 0..<4 {
-    let theta = 2.0 * @math.PI * i.to_double() / 4.0
-    plate_holes.push(
-      (
-        motor_bolt_radius * @math.cos(theta),
-        motor_bolt_radius * @math.sin(theta),
-        p.mount_hole_mm,
-      ),
-    )
+  if is_nema {
+    let half = nema.bolt_spacing_mm / 2.0
+    let hole_d = nema.mounting_hole_diameter_mm
+    plate_holes.push((half, half, hole_d))
+    plate_holes.push((-half, half, hole_d))
+    plate_holes.push((-half, -half, hole_d))
+    plate_holes.push((half, -half, hole_d))
+  } else {
+    for i in 0..<4 {
+      let theta = 2.0 * @math.PI * i.to_double() / 4.0
+      plate_holes.push(
+        (
+          motor_bolt_radius * @math.cos(theta),
+          motor_bolt_radius * @math.sin(theta),
+          p.mount_hole_mm,
+        ),
+      )
+    }
   }
   for i in 0..<4 {
     let theta = 2.0 * @math.PI * i.to_double() / 4.0
@@ -2000,21 +2136,23 @@ pub fn planetary_bldc_actuator(
       ),
     )
   }
-  // Motor phase-wire pass-through, outside the motor bell but inside the
-  // plate rim and clear of the housing-screw holes (which sit on the axes).
-  let phase_radius = if is_a12 {
-    barrel_outer - housing_wall - 2.0
-  } else {
-    p.diameter_mm * 0.5 + 3.0
+  if !is_nema {
+    // Motor phase-wire pass-through, outside the motor bell but inside the
+    // plate rim and clear of the housing-screw holes (which sit on the axes).
+    let phase_radius = if is_a12 {
+      barrel_outer - housing_wall - 2.0
+    } else {
+      p.diameter_mm * 0.5 + 3.0
+    }
+    let phase_angle = @math.PI / 4.0
+    plate_holes.push(
+      (
+        phase_radius * @math.cos(phase_angle),
+        phase_radius * @math.sin(phase_angle),
+        5.0,
+      ),
+    )
   }
-  let phase_angle = @math.PI / 4.0
-  plate_holes.push(
-    (
-      phase_radius * @math.cos(phase_angle),
-      phase_radius * @math.sin(phase_angle),
-      5.0,
-    ),
-  )
   // Four M3 heat-set insert holes (4.4 mm dia) at (+/-16, +/-16) mm on the
   // rear motor plate for mounting the rear moteus C1 controller standoffs.
   if is_a12 {
@@ -2388,7 +2526,7 @@ pub fn planetary_bldc_actuator(
     )
     .with_param("preset", p.name)
     .with_param("stages", stage_count.to_string())
-    .with_param("module_mm", module_mm.to_string())
+    .with_param("module_mm", effective_module_mm.to_string())
     .with_param("gear_type", gear_type)
     .with_param("planet_bearing", planet_bearing)
     .with_param("planet_pin_diam_mm", planet_pin_diam.to_string())
@@ -2402,7 +2540,7 @@ pub fn planetary_bldc_actuator(
   housing = housing.add_body(
     actuator_plate_body(
       name + "_motor_plate",
-      barrel_outer * 2.0,
+      motor_plate_radius * 2.0,
       motor_plate_mm,
       plate_bottom_z,
       plate_holes,
@@ -2540,14 +2678,35 @@ pub fn planetary_bldc_actuator(
   // Motor and cover bolt mates.
   for i in 0..<4 {
     let theta = 2.0 * @math.PI * i.to_double() / 4.0
-    housing = housing
-      .add_mate_mm_deg(
+    if is_nema {
+      let half = nema.bolt_spacing_mm / 2.0
+      let hx = if i == 0 || i == 3 { half } else { -half }
+      let hy = if i == 1 || i == 3 { half } else { -half }
+      housing = housing
+        .add_mate_mm_deg(
+          "motor_bolt_\{i}",
+          x=hx,
+          y=hy,
+          z=motor_mount_z,
+          axis=(0.0, 0.0, -1.0),
+        )
+        .add_mate_mm_deg(
+          "nema_mount_hole_\{i}",
+          x=hx,
+          y=hy,
+          z=motor_mount_z,
+          axis=(0.0, 0.0, -1.0),
+        )
+    } else {
+      housing = housing.add_mate_mm_deg(
         "motor_bolt_\{i}",
         x=motor_bolt_radius * @math.cos(theta),
         y=motor_bolt_radius * @math.sin(theta),
         z=motor_mount_z,
         axis=(0.0, 0.0, -1.0),
       )
+    }
+    housing = housing
       .add_mate_mm_deg(
         "housing_bolt_\{i}",
         x=rear_bolt_circle / 2.0 * @math.cos(theta),
@@ -2561,6 +2720,13 @@ pub fn planetary_bldc_actuator(
         y=bolt_circle / 2.0 * @math.sin(theta),
         z=housing_top + cover_plate_mm,
       )
+  }
+  if is_nema {
+    housing = housing.add_mate_mm_deg(
+      "nema_mount",
+      z=motor_mount_z,
+      axis=(0.0, 0.0, -1.0),
+    )
   }
   let sensor_bolt_x = 10.0
   let sensor_bolt_y = 7.5
@@ -2633,18 +2799,41 @@ pub fn planetary_bldc_actuator(
   // not add a second bearing there. The motor mounting screws pass through the
   // plate's real bolt holes into the purchased motor; they are a fastener
   // schedule rather than solids through the motor's envelope.
+  let motor_mount_size = if is_nema {
+    mount_screw_size_for_hole(nema.mounting_hole_diameter_mm)
+  } else {
+    @step_standards.M3
+  }
+  let motor_mount_thread = motor_mount_size.designation()
+  let motor_mount_length = if is_nema {
+    mount_screw_length_for_size(motor_mount_size)
+  } else {
+    12.0
+  }
+  let motor_screw_cost = if is_nema {
+    mount_screw_cost_usd(motor_mount_size)
+  } else {
+    0.35
+  }
   let motor_screw_part = purchased_part(
-    "ISO4762-M3x12", "ISO 4762 socket head cap screw M3 x 12 mm", "steel", 0.35,
+    "ISO4762-\{motor_mount_thread}x\{motor_mount_length.to_int()}",
+    "ISO 4762 socket head cap screw \{motor_mount_thread} x \{motor_mount_length.to_int()} mm",
+    "steel",
+    motor_screw_cost,
   )
   housing = housing.add_fastener(
     @cad.Fastener::new(
       "motor_mount_screws",
       @cad.FastenerKind::Screw,
-      thread="M3",
-      length_mm=12.0,
+      thread=motor_mount_thread,
+      length_mm=motor_mount_length,
       engagement_mm=5.0,
       quantity=4,
-      torque_nm=0.8,
+      torque_nm=if is_nema {
+        mount_screw_torque_nm(motor_mount_size)
+      } else {
+        0.8
+      },
       references=[name + "_motor_plate"],
       part=Some(motor_screw_part),
     ),
@@ -2927,7 +3116,7 @@ pub fn planetary_bldc_actuator(
       sun_clamp_hub(
         name + "_sun_hub",
         p.shaft_diameter_mm + 0.2,
-        12.0,
+        (p.shaft_diameter_mm + 6.0).max(12.0),
         4.5,
         detail,
       ),
@@ -2941,7 +3130,7 @@ pub fn planetary_bldc_actuator(
     let mut second = pgb_build(
       name + "_stage2",
       {
-        gear_module: module_mm,
+        gear_module: effective_module_mm,
         gear_length_mm,
         helix_angle_deg: 30.0,
         sun_teeth,
@@ -3110,17 +3299,38 @@ pub fn planetary_bldc_actuator(
   }
   let reduction = planetary_reduction(sun_teeth, planet_teeth, stage_count)
   let efficiency = if stage_count >= 2 { 0.80 } else { 0.90 }
-  let output_torque = bldc_rated_torque(p) * reduction * efficiency
+  let input_torque = if is_nema {
+    nema.torque_rated_nm
+  } else {
+    bldc_rated_torque(p)
+  }
+  let output_torque = input_torque * reduction * efficiency
   let geared_spec = @cad.ActuatorSpec::new(
-    @cad.ActuatorKind::Bldc,
-    model="Planetary BLDC " + p.name,
+    if is_nema {
+      @cad.ActuatorKind::Stepper
+    } else {
+      @cad.ActuatorKind::Bldc
+    },
+    model=if is_nema {
+      "Planetary stepper " + p.name
+    } else {
+      "Planetary BLDC " + p.name
+    },
     voltage_v=p.voltage_v,
     current_rated_a=p.current_rated_a,
     current_stall_a=p.current_peak_a,
     torque_rated_nm=output_torque,
-    driver=if is_a12 { "moteus C1 / FOC" } else { "VESC / SimpleFOC" },
-    interface="CAN",
-    encoder=if output_encoder {
+    driver=if is_nema {
+      nema.driver
+    } else if is_a12 {
+      "moteus C1 / FOC"
+    } else {
+      "VESC / SimpleFOC"
+    },
+    interface=if is_nema { "STEP/DIR" } else { "CAN" },
+    encoder=if is_nema {
+      "none (stepper open-loop; optional external encoder)"
+    } else if output_encoder {
       "AS5047P output + rotor encoder"
     } else {
       "rotor encoder (AS5600-class)"
@@ -3150,7 +3360,7 @@ pub fn planetary_bldc_actuator(
       @cad.ControlBinding::new(
         rotor_joint,
         actuator=name + "_motor_stator",
-        channel="can0:1",
+        channel=if is_nema { "step0" } else { "can0:1" },
         gear_ratio=reduction,
         soft_lower=Some(-1000.0),
         soft_upper=Some(1000.0),
@@ -3166,7 +3376,7 @@ pub fn planetary_bldc_actuator(
     planetary_bldc_actuator_motions(
       name~,
       stages=stage_count,
-      module_mm~,
+      module_mm=effective_module_mm,
       sun_teeth~,
       planet_teeth~,
       planet_count~,
@@ -3233,12 +3443,28 @@ pub fn planetary_actuator_cartridge(
   num_elbows~ : Int32 = 4,
   detail~ : @step_common.DetailLevel = @step_common.DetailLevel::Detailed,
 ) -> @cad.Component {
-  let p = resolve_bldc_preset(preset)
-  let planet_root = module_mm * (planet_teeth.to_double() / 2.0 - 1.25)
+  let nema_opt = nema_preset(preset)
+  let is_nema = nema_opt is Some(_)
+  let p = match nema_opt {
+    Some(np) => nema_preset_as_bldc(np)
+    None => resolve_bldc_preset(preset)
+  }
+  let sun_bore_radius = if p.name == "A12-8318-100KV" {
+    3.5
+  } else {
+    p.shaft_diameter_mm / 2.0 + 0.1
+  }
+  let effective_module_mm = if is_nema {
+    module_mm.max(nema_min_planetary_module(sun_bore_radius, sun_teeth, 1.5))
+  } else {
+    module_mm
+  }
+  let planet_root = effective_module_mm *
+    (planet_teeth.to_double() / 2.0 - 1.25)
   let use_planet_bearing = planet_root > 9.5
   let planet_bore_radius = if use_planet_bearing { 8.0 } else { 2.0 }
   let params : PlanetaryGearboxParams = {
-    gear_module: module_mm,
+    gear_module: effective_module_mm,
     gear_length_mm,
     helix_angle_deg: 30.0,
     sun_teeth,
@@ -3247,11 +3473,7 @@ pub fn planetary_actuator_cartridge(
     pressure_angle_deg: 20.0,
     num_elbows,
     resolution: 5,
-    bore_radius_mm: if p.name == "A12-8318-100KV" {
-      3.5
-    } else {
-      p.shaft_diameter_mm / 2.0 + 0.1
-    },
+    bore_radius_mm: sun_bore_radius,
     planet_bore_radius_mm: planet_bore_radius,
     carrier_pin_diam_mm: if use_planet_bearing {
       8.0
@@ -3283,10 +3505,10 @@ pub fn planetary_actuator_cartridge(
   let pa_deg = 20.0
   let deg = @math.PI / 180.0
   let center_delta = 0.2
-  let ring_outer = module_mm *
+  let ring_outer = effective_module_mm *
     (sun_teeth.to_double() + 2.0 * planet_teeth.to_double()) /
     2.0 +
-    module_mm +
+    effective_module_mm +
     center_delta +
     0.1 / @math.sin(pa_deg * deg) +
     6.0

@@ -80,7 +80,7 @@ pub async fn run_cli() -> Unit {
       help="Comma-separated harmonic flexspline cup lengths in mm (default \{defaults.harmonic_cup_length})",
     ),
     "preset": @cli.opt_string(
-      help="BLDC preset: 5010_360kv, 5008_335kv, 5208_180kv, 5065_270kv, 6354_190kv",
+      help="Motor preset: 5010_360kv, 5008_335kv, 5208_180kv, 5065_270kv, 6354_190kv, or nema8, nema11, nema14, nema17, nema23, nema24, nema34, nema42",
     ),
     "module": @cli.opt_string(
       help="Comma-separated gear modules per stage (default \{defaults.modules})",
@@ -149,7 +149,7 @@ pub async fn run_cli() -> Unit {
     ),
     "noShroud": @cli.flag(help="Omit the protective rear shroud over moteus C1"),
     "motorSource": @cli.opt_string(
-      help="Motor geometry: a12, preset, or brushless; default \{defaults.motor_source}",
+      help="Motor geometry: a12, preset, brushless, or a NEMA preset (nema8..nema42); default \{defaults.motor_source}",
     ),
     "motorDeg": @cli.opt_double(
       defaults.motor_deg,

@@ -9,9 +9,10 @@
 /// reads a diametrically magnetized magnet on the output shaft, giving absolute
 /// joint position for a moteus-style controller.
 ///
-/// `--motor exposed` drives the same low-KV BLDC motor into an exposed
+/// `--motor exposed` drives the same motor into an exposed
 /// `planetary_gearset_stage` with no printed housing, useful for viewing or
-/// bench testing the gear train. Only low-KV BLDC motors are supported.
+/// bench testing the gear train. Both layouts accept the low-KV BLDC presets
+/// and the common NEMA stepper presets (`nema8` through `nema42`).
 ///
 /// # Third-party asset
 ///
@@ -25,32 +26,60 @@
 /// See `examples/02-planetary-actuator/README.md` for the full attribution.
 
 ///|
+/// Maps a motor mounting-hole clearance diameter to a matching metric socket
+/// head cap screw: `(thread, length_mm, unit_cost_usd, torque_nm)`.
+fn metric_mount_screw(hole_d_mm : Double) -> (String, Double, Double, Double) {
+  if hole_d_mm <= 2.95 {
+    ("M2.5", 8.0, 0.25, 0.4)
+  } else if hole_d_mm <= 3.6 {
+    ("M3", 10.0, 0.35, 0.8)
+  } else if hole_d_mm <= 4.7 {
+    ("M4", 12.0, 0.50, 2.0)
+  } else if hole_d_mm <= 5.7 {
+    ("M5", 16.0, 0.70, 4.0)
+  } else if hole_d_mm <= 6.7 {
+    ("M6", 16.0, 1.00, 7.0)
+  } else if hole_d_mm <= 8.7 {
+    ("M8", 25.0, 1.50, 15.0)
+  } else {
+    ("M10", 30.0, 2.00, 25.0)
+  }
+}
+
+///|
 /// The exploded view's declarative layer order, bottom-to-top. Every layer is
 /// named and reasoned so `diagnostics()` catches a mis-specified stack and
 /// `plan_json()` carries the labels and reasons into `explode-plan.json`.
 /// Layers are declared nearest the housing first; `ExplodeStack` spaces them
 /// collision-free from the anchor.
-fn planetary_explode_stack() -> @cad.ExplodeStack {
+fn planetary_explode_stack(a12_layers~ : Bool = true) -> @cad.ExplodeStack {
   // Match the stationary housing by exact node name so `stage1_ring_housing`
   // (the print-in-place ring gear and its anti-rotation keys) and
   // `housing_screw_*` are never swallowed by a broad `_housing` substring.
-  @cad.ExplodeStack::z_axis(anchor="__exact_anchor__", gap_mm=10.0)
-  .with_anchor_exact("bldc_actuator_bldc_actuator_housing")
-  // Below the housing: motor, encoder and controller, nearest the motor first.
-  .group(
-    @cad.ExplodeLayer::new(label="motor cap screws", patterns=[
-      "M4-8", "M4-14", "motor_cap_screw",
-    ])
-    .with_side(@cad.ExplodeSide::Below)
-    .with_reason("M4 cap screws bolting the rotor adapter onto the motor")
-    .with_color(@step_cad.Rgb::new(0.20, 0.45, 0.90)),
-  )
-  .group(
-    @cad.ExplodeLayer::new(label="rotor adapter", patterns=["_rotor_adapter"])
-    .with_side(@cad.ExplodeSide::Below)
-    .with_reason("adapter flange pressed onto the rear motor shaft")
-    .with_color(@step_cad.Rgb::new(0.88, 0.45, 0.14)),
-  )
+  let base = @cad.ExplodeStack::z_axis(anchor="__exact_anchor__", gap_mm=10.0)
+    .with_anchor_exact("bldc_actuator_bldc_actuator_housing")
+    .with_anchor_exact("bldc_actuator_bldc_actuator_housing_lower")
+  let stack = if a12_layers {
+    base
+    // Below the housing: motor, encoder and controller, nearest the motor first.
+    .group(
+      @cad.ExplodeLayer::new(label="motor cap screws", patterns=[
+        "M4-8", "M4-14", "motor_cap_screw",
+      ])
+      .with_side(@cad.ExplodeSide::Below)
+      .with_reason("M4 cap screws bolting the rotor adapter onto the motor")
+      .with_color(@step_cad.Rgb::new(0.20, 0.45, 0.90)),
+    )
+    .group(
+      @cad.ExplodeLayer::new(label="rotor adapter", patterns=["_rotor_adapter"])
+      .with_side(@cad.ExplodeSide::Below)
+      .with_reason("adapter flange pressed onto the rear motor shaft")
+      .with_color(@step_cad.Rgb::new(0.88, 0.45, 0.14)),
+    )
+  } else {
+    base
+  }
+  stack
   .group(
     @cad.ExplodeLayer::new(label="motor core", patterns=[
       "motor_rotor", "motor_stator",
@@ -181,8 +210,9 @@ fn planetary_explode_stack() -> @cad.ExplodeStack {
 fn exploded_design(
   design : @step_cad.Design,
   name~ : String,
+  a12_layers~ : Bool = true,
 ) -> @step_cad.Design {
-  let applied = planetary_explode_stack().apply(design) catch {
+  let applied = planetary_explode_stack(a12_layers~).apply(design) catch {
     @cad.ExplodeError(msg) =>
       @common.report_failure(
         @common.json_errors_flag(),
@@ -207,10 +237,10 @@ fn exploded_design(
 async fn main {
   let base_spec = {
     "motor": @cli.opt_string(
-      help="Motor layout: bldc (housed actuator) or exposed (BLDC on an exposed stage); default bldc",
+      help="Motor layout: bldc (housed actuator), exposed (gearset on an exposed mount), or a NEMA preset (nema8..nema42); default bldc",
     ),
     "preset": @cli.opt_string(
-      help="BLDC preset: a12_8318_100kv, 5010_360kv, 5008_335kv, 5208_180kv, 5065_270kv, 6354_190kv (default a12_8318_100kv)",
+      help="Motor preset: a12_8318_100kv, 5010_360kv, 5008_335kv, 5208_180kv, 5065_270kv, 6354_190kv, or nema8, nema11, nema14, nema17, nema23, nema24, nema34, nema42 (default a12_8318_100kv)",
     ),
     "gearType": @cli.opt_string(
       help="Gear type: herringbone (swept) or spur (smooth exact arcs); default herringbone",
@@ -258,17 +288,27 @@ async fn main {
   let detail = output.print_detail_level()
   let mfg_process = output.mfg_process()
   let explode = args.flag("explode")
-  let motor_kind = args.string_opt("motor").unwrap_or("bldc")
-  if motor_kind != "bldc" && motor_kind != "exposed" {
+  let motor_arg = args.string_opt("motor").unwrap_or("bldc")
+  let preset_opt = args.string_opt("preset")
+  let (motor_kind, preset) = if motor_arg == "bldc" || motor_arg == "exposed" {
+    (motor_arg, preset_opt.unwrap_or("a12_8318_100kv"))
+  } else if @components.nema_preset(motor_arg) is Some(_) {
+    ("bldc", motor_arg)
+  } else if motor_arg == "nema" {
+    ("bldc", preset_opt.unwrap_or("nema17"))
+  } else {
     @common.report_failure(
       output.json_errors,
       @common.EXIT_USAGE,
       "invalid_value",
-      ["--motor must be 'bldc' or 'exposed'; NEMA stepper support was removed"],
+      [
+        "--motor must be 'bldc', 'exposed', 'nema', or a NEMA preset (nema8..nema42)",
+      ],
     )
   }
-  let preset = args.string_opt("preset").unwrap_or("a12_8318_100kv")
-  let is_a12 = preset == "a12_8318_100kv" || preset == "a12"
+  let nema_opt = @components.nema_preset(preset)
+  let is_nema = nema_opt is Some(_)
+  let is_a12 = !is_nema && (preset == "a12_8318_100kv" || preset == "a12")
   let gear_type = args.string_opt("gearType").unwrap_or("herringbone")
   let num_elbows = args.int("numElbows")
   let stages = args.int("stages")
@@ -277,6 +317,18 @@ async fn main {
   let planet_teeth = args.int("planetTeeth")
   let planet_count = args.int("numPlanets")
   let gear_length = args.double("gearLength")
+  let effective_module_mm = match nema_opt {
+    Some(n) => {
+      let teeth_factor = sun_teeth.to_double() / 2.0 - 1.25
+      let min_module = if teeth_factor > 0.0 {
+        (n.shaft_diameter_mm / 2.0 + 0.1 + 1.5) / teeth_factor
+      } else {
+        0.0
+      }
+      module_mm.max(min_module)
+    }
+    None => module_mm
+  }
   let magnet_diameter_mm = args.double("magnetDiam")
   let magnet_height_mm = args.double("magnetHeight")
   let sensor_gap_mm = args.double("sensorGap")
@@ -284,27 +336,51 @@ async fn main {
   let motor_angle = args.double("motorDeg") * deg
   let positions : Map[String, Double] = Map([])
   let comp = if motor_kind == "exposed" {
-    let p = match @components.bldc_preset(preset) {
-      Some(p) => p
-      None =>
-        @common.report_failure(
-          output.json_errors,
-          @common.EXIT_USAGE,
-          "invalid_value",
-          [
-            "unknown BLDC preset '\{preset}'; choose one of " +
-            @components.bldc_preset_names().join(", "),
-          ],
-        )
+    let bldc = if is_nema {
+      None
+    } else {
+      match @components.bldc_preset(preset) {
+        Some(p) => Some(p)
+        None =>
+          @common.report_failure(
+            output.json_errors,
+            @common.EXIT_USAGE,
+            "invalid_value",
+            [
+              "unknown motor preset '\{preset}'; choose a BLDC preset (" +
+              @components.bldc_preset_names().join(", ") +
+              ") or a NEMA preset (" +
+              @components.nema_preset_names().join(", ") +
+              ")",
+            ],
+          )
+      }
     }
-    let sun_bore = if is_a12 { 4.5 } else { p.shaft_diameter_mm + 0.2 }
+    let shaft_diameter_mm = match nema_opt {
+      Some(n) => n.shaft_diameter_mm
+      None =>
+        match bldc {
+          Some(p) => p.shaft_diameter_mm
+          None => 5.0
+        }
+    }
+    let mount_hole_mm = match nema_opt {
+      Some(n) => n.mounting_hole_diameter_mm
+      None =>
+        match bldc {
+          Some(p) => p.mount_hole_mm
+          None => 3.2
+        }
+    }
+    let sun_bore = if is_a12 { 4.5 } else { shaft_diameter_mm + 0.2 }
     // A 688 bearing needs a planet root radius above about 9.5 mm.
-    let use_planet_bearing = module_mm * (planet_teeth.to_double() / 2.0 - 1.25) >
+    let use_planet_bearing = effective_module_mm *
+      (planet_teeth.to_double() / 2.0 - 1.25) >
       9.5
     let planet_bore = if use_planet_bearing { 16.0 } else { sun_bore }
     let stage = @components.planetary_gearset_stage(
       name="planetary_gearbox",
-      module_mm~,
+      module_mm=effective_module_mm,
       sun_teeth~,
       planet_teeth~,
       planet_count~,
@@ -321,30 +397,56 @@ async fn main {
       num_elbows~,
       detail~,
     )
-    // Adapter plate at the BLDC motor's actual mounting circle. The center
-    // bore clears the motor's front bearing, which sits in the motor face.
-    let bearing_clearance = @components.bldc_front_bearing_outer(preset) + 0.3
-    let adapter_bore = if p.shaft_diameter_mm + 2.0 > bearing_clearance {
-      p.shaft_diameter_mm + 2.0
-    } else {
-      bearing_clearance
+    let (adapter, adapter_mate, motor) = match nema_opt {
+      Some(n) => {
+        let plate_side = n.frame_mm + 10.0
+        let adapter = @components.nema_mount_plate_part(
+          name="motor_adapter",
+          designation=n.designation,
+          width_mm=plate_side,
+          height_mm=plate_side,
+          thickness_mm=6.0,
+          detail~,
+        )
+        let motor = @components.nema_stepper_by_preset(
+          name="bldc_motor",
+          preset=n.name,
+          detail~,
+          joint_name="bldc_motor_rotor_joint",
+          include_mount_screws=false,
+        )
+        (adapter, "mounting-face", motor)
+      }
+      None => {
+        let p = bldc.unwrap()
+        // Adapter plate at the BLDC motor's actual mounting circle. The center
+        // bore clears the motor's front bearing, which sits in the motor face.
+        let bearing_clearance = @components.bldc_front_bearing_outer(preset) +
+          0.3
+        let adapter_bore = if p.shaft_diameter_mm + 2.0 > bearing_clearance {
+          p.shaft_diameter_mm + 2.0
+        } else {
+          bearing_clearance
+        }
+        let adapter = @components.flange_plate(
+          name="motor_adapter",
+          outer_diam_mm=p.diameter_mm * 1.2,
+          center_bore_mm=adapter_bore,
+          thickness_mm=6.0,
+          bolt_count=4,
+          bolt_circle_mm=p.bolt_circle_mm,
+          bolt_diam_mm=p.mount_hole_mm,
+        )
+        // The measured Tier-1 brushless-motor envelope from
+        // `../moonbit-17-step/components/motors`.
+        let motor = @components.step_brushless_motor(
+          name="bldc_motor",
+          preset~,
+          detail~,
+        )
+        (adapter, "bottom", motor)
+      }
     }
-    let adapter = @components.flange_plate(
-      name="motor_adapter",
-      outer_diam_mm=p.diameter_mm * 1.2,
-      center_bore_mm=adapter_bore,
-      thickness_mm=6.0,
-      bolt_count=4,
-      bolt_circle_mm=p.bolt_circle_mm,
-      bolt_diam_mm=p.mount_hole_mm,
-    )
-    // The measured Tier-1 brushless-motor envelope from
-    // `../moonbit-17-step/components/motors`.
-    let motor = @components.step_brushless_motor(
-      name="bldc_motor",
-      preset~,
-      detail~,
-    )
     // Drop the adapter and motor together so the planet retaining washers
     // clear the adapter plate.
     let adapter_drop = 1.5
@@ -354,7 +456,7 @@ async fn main {
         "adapter_merge",
         parent_mate="input_flange",
         adapter,
-        child_mate="bottom",
+        child_mate=adapter_mate,
         spec=@cad.JointSpec::merge_rigid(offset_mm=adapter_drop),
       )
       .attach(
@@ -366,38 +468,34 @@ async fn main {
       )
     // The motor envelope is a purchased solid, so the mounting hardware is a
     // schedule rather than screws modeled through it.
-    let m4 = p.mount_hole_mm > 3.5
+    let (screw_thread, screw_length, screw_cost, screw_torque) = metric_mount_screw(
+      mount_hole_mm,
+    )
     let screw_part = @cad.PartMeta::new(
-      if m4 {
-        "ISO4762-M4x12"
-      } else {
-        "ISO4762-M3x10"
-      },
-      description=if m4 {
-        "ISO 4762 socket head cap screw M4 x 12 mm"
-      } else {
-        "ISO 4762 socket head cap screw M3 x 10 mm"
-      },
+      "ISO4762-\{screw_thread}x\{screw_length.to_int()}",
+      description="ISO 4762 socket head cap screw \{screw_thread} x \{screw_length.to_int()} mm",
       material="steel",
       process="purchased",
-      unit_cost_usd=if m4 { 0.50 } else { 0.35 },
+      unit_cost_usd=screw_cost,
     )
     assembly = assembly.add_fastener(
       @cad.Fastener::new(
         "motor_mount_screws",
         @cad.FastenerKind::Screw,
-        thread=if m4 { "M4" } else { "M3" },
-        length_mm=if m4 { 12.0 } else { 10.0 },
+        thread=screw_thread,
+        length_mm=screw_length,
         engagement_mm=4.0,
         quantity=4,
-        torque_nm=if m4 { 2.0 } else { 0.8 },
+        torque_nm=screw_torque,
         references=["bldc_motor"],
         part=Some(screw_part),
       ),
     )
-    // Clamp the sun to the BLDC shaft and make the sun follow the rotor.
-    let hub_outer = if p.shaft_diameter_mm > 8.0 {
-      p.shaft_diameter_mm * 2.0
+    // Clamp the sun to the motor shaft and make the sun follow the rotor.
+    let hub_outer = if is_nema {
+      (shaft_diameter_mm + 6.0).max(12.0)
+    } else if shaft_diameter_mm > 8.0 {
+      shaft_diameter_mm * 2.0
     } else {
       12.0
     }
@@ -420,7 +518,7 @@ async fn main {
       @cad.ControlBinding::new(
         "bldc_motor_rotor_joint",
         actuator="bldc_motor_stator",
-        channel="can0:1",
+        channel=if is_nema { "step0" } else { "can0:1" },
         gear_ratio=@components.planetary_reduction(sun_teeth, planet_teeth, 1),
         soft_lower=Some(-1000.0),
         soft_upper=Some(1000.0),
@@ -433,7 +531,7 @@ async fn main {
       name="bldc_actuator",
       preset~,
       stages~,
-      module_mm~,
+      module_mm=effective_module_mm,
       sun_teeth~,
       planet_teeth~,
       planet_count~,
@@ -891,32 +989,34 @@ async fn main {
         length_mm=180.0,
       ),
     )
-    assembly = assembly.add_wire_run(
-      @cad.WireRun::new(
-        "motor_phases",
-        from_component="bldc_actuator_motor_stator",
-        from_port="phases",
-        to_component="moteus_c1",
-        to_port="motor",
-        gauge_awg=16,
-        length_mm=120.0,
-      ),
-    )
-    assembly = assembly
-      .add_cable_route(
-        @cad.CableRoute::new(
-          "actuator_harness",
-          points=[(0.0, 0.0, 0.0), (20.0, 0.0, 40.0), (40.0, 0.0, 44.0)],
-          jacket_diameter_mm=6.0,
-          wire_names=["motor_can"],
-          material="PVC",
-          from_component="bldc_actuator",
-          from_port="can",
+    if !is_nema {
+      assembly = assembly.add_wire_run(
+        @cad.WireRun::new(
+          "motor_phases",
+          from_component="bldc_actuator_motor_stator",
+          from_port="phases",
           to_component="moteus_c1",
-          to_port="can",
+          to_port="motor",
+          gauge_awg=16,
+          length_mm=120.0,
         ),
       )
-      .add_cable_route(
+    }
+    assembly = assembly.add_cable_route(
+      @cad.CableRoute::new(
+        "actuator_harness",
+        points=[(0.0, 0.0, 0.0), (20.0, 0.0, 40.0), (40.0, 0.0, 44.0)],
+        jacket_diameter_mm=6.0,
+        wire_names=["motor_can"],
+        material="PVC",
+        from_component="bldc_actuator",
+        from_port="can",
+        to_component="moteus_c1",
+        to_port="can",
+      ),
+    )
+    if !is_nema {
+      assembly = assembly.add_cable_route(
         @cad.CableRoute::new(
           "motor_phase_harness",
           points=[(0.0, 0.0, 0.0), (12.0, 0.0, 36.0), (30.0, 0.0, 44.0)],
@@ -929,6 +1029,7 @@ async fn main {
           to_port="motor",
         ),
       )
+    }
     positions.set("bldc_actuator_motor_rotor_joint", motor_angle)
     assembly
   }
@@ -943,7 +1044,7 @@ async fn main {
       planetary_actuator_motions(
         motor_kind~,
         stages~,
-        module_mm~,
+        module_mm=effective_module_mm,
         sun_teeth~,
         planet_teeth~,
         planet_count~,
@@ -957,7 +1058,7 @@ async fn main {
     joint_positions=positions,
     example_dir="examples/02-planetary-actuator",
     custom_explode=fn(design) {
-      let stack = planetary_explode_stack()
+      let stack = planetary_explode_stack(a12_layers=is_a12)
       let declared = stack.to_offsets(design) catch {
         @cad.ExplodeError(msg) =>
           @common.report_failure(
@@ -967,7 +1068,7 @@ async fn main {
             [msg],
           )
       }
-      (exploded_design(design, name=explode_name), declared)
+      (exploded_design(design, name=explode_name, a12_layers=is_a12), declared)
     },
     explode_flag=explode,
     explode_name~,
@@ -983,7 +1084,7 @@ async fn main {
       Some(dir) => {
         let cartridge = @components.planetary_actuator_cartridge(
           preset~,
-          module_mm~,
+          module_mm=effective_module_mm,
           sun_teeth~,
           planet_teeth~,
           planet_count~,

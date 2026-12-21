@@ -293,3 +293,54 @@ test "output magnet is parameterized and the printed sensor can be omitted" {
   assert_true(has_magnet)
   assert_false(has_fake_sensor)
 }
+
+///|
+test "all common NEMA presets build standalone and as planetary actuators" {
+  let names = @components.nema_preset_names()
+  assert_eq(names.length(), 8)
+  assert_eq(@components.nema_preset(" NEMA-14 ").unwrap().name, "nema14")
+  assert_true(@components.nema_preset("not-a-frame") is None)
+  for name in names {
+    let np = @components.nema_preset(name).unwrap()
+    assert_eq(np.name, name)
+    let motor = @components.nema_stepper_by_preset(
+      name="test_motor",
+      preset=name,
+      include_mount_screws=true,
+    )
+    let robot = motor.to_robot()
+    if robot.has_errors() {
+      let mut msg = "NEMA motor diagnostics for " + name + ":"
+      for diagnostic in robot.diagnostics() {
+        msg = msg + "\n  " + diagnostic.message()
+      }
+      fail(msg)
+    }
+    assert_eq(robot.links.length(), 2)
+    assert_eq(robot.joints.length(), 1)
+    assert_true(motor.get_mate("mount") is Some(_))
+    assert_true(motor.get_mate("face_mount") is Some(_))
+    assert_true(motor.get_mate("shaft_base") is Some(_))
+    assert_eq(motor.bom().unassigned, 0)
+    let act = @components.planetary_bldc_actuator(
+      preset=name,
+      stages=1,
+      module_mm=1.5,
+      sun_teeth=12,
+      planet_teeth=18,
+      planet_count=3,
+    )
+    let act_robot = act.to_robot()
+    if act_robot.has_errors() {
+      let mut msg = "NEMA actuator diagnostics for " + name + ":"
+      for diagnostic in act_robot.diagnostics() {
+        msg = msg + "\n  " + diagnostic.message()
+      }
+      fail(msg)
+    }
+    assert_true(act_robot.links.length() >= 2)
+    assert_true(act_robot.joints.length() >= 1)
+    assert_true(act.get_mate("motor_mount") is Some(_))
+    assert_eq(act.bom().unassigned, 0)
+  }
+}

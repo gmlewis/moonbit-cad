@@ -352,6 +352,23 @@ test "all 5 BLDC motor presets resolve cleanly" {
 }
 
 ///|
+test "all common NEMA stepper presets build in the studio" {
+  let state = ActuatorState::new()
+  let names = @components.nema_preset_names()
+  assert_eq(names.length(), 8)
+  for name in names {
+    assert_true(@components.nema_preset(name) is Some(_))
+    state.motor_preset = name
+    let comp = state.build_component()
+    assert_true(comp.get_mate("nema_mount") is Some(_))
+    assert_true(comp.get_mate("motor_mount") is Some(_))
+    assert_true(comp.total_mass_kg() > 0.0)
+    assert_true(comp.to_design().nodes.length() > 0)
+    assert_true(state.to_mbt_program().contains("preset=\"\{name}\""))
+  }
+}
+
+///|
 test "fit_planets supports 2 through 6 planets" {
   for n in 2..<=6 {
     let (zs, zp) = fit_planets(12, 20, n)

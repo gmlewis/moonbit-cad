@@ -1,7 +1,10 @@
 # Actuator & Gearbox Studio
 
 A native GPU-rendered (gpui) interactive designer for motorized gearbox
-actuators.
+actuators. It supports all six gearbox topologies, five low-KV BLDC presets,
+and eight common NEMA stepper presets (`nema8`, `nema11`, `nema14`, `nema17`,
+`nema23`, `nema24`, `nema34`, `nema42`); a NEMA selection mounts the stepper on
+the motor cap and scales the first stage only when needed to clear its shaft.
 
 ## Exports
 
@@ -47,10 +50,10 @@ Headless CLI exports are also supported:
 
 ```
 ./run.sh --kind stepped --export-step <file.step>
-./run.sh --kind wolfrom --export-exploded <file-exploded.step>
+./run.sh --kind wolfrom --motor nema17 --export-exploded <file-exploded.step>
 ./run.sh --kind stepped --export-gearbox <file-gearbox.step>
 ./run.sh --kind stepped --export-cartridge <dir>
-./run.sh --export-svg <frame.svg> [--kind <topology>] [--angle <rad>]
+./run.sh --export-svg <frame.svg> [--kind <topology>] [--angle <rad>] [--motor <preset>]
 ./run.sh --export-gifs
 ./run.sh --export-gifs --kind harmonic
 ./run.sh --export-gifs --out-dir /tmp/gifs --target-mb 3.0

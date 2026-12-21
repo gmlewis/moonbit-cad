@@ -531,13 +531,32 @@ pub fn motorized_stage_cartridge(
   if stage_index < 1 || stage_index > stages.length() {
     abort("invalid motorized_stage_cartridge stage_index \{stage_index}")
   }
-  let p = if motor_source == "a12" {
+  let nema_opt = nema_preset_for_selection(preset, motor_source)
+  let is_nema = nema_opt is Some(_)
+  let nema = match nema_opt {
+    Some(np) => np
+    None => resolve_nema_preset("nema17")
+  }
+  let p = if is_nema {
+    nema_preset_as_bldc(nema)
+  } else if motor_source == "a12" {
     resolve_bldc_preset("a12_8318_100kv")
   } else {
     resolve_bldc_preset(preset)
   }
+  let effective_stages : Array[MotorizedStageSpec] = []
+  for k in 0..<stages.length() {
+    let spec = stages[k]
+    if is_nema && k == 0 {
+      effective_stages.push(
+        nema_fit_stage_spec(spec, p.shaft_diameter_mm / 2.0 + 0.1, tolerance_mm),
+      )
+    } else {
+      effective_stages.push(spec)
+    }
+  }
   let clearance = pgb_carrier_clearance_mm
-  let is_a12 = motor_source == "a12"
+  let is_a12 = !is_nema && motor_source == "a12"
   let mut casing_outer = 0.0
   let stage_entries : Array[
     (
@@ -551,8 +570,8 @@ pub fn motorized_stage_cartridge(
       Double,
     ),
   ] = []
-  for k in 0..<stages.length() {
-    let spec = stages[k]
+  for k in 0..<effective_stages.length() {
+    let spec = effective_stages[k]
     let bearing = resolve_flanged_bearing(spec.planet_bearing)
     let input_shaft_diam = if k == 0 {
       if is_a12 {
