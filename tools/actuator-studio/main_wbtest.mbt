@@ -428,6 +428,35 @@ test "stepped and Wolfrom printable cartridge halves carry CSG cuts" {
 }
 
 ///|
+test "export dialogs remember the last chosen directory" {
+  let state = ActuatorState::new()
+  state.repo_dir = "/tmp/cad-repo"
+  // run.sh supplies the caller's pwd as the initial export directory.
+  state.export_dir = "/Users/me/launch"
+  assert_eq(state.export_directory(), "/Users/me/launch")
+  state.export_dir = ""
+  assert_eq(state.export_directory(), "/tmp/cad-repo")
+  state.remember_export_path("/Users/me/Downloads/actuator.step")
+  assert_eq(state.export_directory(), "/Users/me/Downloads")
+  // A bare filename keeps the previous directory.
+  state.remember_export_path("actuator.mbtx")
+  assert_eq(state.export_directory(), "/Users/me/Downloads")
+  assert_eq(export_path_parent("/actuator.step"), "/")
+  assert_eq(export_path_parent("actuator.step"), "")
+}
+
+///|
+test "exported MBTX template declares script imports in frontmatter" {
+  let state = ActuatorState::new()
+  let src = state.to_mbt_program()
+  assert_true(src.has_prefix("---\nimport {"))
+  assert_true(src.contains("\"gmlewis/cad/components\","))
+  assert_true(src.contains("\"moonbitlang/core/env\","))
+  assert_true(src.contains("\"moonbitlang/x/fs\","))
+  assert_true(src.contains("fn main {"))
+}
+
+///|
 test "background export state round-trips through JSON" {
   let state = ActuatorState::new()
   state.motor_preset = "custom_motor"

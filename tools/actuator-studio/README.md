@@ -25,8 +25,9 @@ while files are generated; the status line updates when the job finishes.
 - **Export 3MF…** (`actuator-<motor>-<kind>.3mf`) writes an OrcaSlicer-ready
   3MF file by evaluating the assembled actuator STEP and converting it through
   `scripts/step-to-3mf` (OCCT tessellation + native MoonBit 3MF packaging).
-- **Export MBT…** (`actuator-<motor>-<kind>.mbt`) writes a standalone MoonBit
-  program that regenerates the native CSG STEP source; evaluate it with
+- **Export MBTX…** (`actuator-<motor>-<kind>.mbtx`) writes a standalone MoonBit
+  script with its package imports in frontmatter that regenerates the native
+  CSG STEP source (`moon run <file>.mbtx [out.step]`); evaluate it with
   `python3 scripts/csg_eval.py` for the flat STEP.
 - **Exploded STEP…** (`actuator-<motor>-<kind>-exploded.step`) writes an
   axially exploded view of the actuator. Print-in-place herringbone gear
@@ -55,6 +56,7 @@ Headless CLI exports are also supported:
 ```
 ./run.sh --kind stepped --export-step <file.step>
 ./run.sh --kind stepped --export-3mf <file.3mf>
+./run.sh --kind planetary --export-mbtx <file.mbtx>
 ./run.sh --kind wolfrom --motor nema17 --export-exploded <file-exploded.step>
 ./run.sh --kind stepped --export-gearbox <file-gearbox.step>
 ./run.sh --kind stepped --export-cartridge <dir>
@@ -99,7 +101,8 @@ The **first** run compiles the gpui Rust shim (several minutes, a few GB)
 into a per-user cache (`~/Library/Caches/moonbit-gpui` on macOS,
 `~/.cache/moonbit-gpui` on Linux); later runs reuse it.
 
-Save dialogs open in the repository root.
+Save dialogs open in the last export directory, or the directory from which
+`run.sh` was launched before the first export.
 
 ## Goal ratio
 

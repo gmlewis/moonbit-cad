@@ -6,6 +6,11 @@ Entries start with the most recent releases.
 
 ## [Unreleased]
 
+- Actuator Studio `-h`/`--help` prints CLI usage.
+- Actuator Studio exports MoonBit `.mbtx` scripts with frontmatter imports.
+- Actuator Studio export dialogs start in the caller's directory and remember the last chosen directory.
+- Restored local harmonic motion clip support so Actuator Studio builds against `gmlewis/step` 0.2.63.
+
 ## [v0.2.87] - 2026-12-20
 
 - NEMA stepper presets and mounting interfaces for NEMA8–NEMA42 across actuator examples and Actuator Studio.

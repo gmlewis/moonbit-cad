@@ -53,6 +53,82 @@ fn standard_actuator_clips(
 }
 
 ///|
+/// Builds the four-clip rigid-body motion suite for a strain-wave harmonic
+/// stage: the wave generator rotates at the input rate, the flexspline output
+/// rotates at `-omega_in * (Z_c - Z_f) / Z_f`, and the circular spline stays
+/// fixed. Continuous flexspline mesh deformation is not represented by the
+/// rigid-body motion format.
+fn harmonic_stage_motions(
+  flexspline_teeth~ : Int32,
+  circular_spline_teeth~ : Int32,
+  z_center_mm~ : Double,
+  axis~ : @step_cad.Vec3,
+  wave_generator_pattern~ : String,
+  flexspline_pattern~ : String,
+  circular_spline_pattern~ : String,
+  duration_s~ : Double,
+  fps~ : Int32,
+  input_turns_per_cycle~ : Double,
+) -> Array[@cad.MotionClip] {
+  let zf = flexspline_teeth.to_double()
+  let zc = circular_spline_teeth.to_double()
+  let out_ratio = -(zc - zf) / zf
+  let omega_in_mag = motion_two_pi * input_turns_per_cycle / duration_s
+  let center : @step_cad.Vec3 = (0.0, 0.0, z_center_mm)
+
+  //
+  let build_rig = fn(sign : Double) -> @cad.MotionRig {
+    let omega_in = sign * omega_in_mag
+    let omega_out = omega_in * out_ratio
+    let mut rig = @cad.MotionRig::new().add_revolute(
+      name="wave_generator",
+      target=wave_generator_pattern,
+      axis~,
+      pivot_mm=center,
+      joint_name="wave_generator_rad",
+      fn(t) { omega_in * t },
+    )
+    if flexspline_pattern != "" {
+      rig = rig.add_revolute(
+        name="flexspline",
+        target=flexspline_pattern,
+        axis~,
+        pivot_mm=center,
+        joint_name="output_rad",
+        fn(t) { omega_out * t },
+      )
+    }
+    if circular_spline_pattern != "" {
+      rig = rig.add_node({
+        name: "circular_spline",
+        target: circular_spline_pattern,
+        match_mode: @cad.MotionMatchMode::Contains,
+        pivot_mm: center,
+        pivot_mode: @cad.MotionPivotMode::Local,
+        parent: None,
+        driver: @cad.MotionDriver::Fixed,
+        joint_name: None,
+      })
+    }
+    rig
+  }
+
+  //
+  let description = "Harmonic drive (Zf=" +
+    flexspline_teeth.to_string() +
+    ", Zc=" +
+    circular_spline_teeth.to_string() +
+    ") strain-wave kinematics."
+  standard_actuator_clips(
+    duration_s,
+    fps,
+    description,
+    ["gearbox", "harmonic"],
+    build_rig,
+  )
+}
+
+///|
 /// Builds physically accurate kinematic motion clips for a single
 /// `MotorizedStageSpec`, dispatching across all six `GearboxStageKind`
 /// topologies (`Planetary`, `Cycloidal`, `Harmonic`, `SteppedPlanetary`,
@@ -175,7 +251,7 @@ pub fn gearbox_stage_motions(
       }
 
       //
-      @step_kinematics.harmonic_gearbox_motions(
+      harmonic_stage_motions(
         flexspline_teeth=hs.flexspline_teeth,
         circular_spline_teeth~,
         z_center_mm~,
@@ -317,7 +393,7 @@ pub fn gearbox_stage_motions(
       }
 
       //
-      @step_kinematics.harmonic_gearbox_motions(
+      harmonic_stage_motions(
         flexspline_teeth=fs.flexspline_teeth,
         circular_spline_teeth~,
         z_center_mm~,
