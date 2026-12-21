@@ -6,6 +6,8 @@ Entries start with the most recent releases.
 
 ## [Unreleased]
 
+## [v0.2.91] - 2026-12-20
+
 - Actuator Studio `-h`/`--help` prints CLI usage.
 - Actuator Studio exports MoonBit `.mbtx` scripts with frontmatter imports.
 - Actuator Studio export dialogs start in the caller's directory and remember the last chosen directory.
