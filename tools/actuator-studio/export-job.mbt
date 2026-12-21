@@ -313,6 +313,11 @@ fn run_export_request(
           }
         Err(why) => "Printable export failed: " + why
       }
+    "3mf" =>
+      match state.export_3mf(out_path) {
+        Ok(msg) => msg
+        Err(e) => e
+      }
     "gearbox" =>
       match write_step_outputs(state.gearbox_step(), out_path, state.repo_dir) {
         Ok(_) => "Exported gear train STEP -> " + out_path

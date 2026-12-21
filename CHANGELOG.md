@@ -7,6 +7,7 @@ Entries start with the most recent releases.
 ## [Unreleased]
 
 - NEMA stepper presets and mounting interfaces for NEMA8–NEMA42 across actuator examples and Actuator Studio.
+- Actuator Studio 3MF export and reordered export buttons.
 
 ## [v0.2.84] - 2026-12-20
 

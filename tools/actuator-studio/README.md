@@ -12,8 +12,9 @@ STEP exports write a flat, trimmed B-Rep (`scripts/csg_eval.py` evaluates the
 native boolean tree with SolidCraft's SMLib, falling back to Open CASCADE) so
 SolidCraft and slicers load every cut already applied. When a design has booleans, the native `CSG_SOLID` /
 `BOOLEAN_RESULT` tree is kept beside the flat file as `<stem>-csg.step` for
-CSG-capable consumers. The 3MF path (`scripts/step-to-3mf`) performs the same
-evaluation before OCCT tessellation, so the mesh is ready to slice.
+CSG-capable consumers. The 3MF export evaluates the STEP the same way and
+then converts it through `scripts/step-to-3mf` for OCCT tessellation and
+3MF packaging, so the mesh is ready to slice.
 
 GUI exports run in a background child process, so the canvas keeps animating
 while files are generated; the status line updates when the job finishes.
@@ -21,6 +22,12 @@ while files are generated; the status line updates when the job finishes.
 - **Export STEP…** (`actuator-<motor>-<kind>.step`) writes the assembled
   actuator STEP file with a flush, unobstructed output transmission plate
   clamped radially onto the shaft and an enclosing motor housing barrel.
+- **Export 3MF…** (`actuator-<motor>-<kind>.3mf`) writes an OrcaSlicer-ready
+  3MF file by evaluating the assembled actuator STEP and converting it through
+  `scripts/step-to-3mf` (OCCT tessellation + native MoonBit 3MF packaging).
+- **Export MBT…** (`actuator-<motor>-<kind>.mbt`) writes a standalone MoonBit
+  program that regenerates the native CSG STEP source; evaluate it with
+  `python3 scripts/csg_eval.py` for the flat STEP.
 - **Exploded STEP…** (`actuator-<motor>-<kind>-exploded.step`) writes an
   axially exploded view of the actuator. Print-in-place herringbone gear
   cartridges (`num_elbows > 0` for Planetary, Stepped, and Wolfrom) remain
@@ -35,9 +42,6 @@ while files are generated; the status line updates when the job finishes.
   `bottom-print`, `top-print`, `assembled`, and `exploded` STEP files (flat,
   with the native tree beside each as `<stem>-csg.step`) carrying the official
   slotted snap pins and cut snap sockets.
-- **Export MBT…** (`actuator-<motor>-<kind>.mbt`) writes a standalone MoonBit
-  program that regenerates the native CSG STEP source; evaluate it with
-  `python3 scripts/csg_eval.py` for the flat STEP.
 - **Animated GIF export** (`--export-gifs`) auto-captures the live Studio UI and
   regenerates all six README animations in pure MoonBit.
 
@@ -50,6 +54,7 @@ Headless CLI exports are also supported:
 
 ```
 ./run.sh --kind stepped --export-step <file.step>
+./run.sh --kind stepped --export-3mf <file.3mf>
 ./run.sh --kind wolfrom --motor nema17 --export-exploded <file-exploded.step>
 ./run.sh --kind stepped --export-gearbox <file-gearbox.step>
 ./run.sh --kind stepped --export-cartridge <dir>
@@ -76,6 +81,8 @@ moon run --release scripts/step-to-3mf -- --repo-dir . <file.step> <file.3mf>
 ## Prerequisites
 
 - [MoonBit](https://www.moonbitlang.com/download/) (`moon`)
+- Python 3 with `cadquery-ocp` (Open CASCADE) — needed for evaluated STEP and
+  3MF exports
 - Rust via [rustup](https://rustup.rs) (`cargo`) — only needed once, to build
   the gpui shim
 - macOS, or Linux with `libxkbcommon-dev libfontconfig-dev libfreetype-dev`

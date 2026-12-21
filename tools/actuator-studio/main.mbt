@@ -1,6 +1,7 @@
 ///|
 /// Actuator & Gearbox Studio — native GPU-rendered interactive designer for
-/// `gmlewis/cad/components::motorized_gearbox` supporting all 6 gearbox
+/// `gmlewis/cad/components::motorized_gearbox` with ISO 10303-21 STEP,
+/// OrcaSlicer-ready 3MF, and standalone MoonBit export. Supports all 6 gearbox
 /// topologies (Planetary, Stepped Planetary, Wolfrom 3K, Cycloidal, Cup
 /// Harmonic, Flat Harmonic), all 5 BLDC motor presets, and the 8 common NEMA
 /// stepper presets (NEMA8 through NEMA42).
@@ -18,6 +19,9 @@ const CANVAS_BOX_ID : String = "actuator-canvas-box"
 
 ///|
 const SAVE_STEP_ID : Int64 = 202L
+
+///|
+const SAVE_3MF_ID : Int64 = 209L
 
 ///|
 const SAVE_EXPLODED_ID : Int64 = 203L
@@ -981,6 +985,57 @@ fn write_cartridge_steps(
     written.push(path)
   }
   Ok(written)
+}
+
+///|
+/// Builds the flat, kernel-evaluated STEP text for the assembled actuator.
+fn ActuatorState::build_flat_step(
+  self : ActuatorState,
+) -> Result[String, String] {
+  let csg = self.build_component().to_design().to_csg_step()
+  evaluate_step_text(csg, self.repo_dir)
+}
+
+///|
+/// Exports the current actuator as an OrcaSlicer-ready 3MF file by generating
+/// its flat ISO 10303-21 STEP file and converting it via `scripts/step-to-3mf`
+/// (OCCT tessellation + native MoonBit 3MF XML/ZIP packager).
+fn ActuatorState::export_3mf(
+  self : ActuatorState,
+  out_path : String,
+) -> Result[String, String] {
+  let step_text = match self.build_flat_step() {
+    Ok(text) => text
+    Err(e) => return Err("Cannot build STEP: " + e)
+  }
+  let tmp_step = "/tmp/actuator-studio-\{self.motor_preset}-\{self.kind_slug()}-export.step"
+  let log_path = "/tmp/actuator-studio-3mf.log"
+  @fs.write_string_to_file(tmp_step, step_text) catch {
+    _ => return Err("Failed to write temporary STEP file " + tmp_step)
+  }
+  let repo = if self.repo_dir != "" { self.repo_dir } else { "." }
+  let prebuilt = repo +
+    "/_build/native/release/build/scripts/step-to-3mf/step-to-3mf.exe"
+  let provenance_cmd = "actuator-studio --motor \{self.motor_preset} --kind \{self.kind_slug()} --export-3mf \{out_path}"
+  let path_env = "PATH=\"$HOME/.moon/bin:$HOME/.venvs/ocp/bin:/opt/homebrew/bin:/usr/local/bin:$PATH\""
+  let cmd = if @fs.path_exists(prebuilt) {
+    "\{path_env} \{shell_quote(prebuilt)} --repo-dir \{shell_quote(repo)} --command \{shell_quote(provenance_cmd)} \{shell_quote(tmp_step)} \{shell_quote(out_path)} >\{shell_quote(log_path)} 2>&1"
+  } else {
+    "cd \{shell_quote(repo)} && \{path_env} moon run --release scripts/step-to-3mf -- --repo-dir \{shell_quote(repo)} --command \{shell_quote(provenance_cmd)} \{shell_quote(tmp_step)} \{shell_quote(out_path)} >\{shell_quote(log_path)} 2>&1"
+  }
+  let code = run_shell_command(cmd)
+  let _ = @fs.remove_file(tmp_step) catch { _ => () }
+  if code != 0 || !@fs.path_exists(out_path) {
+    let detail = @fs.read_file_to_string(log_path) catch { _ => "" }
+    let first_line = first_line_of(detail)
+    let msg = if first_line != "" {
+      "3MF export failed: " + first_line
+    } else {
+      "3MF export failed (exit \{code}); check \{log_path}"
+    }
+    return Err(msg)
+  }
+  Ok("Exported 3MF -> " + out_path)
 }
 
 ///|
@@ -2395,33 +2450,6 @@ fn render_view(state : ActuatorState) -> @gpui.Node {
           .grow(1.0)
           .py(8)
           .rounded(8)
-          .bg("#1e293b")
-          .hover_bg("#334155")
-          .border(1, "#475569")
-          .items_center()
-          .justify_center()
-          .cursor_pointer()
-          .on_click(fn(_) {
-            let suggested = "actuator-\{state.motor_preset}-\{state.kind_slug()}.mbt"
-            @gpui.new_path(
-              request_id=SAVE_MBT_ID,
-              directory=state.repo_dir,
-              suggested_name=suggested,
-            )
-          })
-          .child(
-            @gpui.text("Export MBT…")
-            .text_size(12)
-            .text_color("#e2e8f0")
-            .font_weight(600),
-          ),
-        )
-        .child(
-          @gpui.div()
-          .flex_row()
-          .grow(1.0)
-          .py(8)
-          .rounded(8)
           .bg("#10b981")
           .hover_bg("#059669")
           .border(1, "#34d399")
@@ -2442,6 +2470,60 @@ fn render_view(state : ActuatorState) -> @gpui.Node {
             .text_color("#022c22")
             .font_weight(700),
           ),
+        )
+        .child(
+          @gpui.div()
+          .flex_row()
+          .grow(1.0)
+          .py(8)
+          .rounded(8)
+          .bg("#0284c7")
+          .hover_bg("#0369a1")
+          .border(1, "#38bdf8")
+          .items_center()
+          .justify_center()
+          .cursor_pointer()
+          .on_click(fn(_) {
+            let suggested = "actuator-\{state.motor_preset}-\{state.kind_slug()}.3mf"
+            @gpui.new_path(
+              request_id=SAVE_3MF_ID,
+              directory=state.repo_dir,
+              suggested_name=suggested,
+            )
+          })
+          .child(
+            @gpui.text("Export 3MF…")
+            .text_size(12)
+            .text_color("#f0f9ff")
+            .font_weight(700),
+          ),
+        ),
+      )
+      .child(
+        @gpui.div()
+        .flex_row()
+        .w_full()
+        .py(7)
+        .rounded(8)
+        .bg("#1e293b")
+        .hover_bg("#334155")
+        .border(1, "#475569")
+        .items_center()
+        .justify_center()
+        .cursor_pointer()
+        .on_click(fn(_) {
+          let suggested = "actuator-\{state.motor_preset}-\{state.kind_slug()}.mbt"
+          @gpui.new_path(
+            request_id=SAVE_MBT_ID,
+            directory=state.repo_dir,
+            suggested_name=suggested,
+          )
+        })
+        .child(
+          @gpui.text("Export MBT…")
+          .text_size(12)
+          .text_color("#e2e8f0")
+          .font_weight(600),
         ),
       )
       .child(
@@ -2632,6 +2714,7 @@ fn main {
   let mut run_job_path = ""
   let mut job_result_path = ""
   let mut export_path = ""
+  let mut export_3mf = ""
   let mut export_exploded = false
   let mut export_gearbox = false
   let mut export_cartridge = ""
@@ -2690,6 +2773,8 @@ fn main {
       export_svg = args[i + 1]
     } else if args[i] == "--export-step" && i + 1 < args.length() {
       export_path = args[i + 1]
+    } else if args[i] == "--export-3mf" && i + 1 < args.length() {
+      export_3mf = args[i + 1]
     } else if args[i] == "--export-exploded" && i + 1 < args.length() {
       export_path = args[i + 1]
       export_exploded = true
@@ -2763,6 +2848,13 @@ fn main {
     }
     return
   }
+  if export_3mf != "" {
+    match state.export_3mf(export_3mf) {
+      Ok(msg) => println(msg)
+      Err(e) => abort(e)
+    }
+    return
+  }
   if export_gifs {
     let queue = if kind_given { [state.kind] } else { gif_all_kinds() }
     let resolved_out = if out_dir != "" {
@@ -2823,6 +2915,12 @@ fn main {
           state.status = "Export canceled"
         } else {
           start_export_job(state, exe_path, "MBT", "mbt", event.path)
+        }
+      } else if event.type_ == "newPath" && event.request_id == SAVE_3MF_ID {
+        if event.path == "" {
+          state.status = "Export canceled"
+        } else {
+          start_export_job(state, exe_path, "3MF", "3mf", event.path)
         }
       } else if event.type_ == "newPath" &&
         event.request_id == SAVE_CARTRIDGE_ID {

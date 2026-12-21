@@ -301,7 +301,7 @@ NEMA stepper presets (`nema8` through `nema42`), switch
 between all 6 gearbox topologies, tune stage parameters and actuator options
 (`1 Stage` / `2 Stages`, output hub, heat-set inserts, Moteus shroud), inspect
 live reduction ratio, efficiency, no-load RPM, and rated/peak output torque,
-and export assembled or exploded ISO 10303-21 STEP files directly:
+and export assembled or exploded ISO 10303-21 STEP files and slicer-ready 3MF files directly:
 
 ```bash
 ./tools/actuator-studio/run.sh
