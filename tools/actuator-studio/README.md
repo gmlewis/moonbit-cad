@@ -1,10 +1,12 @@
 # Actuator & Gearbox Studio
 
 A native GPU-rendered (gpui) interactive designer for motorized gearbox
-actuators. It supports all six gearbox topologies, five low-KV BLDC presets,
-and eight common NEMA stepper presets (`nema8`, `nema11`, `nema14`, `nema17`,
-`nema23`, `nema24`, `nema34`, `nema42`); a NEMA selection mounts the stepper on
-the motor cap and scales the first stage only when needed to clear its shaft.
+actuators. It supports all six gearbox topologies, five low-KV BLDC presets
+plus the measured A12 8318 100KV outrunner (`a12`), and eight common NEMA
+stepper presets (`nema8`, `nema11`, `nema14`, `nema17`, `nema23`, `nema24`,
+`nema34`, `nema42`); a NEMA selection mounts the stepper on the motor cap and
+scales the first stage only when needed to clear its shaft. Selecting A12
+uses its measured motor, ventilated stator housing, and bolted rotor adapter.
 
 ## Exports
 

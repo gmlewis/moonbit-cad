@@ -296,8 +296,9 @@ Validation and rendering helpers live in `scripts/`; the
 
 `tools/actuator-studio` is a native GPU-rendered interactive designer for
 `gmlewis/cad/components::motorized_gearbox` built with `gmlewis/gpui`. Choose
-among all 5 BLDC motor presets (`5010`, `5008`, `5208`, `5065`, `6354`) and 8
-NEMA stepper presets (`nema8` through `nema42`), switch
+among all 6 BLDC motor presets (`5010`, `5008`, `5208`, `5065`, `6354`, and
+the measured `A12` 8318 100KV) and 8 NEMA stepper presets (`nema8` through
+`nema42`), switch
 between all 6 gearbox topologies, tune stage parameters and actuator options
 (`1 Stage` / `2 Stages`, output hub, heat-set inserts, Moteus shroud), inspect
 live reduction ratio, efficiency, no-load RPM, and rated/peak output torque,

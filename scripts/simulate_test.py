@@ -207,7 +207,7 @@ class BalanceCheckTest(unittest.TestCase):
         self.assertGreater(results[0].max_pitch_deg, 25.0)
 
     def test_cli_exit_codes_and_traj_csv(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(dir="/tmp") as tmp:
             stable = Path(tmp) / "stable.xml"
             unstable = Path(tmp) / "unstable.xml"
             stable.write_text(STABLE_XML)
@@ -261,7 +261,7 @@ class MotionLibraryTest(unittest.TestCase):
     def test_loading_interpolation_loop_and_reverse(self):
         from rl_env import MotionLibrary
 
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(dir="/tmp") as tmp:
             build_dir = write_synthetic_build_dir(Path(tmp), include_motions=True)
             lib = MotionLibrary.from_build_dir(build_dir)
             self.assertEqual(lib.names, ["walk", "crouch"])
@@ -300,7 +300,7 @@ class MotionLibraryTest(unittest.TestCase):
     def test_missing_motions_file_fallback(self):
         from rl_env import MotionLibrary
 
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(dir="/tmp") as tmp:
             lib = MotionLibrary(Path(tmp), fallback_names=["fallback_walk"])
             self.assertEqual(lib.names, ["fallback_walk"])
             with self.assertRaises(ValueError):
@@ -313,7 +313,7 @@ class MotionRlEnvTest(unittest.TestCase):
         import numpy as np
         from rl_env import CadRlEnv
 
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(dir="/tmp") as tmp:
             build_dir = write_synthetic_build_dir(Path(tmp), include_motions=False)
             env = CadRlEnv(build_dir, seed=0, randomize=False, episode_steps=20)
             self.assertEqual(env.obs_dim, 10 + 3 * 2)
@@ -330,7 +330,7 @@ class MotionRlEnvTest(unittest.TestCase):
         import numpy as np
         from rl_env import CadRlEnv
 
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(dir="/tmp") as tmp:
             build_dir = write_synthetic_build_dir(Path(tmp), include_motions=True)
             env = CadRlEnv(
                 build_dir,
@@ -361,7 +361,7 @@ class MotionRlEnvTest(unittest.TestCase):
                 CadRlEnv(build_dir, motion="does_not_exist")
 
     def test_cli_list_motions_kinematic_and_train_autodetect(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(dir="/tmp") as tmp:
             build_dir = write_synthetic_build_dir(Path(tmp), include_motions=True)
             train_script = ROOT / "scripts" / "train_rl.py"
             watch_script = ROOT / "scripts" / "watch_rl.py"

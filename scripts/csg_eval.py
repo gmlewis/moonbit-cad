@@ -754,7 +754,7 @@ def colorize_by_name(
     if not layers:
         return False
     with tempfile.NamedTemporaryFile(
-        "w", suffix=".json", delete=False, encoding="utf-8"
+        "w", suffix=".json", delete=False, encoding="utf-8", dir="/tmp"
     ) as handle:
         json.dump(layers, handle)
         layers_path = Path(handle.name)
@@ -1051,7 +1051,7 @@ def _bbox_distance(point: tuple[float, float, float], bb) -> float:
 
 def edge_bounds(tool: str, leaf_path: Path, timeout: int) -> list[tuple]:
     """Returns ``(index, xmin, ymin, zmin, xmax, ymax, zmax)`` for each edge."""
-    with tempfile.TemporaryDirectory(prefix="edge-bounds-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="edge-bounds-", dir="/tmp") as tmp:
         csv_path = Path(tmp) / "edges.csv"
         script = "\n".join(
             [
@@ -1350,7 +1350,7 @@ def evaluate_with_solidcraft(
     if any(ref in tool_uses for ref in first_uses):
         return None
 
-    with tempfile.TemporaryDirectory(prefix="csg-sc-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="csg-sc-", dir="/tmp") as tmp:
         tmpdir = Path(tmp)
         leaves: list[tuple[int, str]] = []
         inserted: set[int] = set()
@@ -1565,7 +1565,7 @@ def evaluate_with_ocp(
         return shape
 
     shapes: dict[int, object] = {}
-    with tempfile.TemporaryDirectory(prefix="csg-ocp-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="csg-ocp-", dir="/tmp") as tmp:
         tmpdir = Path(tmp)
         leaf_paths: dict[int, Path] = {}
         for step in all_steps:
@@ -1738,7 +1738,7 @@ def evaluate(
         )
     roots = all_roots
 
-    with tempfile.TemporaryDirectory(prefix="csg-eval-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="csg-eval-", dir="/tmp") as tmp:
         tmpdir = Path(tmp)
         commands = ["pload ALL"]
         for root in roots:
@@ -2084,12 +2084,13 @@ def main(argv: list[str] | None = None) -> int:
     if not args.input.exists():
         print(f"error: input not found: {args.input}", file=sys.stderr)
         return 2
-    output = args.output.resolve()
+    input_path = Path(os.path.abspath(args.input))
+    output = Path(os.path.abspath(args.output))
     output.parent.mkdir(parents=True, exist_ok=True)
     try:
         if args.chamfer_bottom is not None:
             chamfered, total = chamfer_bottom_step(
-                args.input.resolve(),
+                input_path,
                 output,
                 size=args.chamfer_bottom,
                 z_mm=args.chamfer_z,
@@ -2101,7 +2102,7 @@ def main(argv: list[str] | None = None) -> int:
             )
             return 0
         message = evaluate(
-            args.input.resolve(),
+            input_path,
             output,
             timeout=args.timeout,
             layers_path=args.layers,

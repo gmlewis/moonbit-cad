@@ -28,7 +28,7 @@ TRAINER = HERE / "train_rl.py"
 class TrainRlTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.out_dir = Path(tempfile.mkdtemp(prefix="cad-rl-test-"))
+        cls.out_dir = Path(tempfile.mkdtemp(prefix="cad-rl-test-", dir="/tmp"))
 
     @classmethod
     def tearDownClass(cls):
@@ -134,7 +134,7 @@ class TrainRlTest(unittest.TestCase):
         import train_rl
 
         for policy in ("linear", "mlp"):
-            with tempfile.TemporaryDirectory() as td:
+            with tempfile.TemporaryDirectory(dir="/tmp") as td:
                 td_path = Path(td)
                 obs_dim, act_dim, hidden = 10, 4, 8
                 rng = np.random.default_rng(7)

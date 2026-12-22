@@ -8,6 +8,7 @@ Entries start with the most recent releases.
 
 - Actuator Studio's default window is wider, giving every motor-preset button (including NEMA42) and the full sidebar room to display without the extra vertical padding below the canvas.
 - Actuator Studio GIF capture measures the rendered UI, grows the window if needed, and trims unused bottom space to the full UI extents.
+- Actuator Studio adds the measured A12 8318 100KV outrunner (`a12`) as a BLDC motor preset, using its A12 motor, ventilated stator housing, and rotor adapter geometry.
 
 ## [v0.2.91] - 2026-12-20
 

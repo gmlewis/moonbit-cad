@@ -3,8 +3,9 @@
 /// `gmlewis/cad/components::motorized_gearbox` with ISO 10303-21 STEP,
 /// OrcaSlicer-ready 3MF, and standalone MoonBit export. Supports all 6 gearbox
 /// topologies (Planetary, Stepped Planetary, Wolfrom 3K, Cycloidal, Cup
-/// Harmonic, Flat Harmonic), all 5 BLDC motor presets, and the 8 common NEMA
-/// stepper presets (NEMA8 through NEMA42).
+/// Harmonic, Flat Harmonic), all 6 BLDC motor presets (five low-KV outrunners
+/// plus the measured A12 8318 100KV outrunner), and the 8 common NEMA stepper
+/// presets (NEMA8 through NEMA42).
 
 ///|
 const ANIM_TIMER_ID : Int64 = 101L
@@ -819,10 +820,27 @@ fn ActuatorState::stages(
 }
 
 ///|
+fn is_a12_motor_preset(name : String) -> Bool {
+  name == "a12" || name == "a12_8318_100kv"
+}
+
+///|
+/// `motorized_gearbox` uses `motor_source = "a12"` to select the measured A12
+/// motor, housing, and rotor adapter instead of the compact BLDC preset path.
+fn ActuatorState::motor_source(self : ActuatorState) -> String {
+  if is_a12_motor_preset(self.motor_preset) {
+    "a12"
+  } else {
+    "preset"
+  }
+}
+
+///|
 fn ActuatorState::build_component(self : ActuatorState) -> @cad.Component {
   @components.motorized_gearbox(
     name="actuator_studio",
     preset=self.motor_preset,
+    motor_source=self.motor_source(),
     stages=self.stages(),
     output_hub=self.output_hub,
     output_hub_thickness_mm=10.0,
@@ -1281,6 +1299,7 @@ fn ActuatorState::to_mbt_program(self : ActuatorState) -> String {
     "  let comp = @components.motorized_gearbox(",
     "    name=\"actuator_studio\",",
     "    preset=\"\{self.motor_preset}\",",
+    "    motor_source=\"\{self.motor_source()}\",",
     "    stages=\{stages_src},",
     "    output_hub=\{self.output_hub},",
     "    output_hub_thickness_mm=10.0,",
@@ -2248,6 +2267,7 @@ fn render_view(state : ActuatorState) -> @gpui.Node {
     ("5208_180kv", "5208"),
     ("5065_270kv", "5065"),
     ("6354_190kv", "6354"),
+    ("a12", "A12"),
   ]
   for item in motor_items {
     let (id, short_label) = item
@@ -2826,7 +2846,7 @@ fn actuator_studio_help() -> String {
     "Actuator & Gearbox Studio — interactive designer for motorized gearboxes.",
     "", "Usage:", "  tools/actuator-studio/run.sh [options]", "", "Options:", "  -h, --help                 Show this help and exit",
     "  --kind <topology>          planetary, stepped, wolfrom, cycloidal, harmonic, or flat-harmonic",
-    "  --motor <preset>           BLDC preset (5010_360kv, ...) or NEMA preset (nema8..nema42)",
+    "  --motor <preset>           BLDC preset (5010_360kv, ..., a12) or NEMA preset (nema8..nema42)",
     "  --angle <radians>          Initial input angle in radians", "  --export-step <file>       Write assembled ISO 10303-21 STEP",
     "  --export-3mf <file>        Write OrcaSlicer-ready 3MF", "  --export-mbtx <file>       Write standalone MoonBit .mbtx script",
     "  --export-exploded <file>   Write exploded STEP", "  --export-gearbox <file>    Write gear-train-only STEP",
@@ -2889,7 +2909,7 @@ fn main {
           name +
           "'; choose a BLDC preset (" +
           @components.bldc_preset_names().join(", ") +
-          ") or a NEMA preset (" +
+          ", a12) or a NEMA preset (" +
           @components.nema_preset_names().join(", ") +
           ")",
         )

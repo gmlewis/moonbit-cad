@@ -548,7 +548,7 @@ script = [
     {"command": "file.insert_step", "params": {"path": str(step_p), "flatten": True}},
     {"command": "file.export_stl", "params": {"path": str(stl_p), "quality": "fine"}},
 ]
-with tempfile.TemporaryDirectory() as td:
+with tempfile.TemporaryDirectory(dir="/tmp") as td:
     sp = Path(td) / "s.json"
     sp.write_text(json.dumps(script))
     r = subprocess.run([sc, "run", str(sp), "--validation", "off", "--quiet"], capture_output=True, text=True, timeout=180)
@@ -703,7 +703,7 @@ if (( STL_REQUESTED || THREEMF_REQUESTED || PNG_REQUESTED )); then
     fi
   fi
   if [[ -z "$OUT_PATH" ]]; then
-    STEP_TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/cad-step-out.XXXXXX")"
+    STEP_TMP_DIR="$(mktemp -d /tmp/cad-step-out.XXXXXX)"
     trap 'rm -rf "$STEP_TMP_DIR"' EXIT
     OUT_PATH="$STEP_TMP_DIR/$EXAMPLE_NAME.step"
     FORWARD_ARGS+=(-o "$OUT_PATH")

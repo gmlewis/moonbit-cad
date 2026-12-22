@@ -159,7 +159,7 @@ class StepToGlbTest(unittest.TestCase):
                 ],
             }
         }
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(dir="/tmp") as tmp:
             glb = Path(tmp) / "assembly.glb"
             exp = Path(tmp) / "explode.json"
             step_to_glb._write_glb_chunks(glb, gltf, bytearray())

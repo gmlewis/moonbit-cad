@@ -17,7 +17,7 @@ Usage:
 Options:
   -h, --help                 Show this help and exit
   --kind <topology>          planetary, stepped, wolfrom, cycloidal, harmonic, or flat-harmonic
-  --motor <preset>           BLDC preset (5010_360kv, ...) or NEMA preset (nema8..nema42)
+  --motor <preset>           BLDC preset (5010_360kv, ..., a12) or NEMA preset (nema8..nema42)
   --angle <radians>          Initial input angle in radians
   --export-step <file>       Write assembled ISO 10303-21 STEP
   --export-3mf <file>        Write OrcaSlicer-ready 3MF

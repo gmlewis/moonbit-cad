@@ -82,7 +82,7 @@ def main() -> int:
         )
         return 1
 
-    with tempfile.TemporaryDirectory() as tmpdir:
+    with tempfile.TemporaryDirectory(dir="/tmp") as tmpdir:
         views: dict[str, str] = {}
         for suffix, view_cmd in VIEWS:
             png_path = Path(tmpdir) / f"{suffix}.png"

@@ -156,7 +156,7 @@ class BakeTest(unittest.TestCase):
         return env
 
     def test_bake_writes_flat_trimmed_brep_without_solidcraft(self):
-        with tempfile.TemporaryDirectory(prefix="cad-bake-test-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="cad-bake-test-", dir="/tmp") as tmp:
             root = Path(tmp)
             env = self.restricted_env(root)
             baked = root / "baked.step"
@@ -201,7 +201,7 @@ class BakeTest(unittest.TestCase):
             self.assertIn("[PASS] topology", validated.stdout)
 
     def test_bake_missing_parent_is_a_coded_failure(self):
-        with tempfile.TemporaryDirectory(prefix="cad-bake-path-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="cad-bake-path-", dir="/tmp") as tmp:
             root = Path(tmp)
             target = root / "missing" / "baked.step"
             out = subprocess.run(
@@ -220,7 +220,7 @@ class BakeTest(unittest.TestCase):
             self.assertIn("--bake", record["message"])
 
     def test_bake_without_python_is_a_coded_failure(self):
-        with tempfile.TemporaryDirectory(prefix="cad-bake-nopy-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="cad-bake-nopy-", dir="/tmp") as tmp:
             root = Path(tmp)
             env = dict(os.environ)
             env["HOME"] = str(root)

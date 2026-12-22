@@ -352,6 +352,24 @@ test "all 5 BLDC motor presets resolve cleanly" {
 }
 
 ///|
+test "A12 motor preset uses the measured A12 geometry in the studio" {
+  let state = ActuatorState::new()
+  state.motor_preset = "a12"
+  assert_eq(state.motor_source(), "a12")
+  let comp = state.build_component()
+  assert_true(comp.total_mass_kg() > 0.0)
+  let has_stator_screw = comp.to_design().nodes
+    .iter()
+    .any(fn(n) { n.name.contains("motor_stator_screw_0") })
+  assert_true(has_stator_screw, msg="expected A12 housing stator bolts")
+  let program = state.to_mbt_program()
+  assert_true(program.contains("preset=\"a12\""))
+  assert_true(program.contains("motor_source=\"a12\""))
+  state.motor_preset = "a12_8318_100kv"
+  assert_eq(state.motor_source(), "a12")
+}
+
+///|
 test "all common NEMA stepper presets build in the studio" {
   let state = ActuatorState::new()
   let names = @components.nema_preset_names()

@@ -212,15 +212,7 @@ async fn find_in_path(name : String) -> String? {
 
 ///|
 fn tmp_root() -> String {
-  let tmp = match @env.get_env_var("TMPDIR") {
-    Some(value) => value
-    None => "/tmp"
-  }
-  if tmp.length() > 1 && tmp.has_suffix("/") {
-    tmp[:tmp.length() - 1].to_owned()
-  } else {
-    tmp
-  }
+  "/tmp"
 }
 
 ///|

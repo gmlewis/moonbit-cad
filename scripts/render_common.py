@@ -266,7 +266,7 @@ def composite_views(
         return False
     svg_text = _svg_composite(views, labels, cell_w, cell_h)
     with tempfile.NamedTemporaryFile(
-        mode="w", suffix=".svg", delete=False, encoding="utf-8"
+        mode="w", suffix=".svg", delete=False, encoding="utf-8", dir="/tmp"
     ) as tmp_svg:
         tmp_svg.write(svg_text)
         tmp_svg_path = tmp_svg.name
