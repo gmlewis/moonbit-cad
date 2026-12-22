@@ -66,8 +66,10 @@ Headless CLI exports are also supported:
 ./run.sh --export-gifs --out-dir /tmp/gifs --target-mb 3.0
 ```
 
-`--export-gifs` auto-captures the live Studio UI, renders deterministic 1×-speed
-frames in pure MoonBit (`@gpui.rasterize_paths` + `@gif.encode_all`), and writes
+`--export-gifs` auto-captures the live Studio UI, growing the window if needed
+and trimming unused bottom space to the rendered UI's full extents, renders
+deterministic 1×-speed frames in pure MoonBit (`@gpui.rasterize_paths` +
+`@gif.encode_all`), and writes
 `assets/actuator-<kind>.gif` (or `<out-dir>/actuator-<kind>.gif`). `--kind`
 limits the export to one topology; `--target-mb` sets the size budget (default
 `3.0`). On macOS, `capture_window_png` needs Screen Recording permission for

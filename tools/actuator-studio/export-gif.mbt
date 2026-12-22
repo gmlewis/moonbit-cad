@@ -4,9 +4,6 @@
 /// encode a shared-palette transparency-diff GIF with `@gif.encode_all`.
 
 ///|
-const GIF_CAPTURE_TIMER_ID : Int64 = 210L
-
-///|
 const GIF_EXPORT_PREFIX : String = "actuator"
 
 ///|
@@ -43,6 +40,8 @@ priv struct CapturedBackdrop {
   png_path : String
   info : @gpui.CaptureInfo
   box_bounds : @gpui.NodeBounds
+  /// Logical UI content height, used to trim unused bottom space.
+  crop_h : Int32
 }
 
 ///|
@@ -50,6 +49,8 @@ priv struct GifCaptureSession {
   queue : Array[@components.GearboxStageKind]
   mut index : Int32
   mut retries : Int32
+  mut fit_attempts : Int32
+  mut wait_ticks : Int32
   mut armed : Bool
   mut finished : Bool
   captures : Array[CapturedBackdrop]
@@ -68,6 +69,8 @@ fn GifCaptureSession::new(
     queue,
     index: 0,
     retries: 0,
+    fit_attempts: 0,
+    wait_ticks: 0,
     armed: false,
     finished: false,
     captures: [],
@@ -166,7 +169,7 @@ fn gif_max_d(a : Double, b : Double) -> Double {
 fn gif_canvas_size_wh(width : Double, height : Double) -> Int32 {
   let side = gif_min_d(width, height)
   if side > 0.0 {
-    let fitting = (side - 8.0).to_int()
+    let fitting = side.to_int()
     if fitting < 8 {
       8
     } else {
@@ -178,8 +181,9 @@ fn gif_canvas_size_wh(width : Double, height : Double) -> Int32 {
 }
 
 ///|
-/// Map `CANVAS_BOX_ID` bounds and `CaptureInfo` into the 1x logical backdrop's
-/// inner canvas rectangle (inside the 1 px border of the rounded stage div).
+/// Map the square `CANVAS_BOX_ID` bounds and `CaptureInfo` into the 1x
+/// logical backdrop's inner canvas rectangle (inside the 1 px border of the
+/// rounded stage div).
 fn gif_canvas_inner_rect_xy(
   box_x : Double,
   box_y : Double,
@@ -229,6 +233,39 @@ fn gif_copy_rgba(src : @image.RGBA) -> @image.RGBA {
   let rect = src.rect
   let w = rect.dx()
   let h = rect.dy()
+  let data : Array[Byte] = Array::make(w * h * 4, b'\x00')
+  let pix = src.pix
+  for y in 0..<h {
+    let src_row = y * src.stride
+    let dst_row = y * w * 4
+    for x in 0..<w {
+      let s = src_row + x * 4
+      let d = dst_row + x * 4
+      data[d] = pix[s]
+      data[d + 1] = pix[s + 1]
+      data[d + 2] = pix[s + 2]
+      data[d + 3] = pix[s + 3]
+    }
+  }
+  @image.RGBA::{
+    pix: @io.Slice::new(data),
+    stride: w * 4,
+    rect: @image.rect(0, 0, w, h),
+  }
+}
+
+///|
+/// Returns the top `new_h` rows of `src`, keeping the full width.
+fn gif_crop_rgba_height(src : @image.RGBA, new_h : Int32) -> @image.RGBA {
+  let rect = src.rect
+  let w = rect.dx()
+  let h = gif_min_i32(rect.dy(), new_h)
+  if h <= 0 {
+    return src
+  }
+  if h == rect.dy() {
+    return gif_copy_rgba(src)
+  }
   let data : Array[Byte] = Array::make(w * h * 4, b'\x00')
   let pix = src.pix
   for y in 0..<h {
@@ -808,29 +845,106 @@ fn gif_capture_begin(
 }
 
 ///|
+/// Measured logical height of the rendered UI: the taller of the sidebar
+/// content plus its bottom padding and the main-pane status row plus its
+/// bottom padding. Returns 0 before the first layout pass.
+fn gif_ui_extent_h() -> Int32 {
+  let content = @gpui.node_bounds(SIDEBAR_CONTENT_ID)
+  let status = @gpui.node_bounds(STATUS_ROW_ID)
+
+  // Both probes are populated by the capture_bounds markers on the view.
+  if content.width <= 0.0 ||
+    content.height <= 0.0 ||
+    status.width <= 0.0 ||
+    status.height <= 0.0 {
+    return 0
+  }
+  let sidebar_bottom = (content.y + content.height + SIDEBAR_PADDING.to_double())
+    .ceil()
+    .to_int()
+  let status_bottom = (status.y + status.height + MAIN_PANE_PADDING.to_double())
+    .ceil()
+    .to_int()
+
+  //
+  gif_max_i32(sidebar_bottom, status_bottom)
+}
+
+///|
+/// Grows the Studio window when the captured UI needs more room than the
+/// current window provides. The sidebar content and the main-pane status row
+/// are measured directly, so new sections or taller layouts automatically
+/// extend the captured window instead of being cropped.
+///
+/// Returns true when a resize was requested and the caller should wait for
+/// the next layout pass before capturing.
+fn gif_fit_window_to_ui(session : GifCaptureSession) -> Bool {
+  let info = @gpui.window_info()
+  let needed_h = gif_ui_extent_h()
+  if needed_h <= 0 {
+    return false
+  }
+  let current_w = info.width.to_int()
+  let current_h = info.height.to_int()
+  if needed_h <= current_h + 1 {
+    session.fit_attempts = 0
+    return false
+  }
+  if session.fit_attempts >= 4 {
+    return false
+  }
+  session.fit_attempts += 1
+  let new_w = gif_max_i32(current_w, DEFAULT_WINDOW_WIDTH)
+  let new_h = gif_max_i32(current_h, needed_h)
+  println(
+    "Resizing Studio window to \{new_w}x\{new_h} to capture the full UI extents",
+  )
+  @gpui.resize_window(new_w, new_h)
+  true
+}
+
+///|
 fn gif_advance_capture(
   state : ActuatorState,
   session : GifCaptureSession,
 ) -> Unit {
-  if session.error != "" || session.index >= session.queue.length() {
-    @gpui.quit()
+  if session.wait_ticks > 0 {
+    session.wait_ticks -= 1
     return
+  }
+  if session.error != "" {
+    abort(session.error)
+  }
+  if session.index >= session.queue.length() {
+    @env.exit(0)
   }
   let kind = session.queue[session.index]
   state.kind = kind
   state.input_angle_rad = 0.0
   state.playing = false
   let bounds = @gpui.node_bounds(CANVAS_BOX_ID)
-  if bounds.width <= 0.0 || bounds.height <= 0.0 {
+  let content = @gpui.node_bounds(SIDEBAR_CONTENT_ID)
+  let status = @gpui.node_bounds(STATUS_ROW_ID)
+  if bounds.width <= 0.0 ||
+    bounds.height <= 0.0 ||
+    content.width <= 0.0 ||
+    content.height <= 0.0 ||
+    status.width <= 0.0 ||
+    status.height <= 0.0 {
     session.retries += 1
     if session.retries <= 50 {
-      @gpui.after(100UL, GIF_CAPTURE_TIMER_ID)
+      session.wait_ticks = 1
       return
     }
-    session.error = "canvas bounds unavailable for " + gif_kind_slug(kind)
+    session.error = "UI bounds unavailable for " + gif_kind_slug(kind)
     gif_finish_export(state, session)
     return
   }
+  if gif_fit_window_to_ui(session) {
+    session.wait_ticks = 1
+    return
+  }
+  let crop_h = gif_ui_extent_h()
   let png_path = "/tmp/\{GIF_EXPORT_PREFIX}-studio-gif-\{gif_kind_slug(kind)}.png"
   match @gpui.capture_window_png(png_path) {
     Ok(info) =>
@@ -839,6 +953,7 @@ fn gif_advance_capture(
         png_path,
         info,
         box_bounds: bounds,
+        crop_h,
       })
     Err(msg) => {
       session.error = "capture failed for \{gif_kind_slug(kind)}: \{msg}"
@@ -847,15 +962,17 @@ fn gif_advance_capture(
     }
   }
   session.retries = 0
+  session.fit_attempts = 0
   session.index += 1
   if session.index < session.queue.length() {
     state.kind = session.queue[session.index]
     state.input_angle_rad = 0.0
     state.playing = false
-    @gpui.after(200UL, GIF_CAPTURE_TIMER_ID)
+    @gpui.activate_window()
+    session.wait_ticks = 2
   } else {
     gif_finish_export(state, session)
-    @gpui.quit()
+    @env.exit(0)
   }
 }
 
@@ -877,11 +994,17 @@ fn gif_export_captured(
       abort("PNG decode failed for \{cap.png_path}: \{e.to_string()}")
   }
   let decoded = gif_image_to_rgba(img)
-  let logical = if cap.info.scale > 1.0 {
+  let scaled = if cap.info.scale > 1.0 {
     gif_downsample_rgba(decoded, cap.info.scale)
   } else {
     decoded
   }
+  // Trim unused window space below the rendered UI, keeping the titlebar and
+  // the full content extents measured when the window was captured.
+  let crop_h = (cap.info.content_origin_y + cap.crop_h.to_double())
+    .ceil()
+    .to_int()
+  let logical = gif_crop_rgba_height(scaled, crop_h)
   let backdrop = gif_resize_to_width(logical, GIF_TARGET_WIDTH)
   let logical_rect = gif_canvas_inner_rect(cap.box_bounds, cap.info)
   let final_scale = backdrop.rect.dx().to_double() /

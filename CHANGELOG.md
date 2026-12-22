@@ -6,6 +6,9 @@ Entries start with the most recent releases.
 
 ## [Unreleased]
 
+- Actuator Studio's default window is wider, giving every motor-preset button (including NEMA42) and the full sidebar room to display without the extra vertical padding below the canvas.
+- Actuator Studio GIF capture measures the rendered UI, grows the window if needed, and trims unused bottom space to the full UI extents.
+
 ## [v0.2.91] - 2026-12-20
 
 - Actuator Studio `-h`/`--help` prints CLI usage.

@@ -21,14 +21,14 @@ test "canvas inner rect maps capture info into 1x logical backdrop" {
     content_origin_x: 0.0,
     content_origin_y: 28.0,
   }
-  let rect = gif_canvas_inner_rect_xy(350.0, 100.0, 440.0, 480.0, info)
+  let rect = gif_canvas_inner_rect_xy(350.0, 100.0, 440.0, 440.0, info)
   let logical_w = (info.width.to_double() / info.scale).round().to_int()
   let logical_h = (info.height.to_double() / info.scale).round().to_int()
-  let canvas_size = gif_canvas_size_wh(440.0, 480.0)
+  let canvas_size = gif_canvas_size_wh(440.0, 440.0)
   assert_eq(rect.w, canvas_size - 2)
   assert_eq(rect.h, canvas_size - 2)
-  assert_eq(rect.x, 355)
-  assert_eq(rect.y, 153)
+  assert_eq(rect.x, 351)
+  assert_eq(rect.y, 129)
   assert_true(rect.x > 0 && rect.y > 0)
   assert_true(rect.x + rect.w < logical_w)
   assert_true(rect.y + rect.h < logical_h)

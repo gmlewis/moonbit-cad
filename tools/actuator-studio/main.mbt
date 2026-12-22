@@ -18,6 +18,47 @@ const LAYOUT_TIMER_ID : Int64 = 208L
 const CANVAS_BOX_ID : String = "actuator-canvas-box"
 
 ///|
+/// Window-coordinate bounds of the sidebar's unconstrained content column.
+/// The capture pipeline measures this node to size the window to the full UI.
+const SIDEBAR_CONTENT_ID : String = "actuator-sidebar-content"
+
+///|
+/// Window-coordinate bounds of the status row at the bottom of the main pane.
+/// The capture pipeline checks it alongside the sidebar to avoid clipping the
+/// main pane when its layout changes.
+const STATUS_ROW_ID : String = "actuator-status-row"
+
+///|
+const MAIN_PANE_ID : String = "actuator-main-pane"
+
+///|
+const LEGEND_ROW_ID : String = "actuator-legend-row"
+
+///|
+const TRANSPORT_ROW_ID : String = "actuator-transport-row"
+
+///|
+const MAIN_PANE_PADDING : Int32 = 16
+
+///|
+const MAIN_PANE_GAP : Int32 = 10
+
+///|
+const SIDEBAR_WIDTH : Int32 = 400
+
+///|
+const SIDEBAR_PADDING : Int32 = 15
+
+///|
+/// Default Studio window size. Wide enough for the full NEMA preset row and
+/// tall enough for the complete sidebar, including the export buttons, with
+/// no extra vertical padding between the canvas and its controls.
+const DEFAULT_WINDOW_WIDTH : Int32 = 1120
+
+///|
+const DEFAULT_WINDOW_HEIGHT : Int32 = 980
+
+///|
 const SAVE_STEP_ID : Int64 = 202L
 
 ///|
@@ -1970,7 +2011,13 @@ fn render_params_section(state : ActuatorState) -> @gpui.Node {
 
 ///|
 fn render_legend(kind : @components.GearboxStageKind) -> @gpui.Node {
-  let row = @gpui.div().flex_row().gap(14).items_center().justify_center()
+  let row = @gpui.div()
+    .named(LEGEND_ROW_ID)
+    .capture_bounds()
+    .flex_row()
+    .gap(14)
+    .items_center()
+    .justify_center()
   match kind {
     @components.GearboxStageKind::Planetary =>
       row
@@ -2194,7 +2241,7 @@ fn render_view(state : ActuatorState) -> @gpui.Node {
   let is_pip = state.supports_elbows() && state.num_elbows > 0
 
   // Motor preset buttons: BLDC row plus two NEMA rows.
-  let motor_row = @gpui.div().flex_row().gap(4).w_full()
+  let motor_row = @gpui.div().flex_row().flex_wrap().gap(4).w_full()
   let motor_items : Array[(String, String)] = [
     ("5010_360kv", "5010"),
     ("5008_335kv", "5008"),
@@ -2217,8 +2264,8 @@ fn render_view(state : ActuatorState) -> @gpui.Node {
     )
     |> ignore
   }
-  let nema_row1 = @gpui.div().flex_row().gap(4).w_full()
-  let nema_row2 = @gpui.div().flex_row().gap(4).w_full()
+  let nema_row1 = @gpui.div().flex_row().flex_wrap().gap(4).w_full()
+  let nema_row2 = @gpui.div().flex_row().flex_wrap().gap(4).w_full()
   let nema_items : Array[(String, String)] = [
     ("nema8", "NEMA8"),
     ("nema11", "NEMA11"),
@@ -2250,6 +2297,7 @@ fn render_view(state : ActuatorState) -> @gpui.Node {
   // Topology buttons (2 rows of 3)
   let topo_row1 = @gpui.div()
     .flex_row()
+    .flex_wrap()
     .gap(5)
     .w_full()
     .child(
@@ -2288,6 +2336,7 @@ fn render_view(state : ActuatorState) -> @gpui.Node {
 
   let topo_row2 = @gpui.div()
     .flex_row()
+    .flex_wrap()
     .gap(5)
     .w_full()
     .child(
@@ -2327,6 +2376,7 @@ fn render_view(state : ActuatorState) -> @gpui.Node {
   // Actuator hardware options
   let opts_row = @gpui.div()
     .flex_row()
+    .flex_wrap()
     .gap(5)
     .w_full()
     .child(
@@ -2413,172 +2463,146 @@ fn render_view(state : ActuatorState) -> @gpui.Node {
 
   let sidebar = @gpui.div()
     .flex_col()
-    .w(356)
+    .w(SIDEBAR_WIDTH)
     .h_full()
-    .p(15)
-    .gap(8)
+    .p(SIDEBAR_PADDING)
     .bg("#0f172a")
     .border_right(1)
     .border_color("#1e293b")
     .child(
       @gpui.div()
+      .named(SIDEBAR_CONTENT_ID)
+      .capture_bounds()
       .flex_col()
-      .gap(1)
-      .child(
-        @gpui.text_view("Actuator & Gearbox Studio")
-        .text_size(18)
-        .text_color("#f8fafc")
-        .font_weight(700),
-      )
-      .child(
-        @gpui.text_view("Native MoonBit GPUI · gmlewis/cad")
-        .text_size(11)
-        .text_color("#64748b"),
-      ),
-    )
-    .child(
-      @gpui.div()
-      .flex_col()
-      .gap(4)
       .w_full()
-      .child(section_header("BLDC MOTOR PRESET"))
-      .child(motor_row)
-      .child(section_header("NEMA STEPPER PRESET"))
-      .child(nema_row1)
-      .child(nema_row2)
-      .child(@gpui.text_view(motor_info).text_size(10).text_color("#94a3b8")),
-    )
-    .child(
-      @gpui.div()
-      .flex_col()
-      .gap(4)
-      .w_full()
-      .child(section_header("GEARBOX TOPOLOGY"))
-      .child(topo_row1)
-      .child(topo_row2)
-      .child(goal_button(state)),
-    )
-    .child(
-      @gpui.div()
-      .flex_col()
-      .gap(2)
-      .w_full()
-      .child(section_header("STAGE PARAMETERS"))
-      .child(render_params_section(state))
-      .child(render_elbows_row(state)),
-    )
-    .child(
-      @gpui.div()
-      .flex_col()
-      .gap(4)
-      .w_full()
-      .child(section_header("ACTUATOR OPTIONS"))
-      .child(opts_row),
-    )
-    .child(telemetry)
-    .child(
-      @gpui.div()
-      .flex_col()
-      .gap(6)
-      .w_full()
-      .pt(2)
+      .gap(8)
       .child(
         @gpui.div()
-        .flex_row()
-        .gap(6)
-        .w_full()
+        .flex_col()
+        .gap(1)
         .child(
-          @gpui.div()
-          .flex_row()
-          .grow(1.0)
-          .py(8)
-          .rounded(8)
-          .bg("#10b981")
-          .hover_bg("#059669")
-          .border(1, "#34d399")
-          .items_center()
-          .justify_center()
-          .cursor_pointer()
-          .on_click(fn(_) {
-            let suggested = "actuator-\{state.motor_preset}-\{state.kind_slug()}.step"
-            @gpui.new_path(
-              request_id=SAVE_STEP_ID,
-              directory=state.export_directory(),
-              suggested_name=suggested,
-            )
-          })
-          .child(
-            @gpui.text("Export STEP…")
-            .text_size(12)
-            .text_color("#022c22")
-            .font_weight(700),
-          ),
+          @gpui.text_view("Actuator & Gearbox Studio")
+          .text_size(18)
+          .text_color("#f8fafc")
+          .font_weight(700),
         )
         .child(
-          @gpui.div()
-          .flex_row()
-          .grow(1.0)
-          .py(8)
-          .rounded(8)
-          .bg("#0284c7")
-          .hover_bg("#0369a1")
-          .border(1, "#38bdf8")
-          .items_center()
-          .justify_center()
-          .cursor_pointer()
-          .on_click(fn(_) {
-            let suggested = "actuator-\{state.motor_preset}-\{state.kind_slug()}.3mf"
-            @gpui.new_path(
-              request_id=SAVE_3MF_ID,
-              directory=state.export_directory(),
-              suggested_name=suggested,
-            )
-          })
-          .child(
-            @gpui.text("Export 3MF…")
-            .text_size(12)
-            .text_color("#f0f9ff")
-            .font_weight(700),
-          ),
+          @gpui.text_view("Native MoonBit GPUI · gmlewis/cad")
+          .text_size(11)
+          .text_color("#64748b"),
         ),
       )
       .child(
         @gpui.div()
-        .flex_row()
+        .flex_col()
+        .gap(4)
         .w_full()
-        .py(7)
-        .rounded(8)
-        .bg("#1e293b")
-        .hover_bg("#334155")
-        .border(1, "#475569")
-        .items_center()
-        .justify_center()
-        .cursor_pointer()
-        .on_click(fn(_) {
-          let suggested = "actuator-\{state.motor_preset}-\{state.kind_slug()}.mbtx"
-          @gpui.new_path(
-            request_id=SAVE_MBT_ID,
-            directory=state.export_directory(),
-            suggested_name=suggested,
+        .child(section_header("BLDC MOTOR PRESET"))
+        .child(motor_row)
+        .child(section_header("NEMA STEPPER PRESET"))
+        .child(nema_row1)
+        .child(nema_row2)
+        .child(@gpui.text_view(motor_info).text_size(10).text_color("#94a3b8")),
+      )
+      .child(
+        @gpui.div()
+        .flex_col()
+        .gap(4)
+        .w_full()
+        .child(section_header("GEARBOX TOPOLOGY"))
+        .child(topo_row1)
+        .child(topo_row2)
+        .child(goal_button(state)),
+      )
+      .child(
+        @gpui.div()
+        .flex_col()
+        .gap(2)
+        .w_full()
+        .child(section_header("STAGE PARAMETERS"))
+        .child(render_params_section(state))
+        .child(render_elbows_row(state)),
+      )
+      .child(
+        @gpui.div()
+        .flex_col()
+        .gap(4)
+        .w_full()
+        .child(section_header("ACTUATOR OPTIONS"))
+        .child(opts_row),
+      )
+      .child(telemetry)
+      .child(
+        @gpui.div()
+        .flex_col()
+        .gap(6)
+        .w_full()
+        .pt(2)
+        .child(
+          @gpui.div()
+          .flex_row()
+          .gap(6)
+          .w_full()
+          .child(
+            @gpui.div()
+            .flex_row()
+            .grow(1.0)
+            .py(8)
+            .rounded(8)
+            .bg("#10b981")
+            .hover_bg("#059669")
+            .border(1, "#34d399")
+            .items_center()
+            .justify_center()
+            .cursor_pointer()
+            .on_click(fn(_) {
+              let suggested = "actuator-\{state.motor_preset}-\{state.kind_slug()}.step"
+              @gpui.new_path(
+                request_id=SAVE_STEP_ID,
+                directory=state.export_directory(),
+                suggested_name=suggested,
+              )
+            })
+            .child(
+              @gpui.text("Export STEP…")
+              .text_size(12)
+              .text_color("#022c22")
+              .font_weight(700),
+            ),
           )
-        })
-        .child(
-          @gpui.text("Export MBTX…")
-          .text_size(12)
-          .text_color("#e2e8f0")
-          .font_weight(600),
-        ),
-      )
-      .child(
-        @gpui.div()
-        .flex_row()
-        .gap(6)
-        .w_full()
+          .child(
+            @gpui.div()
+            .flex_row()
+            .grow(1.0)
+            .py(8)
+            .rounded(8)
+            .bg("#0284c7")
+            .hover_bg("#0369a1")
+            .border(1, "#38bdf8")
+            .items_center()
+            .justify_center()
+            .cursor_pointer()
+            .on_click(fn(_) {
+              let suggested = "actuator-\{state.motor_preset}-\{state.kind_slug()}.3mf"
+              @gpui.new_path(
+                request_id=SAVE_3MF_ID,
+                directory=state.export_directory(),
+                suggested_name=suggested,
+              )
+            })
+            .child(
+              @gpui.text("Export 3MF…")
+              .text_size(12)
+              .text_color("#f0f9ff")
+              .font_weight(700),
+            ),
+          ),
+        )
         .child(
           @gpui.div()
           .flex_row()
-          .grow(1.0)
-          .py(8)
+          .w_full()
+          .py(7)
           .rounded(8)
           .bg("#1e293b")
           .hover_bg("#334155")
@@ -2587,15 +2611,15 @@ fn render_view(state : ActuatorState) -> @gpui.Node {
           .justify_center()
           .cursor_pointer()
           .on_click(fn(_) {
-            let suggested = "actuator-\{state.motor_preset}-\{state.kind_slug()}-exploded.step"
+            let suggested = "actuator-\{state.motor_preset}-\{state.kind_slug()}.mbtx"
             @gpui.new_path(
-              request_id=SAVE_EXPLODED_ID,
+              request_id=SAVE_MBT_ID,
               directory=state.export_directory(),
               suggested_name=suggested,
             )
           })
           .child(
-            @gpui.text("Exploded STEP…")
+            @gpui.text("Export MBTX…")
             .text_size(12)
             .text_color("#e2e8f0")
             .font_weight(600),
@@ -2604,35 +2628,70 @@ fn render_view(state : ActuatorState) -> @gpui.Node {
         .child(
           @gpui.div()
           .flex_row()
-          .grow(1.0)
-          .py(8)
-          .rounded(8)
-          .bg("#1e293b")
-          .hover_bg("#334155")
-          .border(1, "#475569")
-          .items_center()
-          .justify_center()
-          .cursor_pointer()
-          .on_click(fn(_) {
-            let suggested = "actuator-\{state.motor_preset}-\{state.kind_slug()}-gearbox-only.step"
-            @gpui.new_path(
-              request_id=SAVE_GEARBOX_ID,
-              directory=state.export_directory(),
-              suggested_name=suggested,
-            )
-          })
+          .gap(6)
+          .w_full()
           .child(
-            @gpui.text("Gearbox Only STEP…")
-            .text_size(12)
-            .text_color("#e2e8f0")
-            .font_weight(600),
+            @gpui.div()
+            .flex_row()
+            .grow(1.0)
+            .py(8)
+            .rounded(8)
+            .bg("#1e293b")
+            .hover_bg("#334155")
+            .border(1, "#475569")
+            .items_center()
+            .justify_center()
+            .cursor_pointer()
+            .on_click(fn(_) {
+              let suggested = "actuator-\{state.motor_preset}-\{state.kind_slug()}-exploded.step"
+              @gpui.new_path(
+                request_id=SAVE_EXPLODED_ID,
+                directory=state.export_directory(),
+                suggested_name=suggested,
+              )
+            })
+            .child(
+              @gpui.text("Exploded STEP…")
+              .text_size(12)
+              .text_color("#e2e8f0")
+              .font_weight(600),
+            ),
+          )
+          .child(
+            @gpui.div()
+            .flex_row()
+            .grow(1.0)
+            .py(8)
+            .rounded(8)
+            .bg("#1e293b")
+            .hover_bg("#334155")
+            .border(1, "#475569")
+            .items_center()
+            .justify_center()
+            .cursor_pointer()
+            .on_click(fn(_) {
+              let suggested = "actuator-\{state.motor_preset}-\{state.kind_slug()}-gearbox-only.step"
+              @gpui.new_path(
+                request_id=SAVE_GEARBOX_ID,
+                directory=state.export_directory(),
+                suggested_name=suggested,
+              )
+            })
+            .child(
+              @gpui.text("Gearbox Only STEP…")
+              .text_size(12)
+              .text_color("#e2e8f0")
+              .font_weight(600),
+            ),
           ),
-        ),
-      )
-      .child(render_printable_row(state)),
+        )
+        .child(render_printable_row(state)),
+      ),
     )
 
   let transport_bar = @gpui.div()
+    .named(TRANSPORT_ROW_ID)
+    .capture_bounds()
     .flex_row()
     .gap(6)
     .items_center()
@@ -2672,29 +2731,41 @@ fn render_view(state : ActuatorState) -> @gpui.Node {
       pill_button("↺ Reset", false, fn() { state.input_angle_rad = 0.0 }),
     )
 
-  let canvas_bounds = @gpui.node_bounds(CANVAS_BOX_ID)
-  let side = if canvas_bounds.width < canvas_bounds.height {
-    canvas_bounds.width
-  } else {
-    canvas_bounds.height
-  }
-  let canvas_size = if side > 0.0 {
-    let fitting = (side - 8.0).to_int()
-    if fitting < 8 {
-      8
+  let main_bounds = @gpui.node_bounds(MAIN_PANE_ID)
+  let legend_bounds = @gpui.node_bounds(LEGEND_ROW_ID)
+  let transport_bounds = @gpui.node_bounds(TRANSPORT_ROW_ID)
+  let status_bounds = @gpui.node_bounds(STATUS_ROW_ID)
+  let chrome_h = 2.0 * MAIN_PANE_PADDING.to_double() +
+    3.0 * MAIN_PANE_GAP.to_double() +
+    legend_bounds.height +
+    transport_bounds.height +
+    status_bounds.height
+  let have_layout = main_bounds.width > 0.0 &&
+    main_bounds.height > 0.0 &&
+    legend_bounds.height > 0.0 &&
+    transport_bounds.height > 0.0 &&
+    status_bounds.height > 0.0
+  let canvas_size = if have_layout {
+    let avail_w = main_bounds.width - 2.0 * MAIN_PANE_PADDING.to_double() - 8.0
+    let avail_h = main_bounds.height - chrome_h - 8.0
+    let side = if avail_w < avail_h { avail_w } else { avail_h }
+    if side >= 8.0 {
+      side.to_int()
     } else {
-      fitting
+      8
     }
   } else {
     CANVAS_SIZE
   }
 
   let main_pane = @gpui.div()
+    .named(MAIN_PANE_ID)
+    .capture_bounds()
     .flex_col()
     .grow(1.0)
     .h_full()
-    .p(16)
-    .gap(10)
+    .p(MAIN_PANE_PADDING)
+    .gap(MAIN_PANE_GAP)
     .items_center()
     .justify_center()
     .bg("#020617")
@@ -2703,8 +2774,6 @@ fn render_view(state : ActuatorState) -> @gpui.Node {
       @gpui.div()
       .named(CANVAS_BOX_ID)
       .capture_bounds()
-      .w_full()
-      .grow(1.0)
       .flex_row()
       .items_center()
       .justify_center()
@@ -2713,6 +2782,8 @@ fn render_view(state : ActuatorState) -> @gpui.Node {
     .child(transport_bar)
     .child(
       @gpui.div()
+      .named(STATUS_ROW_ID)
+      .capture_bounds()
       .flex_row()
       .gap(8)
       .items_center()
@@ -2955,18 +3026,20 @@ fn main {
       fn() {
         if !session.armed {
           session.armed = true
-          @gpui.after(200UL, GIF_CAPTURE_TIMER_ID)
+          session.wait_ticks = 1
+          @gpui.activate_window()
+          @gpui.tick(LAYOUT_TIMER_ID, 200)
         }
         render_view(state)
       },
       fn(event) {
-        if event.type_ == "timer" && event.timer_id == GIF_CAPTURE_TIMER_ID {
+        if event.type_ == "timer" && event.timer_id == LAYOUT_TIMER_ID {
           gif_advance_capture(state, session)
         }
       },
       title="Actuator & Gearbox Studio",
-      width=1040,
-      height=900,
+      width=DEFAULT_WINDOW_WIDTH,
+      height=DEFAULT_WINDOW_HEIGHT,
     )
     gif_finish_export(state, session)
     return
@@ -3048,7 +3121,7 @@ fn main {
       }
     },
     title="Actuator & Gearbox Studio",
-    width=1040,
-    height=900,
+    width=DEFAULT_WINDOW_WIDTH,
+    height=DEFAULT_WINDOW_HEIGHT,
   )
 }
