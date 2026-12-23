@@ -1,9 +1,9 @@
 ///|
 /// Small assertion and process helpers shared by the MoonBit test harnesses
 /// under `scripts/`.
-pub struct TestRunner {
-  priv failures : Array[String]
-  priv mut passed : Int32
+struct TestRunner {
+  failures : Array[String]
+  mut passed : Int32
 }
 
 ///|

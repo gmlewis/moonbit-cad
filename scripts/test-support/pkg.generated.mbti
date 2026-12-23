@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "gmlewis/cad/scripts/test-support"
 
 import {
@@ -54,9 +54,7 @@ pub async fn write_text(String, String) -> Unit
 // Errors
 
 // Types and methods
-pub struct TestRunner {
-  // private fields
-}
+type TestRunner
 pub fn TestRunner::check(Self, Bool, String) -> Unit
 pub fn TestRunner::check_contains(Self, String, String, String) -> Unit
 pub fn TestRunner::check_eq(Self, String, String, String) -> Unit
