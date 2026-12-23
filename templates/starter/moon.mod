@@ -3,7 +3,7 @@ name = "gmlewis/cad-starter"
 version = "0.0.0"
 
 import {
-  "gmlewis/cad@0.2.95",
+  "gmlewis/cad@0.2.96",
   "moonbitlang/async@0.22.11",
 }
 

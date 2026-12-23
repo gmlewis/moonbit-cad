@@ -6,6 +6,8 @@ Entries start with the most recent releases.
 
 ## [Unreleased]
 
+## [v0.2.96] - 2026-12-22
+
 ### Fixed
 
 - Actuator Studio's exported `.mbtx` scripts are now full `gmlewis/cad/cli` programs: they accept the standard example flags (`-o/--out`, `--step`, `--3mf`, `--stl`, `--png`, `--view`, `--headless`, `--bake`, Blender/glTF/URDF/bundle/package outputs, checks, and `--help`) instead of treating the first positional argument as an output path.
