@@ -1,4 +1,14 @@
 ///|
+/// Returns true when `MOON_TEST_SHORT=1` is set (fast local gate, analogous
+/// to Go's `go test -short`). CI leaves it unset so all heavy B-Rep tests run.
+fn test_short_mode() -> Bool {
+  match @env.get_env_vars().get("MOON_TEST_SHORT") {
+    Some("1") | Some("true") => true
+    _ => false
+  }
+}
+
+///|
 fn build_drive() -> @cad.Component {
   match @mechanisms.belt_drive(name="test_drive") {
     Ok(drive) => drive
@@ -8,6 +18,11 @@ fn build_drive() -> @cad.Component {
 
 ///|
 test "belt drive BOM, assembly checks, geometry, coupling, and pitch length" {
+  if test_short_mode() {
+    return
+  }
+
+  //
   let drive = build_drive()
 
   // BOM contents.

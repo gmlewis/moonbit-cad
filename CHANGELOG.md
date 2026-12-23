@@ -6,6 +6,14 @@ Entries start with the most recent releases.
 
 ## [Unreleased]
 
+### Fixed
+
+- Motorized gearboxes now physically couple every Stage 1 input to its motor: non-A12 stages use an integral clamp hub and set screw; A12 stages cut matching drive-pin pockets and bolt seats into every topology; cycloidal cams are joined by a bored bridge; and motor caps use a shaft-clearance bore with an A12/NEMA pilot counterbore.
+- Motorized gearboxes now recess the rotating gear train above the motor cap/A12 housing, bolt the motor cap from the exposed stage flange into cap inserts, and size NEMA cap thickness/screw lengths from the true pilot-plus-shaft reach.
+- Output carriers for stepped, Wolfrom, cycloidal, harmonic, and flat-harmonic stages now have shaft and pin bores, shafts that extend through the plate, connected flexspline/output-ring plates, and stepped planet webs; heat-set insert pockets match the modeled insert envelope.
+- A12 rotor adapters no longer collide with the motor shaft or prop adapter, drive pins/bolts clear the input bodies, and the A12 motor housing no longer self-inverts on compact stages.
+- Motorized gearbox outputs for all 14 motor presets and 6 topologies now include input shaft couplings, connected output plates, and rotating-gear clearance recesses.
+
 ## [v0.2.92] - 2026-12-21
 
 - Actuator Studio's default window is wider, giving every motor-preset button (including NEMA42) and the full sidebar room to display without the extra vertical padding below the canvas.

@@ -36,6 +36,42 @@
 const PLANET_POCKET_CLEARANCE_MM : Double = 0.1
 
 ///|
+/// Radial clearance between a stage-1 input clamp hub and the surrounding
+/// motor-cap counterbore / motor-cap recess.
+const INPUT_HUB_RECESS_CLEARANCE_MM : Double = 2.0
+
+///|
+/// Clearance under the rotating gears at the bottom of a flush stage.
+const STAGE_BOTTOM_CLEARANCE_MM : Double = 0.5
+
+///|
+/// Minimum printed web left in a motor cap below a recess or pilot bore.
+const MOTOR_CAP_MIN_WEB_MM : Double = 2.0
+
+///|
+/// Minimum motor-cap plate thickness so hub recesses and pilot counterbores
+/// leave a printable web.
+const MOTOR_CAP_MIN_THICKNESS_MM : Double = 10.0
+
+///|
+/// Length of the integral clamp hub under a stage-1 input member.
+const INPUT_HUB_LENGTH_MM : Double = 5.5
+
+///|
+/// Diametral clearance of the motor-cap shaft through-bore.
+const MOTOR_CAP_SHAFT_CLEARANCE_MM : Double = 0.4
+
+///|
+/// Length of the M3 heat-set inserts in the motor cap that receive the
+/// top-down casing screws.
+const MOTOR_CAP_INSERT_LEN_MM : Double = 6.0
+
+///|
+/// How far a radial set-screw tip projects into a clamped shaft, representing
+/// the seated screw bearing on the shaft.
+const SET_SCREW_SHAFT_BITE_MM : Double = 0.35
+
+///|
 /// One stage of a `motorized_gearbox` (planetary, cycloidal, or harmonic).
 pub(all) struct MotorizedStageSpec {
   /// Stage mechanical topology (`Planetary`, `Cycloidal`, or `Harmonic`).
@@ -204,13 +240,15 @@ fn nearest_standard(value : Double, options : Array[Double]) -> Double {
 ///|
 /// Rounds a set-screw length to a standard stocked length.
 fn standard_set_screw_len(value : Double) -> Double {
-  nearest_standard(value, [6.0, 8.0, 10.0, 12.0, 16.0, 20.0])
+  nearest_standard(value, [3.0, 4.0, 5.0, 6.0, 8.0, 10.0, 12.0, 16.0, 20.0])
 }
 
 ///|
 /// Rounds a socket-head cap-screw length to a standard stocked length.
 fn standard_shcs_len(value : Double) -> Double {
-  nearest_standard(value, [6.0, 8.0, 10.0, 12.0, 16.0, 20.0, 25.0, 30.0])
+  nearest_standard(value, [
+    6.0, 8.0, 10.0, 12.0, 16.0, 20.0, 25.0, 30.0, 35.0, 40.0, 45.0, 50.0, 60.0,
+  ])
 }
 
 ///|
@@ -939,18 +977,25 @@ pub fn motorized_gearbox(
   // Motor stack: A12 uses its own ventilated stator housing + bolted rotor
   // adapter; compact presets use the flat motor cap and direct shaft engagement.
   let stage1 = finalized[0]
-  let cap_min_thickness = 6.0
+  let cap_min_thickness = MOTOR_CAP_MIN_THICKNESS_MM
   let motor_cap_thickness = if is_a12 {
     0.0
   } else {
     let cap_offset = if stage_flush { 0.0 } else { flange_thickness_mm }
-    let ideal_cap = p.shaft_length_mm - stage1.ring_axial_length - cap_offset
+    // NEMA steppers expose their shaft from the front of the pilot boss, so
+    // the pilot length adds to the shaft's reach past the mounting face. The
+    // BLDC shaft starts at the mounting face itself.
+    let shaft_front_extension = p.shaft_length_mm +
+      (if is_nema { nema.pilot_length_mm } else { 0.0 })
+    let ideal_cap = shaft_front_extension -
+      stage1.ring_axial_length -
+      cap_offset
     let thickness = if ideal_cap > cap_min_thickness {
       ideal_cap
     } else {
       cap_min_thickness
     }
-    let shaft_end_z = -cap_offset - thickness + p.shaft_length_mm
+    let shaft_end_z = -cap_offset - thickness + shaft_front_extension
     if stage1.spec.kind == GearboxStageKind::Planetary &&
       shaft_end_z < 0.6 * stage1.gear_length {
       abort(
@@ -961,13 +1006,6 @@ pub fn motorized_gearbox(
   }
   let motor_cap_bottom = (if stage_flush { 0.0 } else { -flange_thickness_mm }) -
     motor_cap_thickness
-  let sun_hub_1 = if stage_flush {
-    0.0
-  } else if flange_thickness_mm - 0.5 > 0.0 {
-    flange_thickness_mm - 0.5
-  } else {
-    0.0
-  }
   // ---------------------------------------------------------------------
   // Casing root: all casing modules, caps, and fixed hardware live here.
   // ---------------------------------------------------------------------
@@ -984,6 +1022,10 @@ pub fn motorized_gearbox(
     .with_param("output_shaft_diam_mm", output_shaft_diam.to_string())
     .with_param("output_joint", last.carrier_joint)
     .with_param("command_joint", rotor_joint)
+  // Stage-1 input hub geometry (used to size the motor-cap / A12-housing
+  // clearance recess under the rotating input member).
+  let mut stage1_hub_diam = 0.0
+  let mut stage1_hub_length = 0.0
   // ---------------------------------------------------------------------
   // Per-stage casing modules, gears/disks/flexsplines, carriers, and bearings.
   // ---------------------------------------------------------------------
@@ -1194,10 +1236,14 @@ pub fn motorized_gearbox(
         } else {
           hub_diam
         }
-        let hub_length = if stage_flush {
+        let hub_length = if k == 0 {
+          if is_a12 {
+            0.0
+          } else {
+            INPUT_HUB_LENGTH_MM
+          }
+        } else if stage_flush {
           0.0
-        } else if k == 0 {
-          sun_hub_1
         } else {
           let available = 2.0 * flange_thickness_mm + top_gap_mm - 1.0
           let desired = 8.0
@@ -1211,6 +1257,10 @@ pub fn motorized_gearbox(
             desired
           }
         }
+        if k == 0 && !is_a12 {
+          stage1_hub_diam = hub_diam
+          stage1_hub_length = hub_length
+        }
         let sun_comp = pgb_gear_part(
           "\{name}_stage\{idx}_sun",
           stage_step,
@@ -1221,7 +1271,8 @@ pub fn motorized_gearbox(
           info.gear_length,
           info.smooth,
         )
-        let sun_raw_body = if stage_flush {
+        let cut_drive = stage_flush && (is_a12 || k > 0)
+        let sun_raw_body = if cut_drive {
           cut_sun_drive_features(
             sun_comp.bodies[0],
             "\{name}_stage\{idx}_sun",
@@ -1232,7 +1283,7 @@ pub fn motorized_gearbox(
             },
             3.2,
             if k == 0 {
-              5.4
+              4.5
             } else {
               info.gear_length + 1.0
             },
@@ -1295,12 +1346,85 @@ pub fn motorized_gearbox(
           info.flat_harmonic_layout.unwrap(),
         )
     }
+    // Stage-1 input coupling: clamp hub below non-A12 inputs, or A12 pin/bolt
+    // seats cut into every input topology.
+    if k == 0 && !is_a12 && info.spec.kind != GearboxStageKind::Planetary {
+      let hub_diam = input_clamp_hub_diam(info.input_shaft_diam)
+      let hub_len = INPUT_HUB_LENGTH_MM
+      sun = attach_input_clamp_hub(
+        sun,
+        "\{name}_stage\{idx}_input",
+        info.input_shaft_diam + 0.2,
+        hub_diam,
+        hub_len,
+      )
+      stage1_hub_diam = hub_diam
+      stage1_hub_length = hub_len
+    }
+    if k == 0 && is_a12 && info.spec.kind != GearboxStageKind::Planetary {
+      match info.spec.kind {
+        Cycloidal => {
+          let bodies = sun.bodies.map(fn(body) {
+            if body.name.has_suffix("_cam_1") {
+              let cutters : Array[@step_cad.SceneNode] = [
+                @step_cad.Cylinder::new(3.2, 5.0)
+                .with_name(body.name + "_pin_cut_pos")
+                .translate(y=5.0, z=-0.5),
+                @step_cad.Cylinder::new(3.2, 5.0)
+                .with_name(body.name + "_pin_cut_neg")
+                .translate(y=-5.0, z=-0.5),
+              ]
+              {
+                ..body,
+                node: @step_cad.difference(body.node, cutters, name=body.name).with_color(
+                  @step_cad.Rgb::orange(),
+                ),
+              }
+            } else if body.name.has_suffix("_cam_2") {
+              cut_input_bolt_counterbore(
+                body,
+                body.name,
+                8.4,
+                12.0,
+                17.0,
+                @step_cad.Rgb::orange(),
+              )
+            } else {
+              body
+            }
+          })
+          sun = { ..sun, bodies, }
+        }
+        _ => {
+          let cut = cut_sun_drive_features(
+            sun.bodies[0],
+            sun.name + "_drive",
+            5.0,
+            3.2,
+            4.5,
+            8.4,
+            5.5,
+            info.gear_length,
+            @step_cad.Rgb::orange(),
+          )
+          let bodies = sun.bodies.copy()
+          bodies[0] = cut
+          sun = { ..sun, bodies, }
+        }
+      }
+    }
     let driver_joint = if k == 0 && is_a12 {
       // Physically attach Stage 1 input to A12's bolted rotor adapter and clamp
       // it with an axial M4 SHCS from the open top face before installing
       // Stage 1 output carrier.
+      let (clamp_z, bolt_length) = if info.spec.kind ==
+        GearboxStageKind::Cycloidal {
+        (12.0, 20.0)
+      } else {
+        (5.5, 12.0)
+      }
       sun = sun
-        .add_mate_mm_deg("clamp_seat", z=5.5)
+        .add_mate_mm_deg("clamp_seat", z=clamp_z)
         .attach(
           name + "_stage1_sun_bolt_merge",
           parent_mate="clamp_seat",
@@ -1309,7 +1433,7 @@ pub fn motorized_gearbox(
             iso_shcs_screw(
               name=name + "_stage1_sun_bolt",
               size=@step_standards.M4,
-              length_mm=12.0,
+              length_mm=bolt_length,
               detail~,
             ),
           ),
@@ -1611,6 +1735,7 @@ pub fn motorized_gearbox(
       housing_part~,
       heat_set_inserts~,
       moteus_shroud~,
+      top_recess_radius_mm=casing_outer - 1.5,
       detail~,
     )
     casing = casing
@@ -1631,9 +1756,17 @@ pub fn motorized_gearbox(
       )
   } else {
     let motor_cap_part = fabricated_part(
-      "MG-MOTOR-CAP", "Printed motor end cap with motor bolt pattern, motor-bearing clearance bore, casing screws, and frame mounting holes",
+      "MG-MOTOR-CAP", "Printed motor end cap with motor bolt pattern, shaft clearance bore, casing screws, and frame mounting holes",
       "carbon fiber nylon", "3D print", 12.0,
     )
+    let enc_inner_r = p.diameter_mm / 2.0 + (if is_nema { 1.5 } else { 6.0 })
+    let enc_outer_r = casing_outer.max(enc_inner_r + 3.5)
+    if motor_enclosure {
+      let min_frame_r = enc_outer_r + 7.0
+      if eff_frame_bolt_circle / 2.0 < min_frame_r {
+        eff_frame_bolt_circle = 2.0 * min_frame_r
+      }
+    }
     let nema_corner_radius = nema.bolt_spacing_mm * 0.7071067811865476
     let motor_cap_outer_radius = if is_nema {
       (nema_corner_radius + nema.mounting_hole_diameter_mm / 2.0 + 4.0)
@@ -1642,20 +1775,13 @@ pub fn motorized_gearbox(
     } else {
       flange_outer_radius
     }
-    let motor_cap_bore = if is_nema {
-      nema.pilot_diameter_mm + 0.2
-    } else {
-      let bearing_bore = bldc_front_bearing_outer(p.name) + 0.2
-      let bolt_clear = 2.0 *
-        (p.bolt_circle_mm / 2.0 - p.mount_hole_mm / 2.0 - 0.5)
-      if bearing_bore < bolt_clear {
-        bearing_bore
-      } else {
-        bolt_clear
-      }
-    }
+    let motor_cap_outer_radius = motor_cap_outer_radius
+      .max(eff_frame_bolt_circle / 2.0 + 4.0)
+      .max(enc_outer_r + 1.0)
+    let motor_cap_shaft_bore = p.shaft_diameter_mm +
+      MOTOR_CAP_SHAFT_CLEARANCE_MM
     let motor_cap_holes : Array[(Double, Double, Double)] = [
-      (0.0, 0.0, motor_cap_bore),
+      (0.0, 0.0, motor_cap_shaft_bore),
     ]
     if is_nema {
       let half = nema.bolt_spacing_mm / 2.0
@@ -1710,23 +1836,107 @@ pub fn motorized_gearbox(
         ),
       )
     }
-    let motor_cap_comp = @cad.Component::new(
+    let cap_cutters : Array[@step_cad.SceneNode] = []
+    if is_nema {
+      let pilot_depth = (nema.pilot_length_mm + 0.3).min(
+        motor_cap_thickness - MOTOR_CAP_MIN_WEB_MM,
+      )
+      cap_cutters.push(
+        @step_cad.Cylinder::new(nema.pilot_diameter_mm + 0.2, pilot_depth)
+        .with_name(name + "_pilot_counterbore")
+        .translate(z=0.0),
+      )
+    }
+    if stage_flush {
+      let clear_radius = casing_outer - 1.5
+      cap_cutters.push(
+        @step_cad.Cylinder::new(
+          2.0 * clear_radius,
+          STAGE_BOTTOM_CLEARANCE_MM + 0.5,
+        )
+        .with_name(name + "_stage_clearance_recess")
+        .translate(z=motor_cap_thickness - STAGE_BOTTOM_CLEARANCE_MM),
+      )
+      if stage1_hub_length > 0.0 {
+        let deep_depth = stage1_hub_length + STAGE_BOTTOM_CLEARANCE_MM
+        let deep_radius = stage1_hub_diam / 2.0 + INPUT_HUB_RECESS_CLEARANCE_MM
+        cap_cutters.push(
+          @step_cad.Cylinder::new(2.0 * deep_radius, deep_depth + 0.5)
+          .with_name(name + "_input_hub_recess")
+          .translate(z=motor_cap_thickness - deep_depth),
+        )
+      }
+    }
+    if heat_set_inserts {
+      for i in 0..<6 {
+        let theta = 2.0 * @math.PI * i.to_double() / 6.0
+        cap_cutters.push(
+          @step_cad.Cylinder::new(4.3, MOTOR_CAP_INSERT_LEN_MM + 0.2)
+          .with_name(name + "_cap_insert_cut_\{i}")
+          .translate(
+            x=casing_bolt_radius * @math.cos(theta),
+            y=casing_bolt_radius * @math.sin(theta),
+            z=motor_cap_thickness - MOTOR_CAP_INSERT_LEN_MM,
+          ),
+        )
+      }
+    }
+    let cap_plate = actuator_plate_body(
+      name + "_motor_cap",
+      motor_cap_outer_radius * 2.0,
+      motor_cap_thickness,
+      0.0,
+      motor_cap_holes,
+      @urdf.Density::carbon_fiber(),
+      @step_cad.Rgb::black(),
+      detail,
+    ).with_part(motor_cap_part)
+    let motor_cap_body = if cap_cutters.length() > 0 {
+      {
+        ..cap_plate,
+        node: @step_cad.difference(
+          cap_plate.node,
+          cap_cutters,
+          name=cap_plate.name,
+        ).with_color(@step_cad.Rgb::black()),
+      }
+    } else {
+      cap_plate
+    }
+    let mut motor_cap_comp = @cad.Component::new(
         name + "_motor_cap_component",
         description="Printed motor end cap",
       )
       .with_part(motor_cap_part)
-      .add_body(
-        actuator_plate_body(
-          name + "_motor_cap",
-          motor_cap_outer_radius * 2.0,
-          motor_cap_thickness,
-          0.0,
-          motor_cap_holes,
-          @urdf.Density::carbon_fiber(),
-          @step_cad.Rgb::black(),
-          detail,
-        ).with_part(motor_cap_part),
-      )
+      .add_body(motor_cap_body)
+    if heat_set_inserts {
+      for i in 0..<6 {
+        let theta = 2.0 * @math.PI * i.to_double() / 6.0
+        motor_cap_comp = motor_cap_comp
+          .add_mate_mm_deg(
+            "motor_cap_insert_\{i}",
+            x=casing_bolt_radius * @math.cos(theta),
+            y=casing_bolt_radius * @math.sin(theta),
+            z=motor_cap_thickness,
+            rx_deg=180.0,
+          )
+          .attach(
+            name + "_motor_cap_insert_merge_\{i}",
+            parent_mate="motor_cap_insert_\{i}",
+            mg_tag_bodies(
+              name + "_motor_cap_insert_\{i}",
+              heat_set_insert(
+                name=name + "_motor_cap_insert_\{i}",
+                outer_diam_mm=4.5,
+                inner_diam_mm=3.0,
+                length_mm=MOTOR_CAP_INSERT_LEN_MM,
+              ),
+            ),
+            child_mate="seat",
+            spec=@cad.JointSpec::merge_rigid(),
+          )
+      }
+    }
     casing = casing
       .attach(
         name + "_motor_cap_merge",
@@ -1797,12 +2007,6 @@ pub fn motorized_gearbox(
         "MG-MOTOR-HOUSING", "Printed cylindrical motor enclosure barrel and ventilated rear cap surrounding the BLDC motor",
         "carbon fiber nylon", "3D print", 14.0,
       )
-      let enc_inner_r = p.diameter_mm / 2.0 + 1.5
-      let enc_outer_r = if casing_outer > enc_inner_r + 3.5 {
-        casing_outer
-      } else {
-        enc_inner_r + 3.5
-      }
       let enc_barrel_len = p.body_length_mm + 4.0
       let enc_end_thick = 4.0
       let enc_holes : Array[(Double, Double, Double)] = [
@@ -1861,7 +2065,10 @@ pub fn motorized_gearbox(
     }
     let motor_screw_thread = motor_screw_size.designation()
     let motor_m4 = motor_screw_thread == "M4"
-    let motor_screw_length = standard_shcs_len(motor_cap_thickness + 4.0)
+    let motor_screw_engagement = motor_screw_size.nominal_diameter_mm() * 1.5
+    let motor_screw_length = standard_shcs_len(
+      motor_cap_thickness + motor_screw_engagement,
+    )
     let motor_screw_cost = if is_nema {
       mount_screw_cost_usd(motor_screw_size)
     } else if motor_m4 {
@@ -1888,7 +2095,7 @@ pub fn motorized_gearbox(
         @cad.FastenerKind::Screw,
         thread=motor_screw_thread,
         length_mm=motor_screw_length,
-        engagement_mm=5.0,
+        engagement_mm=motor_screw_length - motor_cap_thickness,
         quantity=4,
         torque_nm=motor_screw_torque,
         references=[name + "_motor_cap"],
@@ -1932,18 +2139,19 @@ pub fn motorized_gearbox(
   } else {
     eff_frame_bolt_circle
   }
-  if frame_bolt_circle_mm > 0.0 {
-    for i in 0..<4 {
-      let theta = 2.0 * @math.PI * (i.to_double() + 0.5) / 4.0
-      output_cap_holes.push(
-        (
-          out_frame_bolt_circle / 2.0 * @math.cos(theta),
-          out_frame_bolt_circle / 2.0 * @math.sin(theta),
-          5.5,
-        ),
-      )
-    }
+  for i in 0..<4 {
+    let theta = 2.0 * @math.PI * (i.to_double() + 0.5) / 4.0
+    output_cap_holes.push(
+      (
+        out_frame_bolt_circle / 2.0 * @math.cos(theta),
+        out_frame_bolt_circle / 2.0 * @math.sin(theta),
+        5.5,
+      ),
+    )
   }
+  let output_cap_outer_radius = flange_outer_radius.max(
+    out_frame_bolt_circle / 2.0 + 4.5,
+  )
   let output_cap_bottom = output_cap_top - output_cap_thickness
   let output_cap_body = if dual_output_bearing {
     let bore_r = (out_bearing.outer_mm - 0.1) / 2.0
@@ -1956,8 +2164,8 @@ pub fn motorized_gearbox(
     let blank = @step_cad.RevolvedProfile::polyline(
         [
           (bore_r, 0.0),
-          (flange_outer_radius, 0.0),
-          (flange_outer_radius, output_cap_thickness),
+          (output_cap_outer_radius, 0.0),
+          (output_cap_outer_radius, output_cap_thickness),
           (turret_r, output_cap_thickness),
           (turret_r, total_span),
           (bore_r, total_span),
@@ -1981,7 +2189,7 @@ pub fn motorized_gearbox(
   } else {
     actuator_plate_body(
       name + "_output_cap",
-      flange_outer_radius * 2.0,
+      output_cap_outer_radius * 2.0,
       output_cap_thickness,
       0.0,
       output_cap_holes,
@@ -2079,34 +2287,6 @@ pub fn motorized_gearbox(
         )
       }
     }
-    if !is_a12 {
-      // Compact preset motor cap screws thread up into Stage 1 bottom flange.
-      for i in 0..<6 {
-        let theta = 2.0 * @math.PI * i.to_double() / 6.0
-        casing = casing
-          .add_mate_mm_deg(
-            "\{name}_stage1_bottom_insert_\{i}",
-            x=casing_bolt_radius * @math.cos(theta),
-            y=casing_bolt_radius * @math.sin(theta),
-            z=if stage_flush { 0.0 } else { -flange_thickness_mm },
-          )
-          .attach(
-            "\{name}_stage1_bottom_insert_merge_\{i}",
-            parent_mate="\{name}_stage1_bottom_insert_\{i}",
-            mg_tag_bodies(
-              "\{name}_stage1_bottom_insert_\{i}",
-              heat_set_insert(
-                name="\{name}_stage1_bottom_insert_\{i}",
-                outer_diam_mm=4.5,
-                inner_diam_mm=3.0,
-                length_mm=insert_len,
-              ),
-            ),
-            child_mate="seat",
-            spec=@cad.JointSpec::merge_rigid(),
-          )
-      }
-    }
   }
   // Stage 1 to motor housing/cap screws.
   for i in 0..<6 {
@@ -2138,13 +2318,16 @@ pub fn motorized_gearbox(
           spec=@cad.JointSpec::merge_rigid(),
         )
     } else {
+      // Bolt downward from the exposed top face of the Stage 1 bottom flange
+      // into heat-set inserts in the motor cap. This keeps the heads clear of
+      // the motor body for every frame size.
+      let flange_top_z = if stage_flush { flange_thickness_mm } else { 0.0 }
       casing = casing
         .add_mate_mm_deg(
           name + "_motor_cap_bolt_\{i}",
           x=bx,
           y=by,
-          z=motor_cap_bottom,
-          rx_deg=180.0,
+          z=flange_top_z,
         )
         .attach(
           name + "_motor_cap_screw_merge_\{i}",
@@ -2154,7 +2337,9 @@ pub fn motorized_gearbox(
             iso_shcs_screw(
               name="\{name}_motor_cap_screw_\{i}",
               size=@step_standards.M3,
-              length_mm=standard_shcs_len(motor_cap_thickness + insert_len),
+              length_mm=standard_shcs_len(
+                flange_thickness_mm + MOTOR_CAP_INSERT_LEN_MM,
+              ),
               detail~,
             ),
           ),

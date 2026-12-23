@@ -468,6 +468,37 @@ fn build_cycloidal_input_hub(
     )
     comp = comp.add_body(body)
   }
+  // Join the phased eccentric cams into one printed input hub. Each bridge
+  // sits in the axial gap between adjacent cams, centred on the input axis,
+  // and stays inside both eccentric cam footprints.
+  let cam_outer_r = layout.params.eccentric_bearing_outer_radius_mm * 0.65
+  let cam_outer_r_safe = if cam_outer_r >
+    layout.params.input_bore_radius_mm + layout.params.eccentricity_mm + 0.8 {
+    cam_outer_r
+  } else {
+    layout.params.eccentric_bearing_outer_radius_mm - 0.5
+  }
+  let bridge_radius = (cam_outer_r_safe - layout.params.eccentricity_mm - 0.2).max(
+    layout.params.input_bore_radius_mm + 0.3,
+  )
+  let gap = layout.params.disk_gap_mm
+  if gap > 0.0 && layout.params.num_disks > 1 {
+    for d in 0..<(layout.params.num_disks - 1) {
+      let z_start = layout.disk_z_offsets_mm[d] +
+        layout.params.disk_thickness_mm
+      comp = comp.add_body(
+        @cad.BodyPart::tube_mm(
+          "\{name}_cam_bridge_\{d + 1}",
+          2.0 * bridge_radius,
+          2.0 * layout.params.input_bore_radius_mm,
+          gap,
+          z_mm=z_start + gap / 2.0,
+          density=@urdf.Density::carbon_fiber(),
+          color=@step_cad.Rgb::orange(),
+        ).with_part(part),
+      )
+    }
+  }
 
   //
   comp
@@ -510,26 +541,35 @@ fn build_cycloidal_output_carrier(
     "purchased",
     1.0,
   )
+  let plate_holes : Array[(Double, Double, Double)] = [
+    (0.0, 0.0, shaft_diam - 0.05),
+  ]
+  for j in 0..<layout.output_pins.length() {
+    let (ox, oy) = layout.output_pins[j]
+    plate_holes.push((ox, oy, 2.0 * layout.params.output_pin_radius_mm - 0.1))
+  }
   let mut comp = @cad.Component::new(
       name,
       description="Cycloidal stage output carrier with drive pins and phased disks",
     )
     .add_body(
-      @cad.BodyPart::cylinder_mm(
+      actuator_plate_body(
         name + "_plate",
         plate_radius * 2.0,
         thickness,
-        z_mm=thickness / 2.0,
-        density=@urdf.Density::petg(),
-        color=@step_cad.Rgb::new(0.20, 0.72, 0.42),
+        0.0,
+        plate_holes,
+        @urdf.Density::petg(),
+        @step_cad.Rgb::new(0.20, 0.72, 0.42),
+        @step_common.DetailLevel::Simplified,
       ).with_part(carrier_part),
     )
     .add_body(
       @cad.BodyPart::cylinder_mm(
         name + "_output_shaft",
         shaft_diam,
-        shaft_length,
-        z_mm=thickness + shaft_length / 2.0,
+        thickness + shaft_length,
+        z_mm=(thickness + shaft_length) / 2.0,
         density=@urdf.Density::steel_mild(),
         color=@step_cad.Rgb::new(0.75, 0.78, 0.82),
       ).with_part(carrier_part),
@@ -543,7 +583,7 @@ fn build_cycloidal_output_carrier(
     None => ()
   }
   // Output drive pins extend downward from the carrier plate through all disks.
-  let pin_len = layout.stack_length_mm + clearance + thickness * 0.6
+  let pin_len = layout.stack_length_mm + clearance + thickness
   let pin_z0 = -(layout.stack_length_mm + clearance)
   for j in 0..<layout.output_pins.length() {
     let (ox, oy) = layout.output_pins[j]
@@ -635,26 +675,31 @@ fn build_harmonic_output_carrier(
     "3D print",
     8.0,
   )
+  let plate_holes : Array[(Double, Double, Double)] = [
+    (0.0, 0.0, shaft_diam - 0.05),
+  ]
   let mut comp = @cad.Component::new(
       name,
       description="Harmonic stage flexspline output carrier",
     )
     .add_body(
-      @cad.BodyPart::cylinder_mm(
+      actuator_plate_body(
         name + "_plate",
         plate_radius * 2.0,
-        thickness,
-        z_mm=thickness / 2.0,
-        density=@urdf.Density::petg(),
-        color=@step_cad.Rgb::new(0.20, 0.72, 0.42),
+        thickness + clearance,
+        -clearance,
+        plate_holes,
+        @urdf.Density::petg(),
+        @step_cad.Rgb::new(0.20, 0.72, 0.42),
+        @step_common.DetailLevel::Simplified,
       ).with_part(flex_part),
     )
     .add_body(
       @cad.BodyPart::cylinder_mm(
         name + "_output_shaft",
         shaft_diam,
-        shaft_length,
-        z_mm=thickness + shaft_length / 2.0,
+        thickness + shaft_length,
+        z_mm=(thickness + shaft_length) / 2.0,
         density=@urdf.Density::steel_mild(),
         color=@step_cad.Rgb::new(0.75, 0.78, 0.82),
       ).with_part(flex_part),
@@ -760,26 +805,36 @@ fn build_stepped_output_carrier(
     "3D print",
     3.5,
   )
+  let pin_diam = 2.0 * layout.params.planet_bore_radius_mm - 0.3
+  let plate_holes : Array[(Double, Double, Double)] = [
+    (0.0, 0.0, shaft_diam - 0.05),
+  ]
+  for i in 0..<layout.planets.length() {
+    let (px, py) = layout.planets[i]
+    plate_holes.push((px, py, pin_diam - 0.1))
+  }
   let mut comp = @cad.Component::new(
       name,
       description="Stepped planetary output carrier with two-tier planets",
     )
     .add_body(
-      @cad.BodyPart::cylinder_mm(
+      actuator_plate_body(
         name + "_plate",
         plate_radius * 2.0,
         thickness,
-        z_mm=thickness / 2.0,
-        density=@urdf.Density::petg(),
-        color=@step_cad.Rgb::new(0.20, 0.72, 0.42),
+        0.0,
+        plate_holes,
+        @urdf.Density::petg(),
+        @step_cad.Rgb::new(0.20, 0.72, 0.42),
+        @step_common.DetailLevel::Simplified,
       ).with_part(carrier_part),
     )
     .add_body(
       @cad.BodyPart::cylinder_mm(
         name + "_output_shaft",
         shaft_diam,
-        shaft_length,
-        z_mm=thickness + shaft_length / 2.0,
+        thickness + shaft_length,
+        z_mm=(thickness + shaft_length) / 2.0,
         density=@urdf.Density::steel_mild(),
         color=@step_cad.Rgb::new(0.75, 0.78, 0.82),
       ).with_part(carrier_part),
@@ -793,13 +848,18 @@ fn build_stepped_output_carrier(
     None => ()
   }
   let z_shift = -(layout.total_length_mm + clearance)
-  let pin_len = layout.total_length_mm + clearance + thickness * 0.6
+  let pin_len = layout.total_length_mm + clearance + thickness
+  let tier1_len = layout.params.tier1_length_mm
+  let tier_gap = layout.params.tier_gap_mm
+  let neck_radius = (layout.params.module_mm *
+  (layout.params.planet_ring_teeth.to_double() / 2.0 - 1.25) -
+  0.5).max(layout.params.planet_bore_radius_mm + 1.0)
   for i in 0..<layout.planets.length() {
     let (px, py) = layout.planets[i]
     comp = comp.add_body(
       @cad.BodyPart::cylinder_mm(
         "\{name}_stepped_pin_\{i + 1}",
-        2.0 * layout.params.planet_bore_radius_mm,
+        pin_diam,
         pin_len,
         x_mm=px,
         y_mm=py,
@@ -808,6 +868,20 @@ fn build_stepped_output_carrier(
         color=@step_cad.Rgb::new(0.82, 0.84, 0.88),
       ).with_part(carrier_part),
     )
+    if tier_gap > 0.0 {
+      comp = comp.add_body(
+        @cad.BodyPart::cylinder_mm(
+          "\{name}_stepped_planet_\{i + 1}_web",
+          2.0 * neck_radius,
+          tier_gap,
+          x_mm=px,
+          y_mm=py,
+          z_mm=z_shift + tier1_len + tier_gap / 2.0,
+          density=@urdf.Density::carbon_fiber(),
+          color=@step_cad.Rgb::blue(),
+        ).with_part(planet_part),
+      )
+    }
     let t1 = stage_step_layer_body(
       "\{name}_stepped_planet_\{i + 1}_t1",
       stage_step,
@@ -891,26 +965,31 @@ fn build_wolfrom_output_carrier(
     "3D print",
     3.0,
   )
+  let plate_holes : Array[(Double, Double, Double)] = [
+    (0.0, 0.0, shaft_diam - 0.05),
+  ]
   let mut comp = @cad.Component::new(
       name,
       description="Wolfrom 3K rotating output ring and shaft",
     )
     .add_body(
-      @cad.BodyPart::cylinder_mm(
+      actuator_plate_body(
         name + "_plate",
         plate_radius * 2.0,
-        thickness,
-        z_mm=thickness / 2.0,
-        density=@urdf.Density::petg(),
-        color=@step_cad.Rgb::new(0.20, 0.72, 0.42),
+        thickness + clearance,
+        -clearance,
+        plate_holes,
+        @urdf.Density::petg(),
+        @step_cad.Rgb::new(0.20, 0.72, 0.42),
+        @step_common.DetailLevel::Simplified,
       ).with_part(out_part),
     )
     .add_body(
       @cad.BodyPart::cylinder_mm(
         name + "_output_shaft",
         shaft_diam,
-        shaft_length,
-        z_mm=thickness + shaft_length / 2.0,
+        thickness + shaft_length,
+        z_mm=(thickness + shaft_length) / 2.0,
         density=@urdf.Density::steel_mild(),
         color=@step_cad.Rgb::new(0.75, 0.78, 0.82),
       ).with_part(out_part),
@@ -1018,26 +1097,42 @@ fn build_flat_harmonic_output_carrier(
     "3D print",
     8.0,
   )
+  let plate_holes : Array[(Double, Double, Double)] = [
+    (0.0, 0.0, shaft_diam - 0.05),
+  ]
   let mut comp = @cad.Component::new(
       name,
       description="Pancake harmonic output dynamic spline and flex-ring",
     )
     .add_body(
-      @cad.BodyPart::cylinder_mm(
+      actuator_plate_body(
         name + "_plate",
         plate_radius * 2.0,
         thickness,
-        z_mm=thickness / 2.0,
-        density=@urdf.Density::petg(),
-        color=@step_cad.Rgb::new(0.20, 0.72, 0.42),
+        0.0,
+        plate_holes,
+        @urdf.Density::petg(),
+        @step_cad.Rgb::new(0.20, 0.72, 0.42),
+        @step_common.DetailLevel::Simplified,
+      ).with_part(out_part),
+    )
+    .add_body(
+      @cad.BodyPart::tube_mm(
+        name + "_output_ring_bridge",
+        2.0 * layout.output_ring_outer_radius_mm,
+        2.0 * (layout.base.wave_gen_major_radius_mm + 0.5),
+        clearance,
+        z_mm=-clearance / 2.0,
+        density=@urdf.Density::carbon_fiber(),
+        color=@step_cad.Rgb::new(0.18, 0.72, 0.45),
       ).with_part(out_part),
     )
     .add_body(
       @cad.BodyPart::cylinder_mm(
         name + "_output_shaft",
         shaft_diam,
-        shaft_length,
-        z_mm=thickness + shaft_length / 2.0,
+        thickness + shaft_length,
+        z_mm=(thickness + shaft_length) / 2.0,
         density=@urdf.Density::steel_mild(),
         color=@step_cad.Rgb::new(0.75, 0.78, 0.82),
       ).with_part(out_part),

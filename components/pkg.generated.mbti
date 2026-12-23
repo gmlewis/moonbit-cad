@@ -15,7 +15,7 @@ import {
 // Values
 pub fn a12_actuator_motions(A12ActuatorParams, duration_s? : Double, fps? : Int32, input_turns_per_cycle? : Double) -> Array[@common.MotionClip]
 
-pub fn a12_motor_mount(name~ : String, casing_outer~ : Double, flange_outer_radius~ : Double, casing_bolt_radius~ : Double, frame_bolt_circle_mm~ : Double, housing_part~ : @gmlewis/cad.PartMeta, heat_set_inserts? : Bool, moteus_shroud? : Bool, detail? : @common.DetailLevel) -> @gmlewis/cad.Component
+pub fn a12_motor_mount(name~ : String, casing_outer~ : Double, flange_outer_radius~ : Double, casing_bolt_radius~ : Double, frame_bolt_circle_mm~ : Double, housing_part~ : @gmlewis/cad.PartMeta, heat_set_inserts? : Bool, moteus_shroud? : Bool, top_recess_radius_mm? : Double, detail? : @common.DetailLevel) -> @gmlewis/cad.Component
 
 pub fn a12_planetary_actuator(A12ActuatorParams) -> @gmlewis/cad.Component
 

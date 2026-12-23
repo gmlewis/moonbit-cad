@@ -78,7 +78,7 @@ fn motorized_carrier(
     "steel",
     2.50,
   )
-  let bore_diam = shaft_diam + 0.05
+  let bore_diam = shaft_diam - 0.05
   let plate_holes : Array[(Double, Double, Double)] = []
   plate_holes.push((0.0, 0.0, bore_diam))
   for i in 0..<layout.planets.length() {
@@ -195,7 +195,9 @@ fn motorized_sun(
   let set_screw_len = standard_set_screw_len(
     hub_diam / 2.0 - bore_diam / 2.0 + 0.5,
   )
-  let set_screw_center = bore_diam / 2.0 + set_screw_len / 2.0
+  let set_screw_center = bore_diam / 2.0 +
+    set_screw_len / 2.0 -
+    SET_SCREW_SHAFT_BITE_MM
   let set_screw_part = purchased_part(
     "SET-\{set_screw_size}x\{fmt_mm(set_screw_len)}",
     "\{set_screw_size} x \{fmt_mm(set_screw_len)} socket set screw",
@@ -266,6 +268,87 @@ fn motorized_sun(
 }
 
 ///|
+/// Outer diameter of the generic stage-1 input clamp hub that fits around the
+/// motor shaft while leaving a printable wall for an M3 radial set screw.
+fn input_clamp_hub_diam(shaft_diam : Double) -> Double {
+  (shaft_diam + 6.0).max(12.0)
+}
+
+///|
+/// Adds an integral printed clamp hub and radial M3 set screw below an input
+/// member (whose local bottom face is `z = 0`). The hub spans
+/// `-hub_length .. 0`, so it sits in the motor-cap recess for flush stages or
+/// in the bottom-flange centre opening for non-flush stages.
+fn attach_input_clamp_hub(
+  comp : @cad.Component,
+  name : String,
+  bore_diam : Double,
+  hub_diam : Double,
+  hub_length : Double,
+) -> @cad.Component {
+  let part = match comp.part {
+    Some(p) => p
+    None =>
+      fabricated_part(
+        name + "-HUB",
+        "Printed input clamp hub",
+        "carbon fiber nylon",
+        "3D print",
+        4.0,
+      )
+  }
+  let set_screw_len = standard_set_screw_len(hub_diam / 2.0 - bore_diam / 2.0)
+  let set_screw_center = bore_diam / 2.0 +
+    set_screw_len / 2.0 -
+    SET_SCREW_SHAFT_BITE_MM
+  let set_screw_part = purchased_part(
+    "SET-M3x\{fmt_mm(set_screw_len)}",
+    "M3 x \{fmt_mm(set_screw_len)} socket set screw",
+    "steel",
+    0.15,
+  )
+
+  //
+  comp
+  .add_body(
+    @cad.BodyPart::tube_mm(
+      name + "_hub",
+      hub_diam,
+      bore_diam,
+      hub_length,
+      z_mm=-hub_length / 2.0,
+      density=@urdf.Density::carbon_fiber(),
+      color=@step_cad.Rgb::orange(),
+    ).with_part(part),
+  )
+  .add_body(
+    @cad.BodyPart::cylinder_mm(
+      name + "_set_screw",
+      3.0,
+      set_screw_len,
+      x_mm=set_screw_center,
+      z_mm=-hub_length / 2.0,
+      ry_deg=90.0,
+      density=@urdf.Density::steel_mild(),
+      color=@step_cad.Rgb::gray(),
+    ).with_part(set_screw_part),
+  )
+  .add_fastener(
+    @cad.Fastener::new(
+      "stage_input_set_screw",
+      @cad.FastenerKind::Screw,
+      thread="M3",
+      length_mm=set_screw_len,
+      engagement_mm=3.0,
+      quantity=1,
+      torque_nm=0.6,
+      references=[name + "_hub"],
+      part=Some(set_screw_part),
+    ),
+  )
+}
+
+///|
 /// The component name of the last stage's carrier.
 fn motorized_last_carrier_name(name : String, stage_count : Int32) -> String {
   "\{name}_stage\{stage_count}_carrier"
@@ -288,10 +371,10 @@ fn cut_sun_drive_features(
   let cutters : Array[@step_cad.SceneNode] = [
     @step_cad.Cylinder::new(pin_diam_mm, pin_depth_mm + 0.5)
     .with_name(name + "_pin_cut_pos")
-    .translate(x=pin_radius_mm, z=-0.5),
+    .translate(y=pin_radius_mm, z=-0.5),
     @step_cad.Cylinder::new(pin_diam_mm, pin_depth_mm + 0.5)
     .with_name(name + "_pin_cut_neg")
-    .translate(x=-pin_radius_mm, z=-0.5),
+    .translate(y=-pin_radius_mm, z=-0.5),
   ]
   if counterbore_diam_mm > 0.0 && counterbore_z0_mm < gear_length_mm {
     let cb_h = gear_length_mm - counterbore_z0_mm + 0.5
@@ -306,6 +389,36 @@ fn cut_sun_drive_features(
   {
     ..body,
     node: @step_cad.difference(body.node, cutters, name=body.name).with_color(
+      color,
+    ),
+  }
+}
+
+///|
+/// Subtracts an axial SHCS counterbore from a single input body (used for the
+/// A12 cycloidal stack's upper cam, where the M4 bolt seat is at the cam top).
+fn cut_input_bolt_counterbore(
+  body : @cad.BodyPart,
+  name : String,
+  counterbore_diam_mm : Double,
+  counterbore_z0_mm : Double,
+  top_z_mm : Double,
+  color : @step_cad.Rgb,
+) -> @cad.BodyPart {
+  if counterbore_diam_mm <= 0.0 || counterbore_z0_mm >= top_z_mm {
+    return { ..body, node: body.node.with_color(color), }
+  }
+  let cutter = @step_cad.Cylinder::new(
+      counterbore_diam_mm,
+      top_z_mm - counterbore_z0_mm + 0.5,
+    )
+    .with_name(name + "_cbore_cut")
+    .translate(z=counterbore_z0_mm)
+
+  //
+  {
+    ..body,
+    node: @step_cad.difference(body.node, [cutter], name=body.name).with_color(
       color,
     ),
   }
@@ -391,7 +504,7 @@ fn build_stage_casing_comp(
         (
           casing_bolt_radius * @math.cos(theta),
           casing_bolt_radius * @math.sin(theta),
-          3.4,
+          4.3,
         ),
       )
     }
@@ -481,7 +594,7 @@ fn build_stage_casing_comp(
     )
     let t_rad = (top_phase_deg + 60.0 * i.to_double()) * @math.PI / 180.0
     cutters.push(
-      @step_cad.Cylinder::new(4.5, flange_thickness_mm + 2.0)
+      @step_cad.Cylinder::new(4.3, flange_thickness_mm + 2.0)
       .with_name("top_insert_hole_\{i}")
       .translate(
         x=casing_bolt_radius * @math.cos(t_rad),
@@ -751,7 +864,7 @@ pub fn motorized_stage_cartridge(
       spec.gear_length_mm,
       smooth,
     ).bodies[0]
-  let pin_depth_mm = if k == 0 { 5.4 } else { spec.gear_length_mm + 1.0 }
+  let pin_depth_mm = if k == 0 { 4.5 } else { spec.gear_length_mm + 1.0 }
   let sun_body = cut_sun_drive_features(
     {
       ..raw_sun,

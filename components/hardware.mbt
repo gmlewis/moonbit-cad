@@ -974,27 +974,8 @@ pub fn heat_set_insert(
     "brass",
     0.08,
   )
-  // The Tier-1 M3 insert models the knurled body; custom sizes use a plain
-  // tube of the requested dimensions.
-  if inner_diam_mm == 3.0 {
-    let step_comp = match @step_fasteners.heat_set_insert_m3("short") {
-      Ok(comp) => comp
-      Err(error) => step_error("heat-set insert", error)
-    }
-    return hardware_from_step(
-        name,
-        step_comp,
-        "Heat-set insert",
-        part,
-        ["seat", "top"],
-        density~,
-      )
-      .with_param("inner_diam_mm", inner_diam_mm.to_string())
-      .with_param("outer_diam_mm", outer_diam_mm.to_string())
-      .with_param("length_mm", length_mm.to_string())
-  }
-
-  //
+  // Model the insert at the requested envelope so its outer diameter and
+  // length match the pocket cut into the surrounding printed part.
   @cad.Component::new(name, description="Heat-set insert")
   .with_param("inner_diam_mm", inner_diam_mm.to_string())
   .add_body(

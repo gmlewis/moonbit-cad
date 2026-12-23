@@ -137,7 +137,12 @@ test "low-KV BLDC motor exports step and glTF" {
 
 ///|
 test "Tier-1 brushless motor adapts to the two-link motor interface" {
-  for preset in @components.bldc_preset_names() {
+  let presets = if test_short_mode() {
+    [@components.bldc_preset_names()[0]]
+  } else {
+    @components.bldc_preset_names()
+  }
+  for preset in presets {
     let motor = @components.step_brushless_motor(preset~)
     let robot = motor.to_robot()
     if robot.has_errors() {
@@ -221,7 +226,12 @@ test "bldc actuator pod factory builds a real planetary actuator" {
 
 ///|
 test "detailed low-KV motor adds vents, leads, flux ring, keyed shaft, rotor magnet" {
-  for preset in @components.bldc_preset_names() {
+  let presets = if test_short_mode() {
+    [@components.bldc_preset_names()[0]]
+  } else {
+    @components.bldc_preset_names()
+  }
+  for preset in presets {
     let simple = @components.low_kv_bldc_motor(preset~)
     let rich = @components.low_kv_bldc_motor(
       preset~,
@@ -300,6 +310,11 @@ test "all common NEMA presets build standalone and as planetary actuators" {
   assert_eq(names.length(), 8)
   assert_eq(@components.nema_preset(" NEMA-14 ").unwrap().name, "nema14")
   assert_true(@components.nema_preset("not-a-frame") is None)
+  if test_short_mode() {
+    return
+  }
+
+  //
   for name in names {
     let np = @components.nema_preset(name).unwrap()
     assert_eq(np.name, name)

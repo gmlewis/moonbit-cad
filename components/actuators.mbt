@@ -1657,7 +1657,7 @@ pub fn step_a12_motor(
     joint_name
   }
   let mount_x = spec.stator_plate_start_mm + spec.stator_plate_thickness_mm
-  let output_x = -spec.prop_adapter_thickness_mm
+  let output_x = -(spec.bell_hub_boss_height_mm + spec.prop_adapter_thickness_mm)
   let body_len = mount_x - output_x
   let frame_ry = 90.0
   let frame_z = mount_x

@@ -2,8 +2,8 @@
 set -euo pipefail
 CALLER_DIR="$(pwd)"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-cd "$SCRIPT_DIR"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+cd "$REPO_ROOT"
 
 for arg in "$@"; do
   case "$arg" in
@@ -37,7 +37,7 @@ EOF
   esac
 done
 
-moon build . --target native
+moon build tools/actuator-studio --target native
 
 BIN="$SCRIPT_DIR/_build/native/debug/build/gmlewis/actuator_studio/actuator_studio.exe"
 # Place the .app bundle outside _build/ so `moon clean`/`moon build` never

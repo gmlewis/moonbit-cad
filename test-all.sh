@@ -48,10 +48,18 @@ run_quiet() {
 
 run_quiet moon fmt
 run_quiet moon info
+
+# Run Python MuJoCo tests in parallel with `moon test` (they don't touch `_build`).
+sim_log="$(mktemp /tmp/test-all-cad-sim-XXXXXX)"
+python3 scripts/simulate_test.py >"$sim_log" 2>&1 &
+sim_pid=$!
+
 test_log="$(mktemp /tmp/test-all-cad-XXXXXX)"
 if ! SKIP_CAD_KERNEL=1 MOON_TEST_SHORT="$SHORT_MODE" moon test -j 12 --deny-warn >"$test_log" 2>&1; then
   cat "$test_log" >&2
   rm -f "$test_log"
+  wait "$sim_pid" 2>/dev/null || true
+  rm -f "$sim_log"
   exit 1
 fi
 grep '^Total tests:' "$test_log" || true
@@ -62,6 +70,11 @@ run_quiet moon doc
 # onboarding from the registry, OCCT bake_test.py, SolidCraft mcp-test, and
 # build/ artifact checks like check-explode --all) run in CI or build-part.sh.
 run_quiet moon run --quiet scripts/check-doc-coverage --all
-run_quiet python3 scripts/simulate_test.py
 run_quiet moon run --quiet scripts/check-docs
+if ! wait "$sim_pid"; then
+  cat "$sim_log" >&2
+  rm -f "$sim_log"
+  exit 1
+fi
+rm -f "$sim_log"
 echo "Done."

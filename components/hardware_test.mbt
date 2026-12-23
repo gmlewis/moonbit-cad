@@ -147,6 +147,11 @@ test "threads override is accepted by threaded hardware" {
 
 ///|
 test "Tier-1 stock and motion wrappers build" {
+  if test_short_mode() {
+    return
+  }
+
+  //
   let vslot = @components.vslot_extrusion_strut(name="rail", length_mm=240.0)
   check_component(vslot, ["start", "end"])
   assert_true(vslot.total_mass_kg() > 0.0)
@@ -227,6 +232,11 @@ fn check_step_and_gltf(
 
 ///|
 test "Tier-1 primitives export STEP and glTF at every detail level" {
+  if test_short_mode() {
+    return
+  }
+
+  //
   let size = @step_motion.bearing_size("608").unwrap()
   let frame = @step_motors.nema_frame("NEMA17").unwrap()
   let levels : Array[@step_common.DetailLevel] = [
@@ -289,6 +299,11 @@ test "Tier-1 primitives export STEP and glTF at every detail level" {
 
 ///|
 test "Maker Store wrappers build with inherited STEP mates" {
+  if test_short_mode() {
+    return
+  }
+
+  //
   let plate = @components.makerstore_l_plate()
   check_component(plate, [
     "base-face", "upright-face", "base-hole-1", "upright-hole-9",

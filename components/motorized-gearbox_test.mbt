@@ -31,6 +31,11 @@ fn check_nema_gearbox(
 
 ///|
 test "all common NEMA presets mount on the default gearbox" {
+  if test_short_mode() {
+    return
+  }
+
+  //
   let stage = @components.MotorizedStageSpec::default()
   for name in @components.nema_preset_names() {
     check_nema_gearbox(name, stage)
@@ -39,6 +44,11 @@ test "all common NEMA presets mount on the default gearbox" {
 
 ///|
 test "the largest NEMA frame scales every gearbox topology to fit its shaft" {
+  if test_short_mode() {
+    return
+  }
+
+  //
   let stages : Array[@components.MotorizedStageSpec] = [
     @components.MotorizedStageSpec::default(),
     @components.MotorizedStageSpec::stepped_planetary(),
@@ -54,6 +64,11 @@ test "the largest NEMA frame scales every gearbox topology to fit its shaft" {
 
 ///|
 test "print-in-place stage cartridge handles a large NEMA input shaft" {
+  if test_short_mode() {
+    return
+  }
+
+  //
   let comp = @components.motorized_stage_cartridge(
     name="nema_cartridge",
     preset="nema42",
@@ -61,4 +76,61 @@ test "print-in-place stage cartridge handles a large NEMA input shaft" {
     detail=@step_common.DetailLevel::Simplified,
   )
   assert_true(comp.to_design().nodes.length() > 0)
+}
+
+///|
+fn has_design_node(comp : @cad.Component, needle : String) -> Bool {
+  for node in comp.to_design().nodes {
+    if node.name.contains(needle) {
+      return true
+    }
+  }
+  false
+}
+
+///|
+test "studio planetary stage couples input hub and top-down cap screws" {
+  let comp = @components.motorized_gearbox(
+    name="studio_coupling_test",
+    preset="5010_360kv",
+    stages=[
+      @components.MotorizedStageSpec::new(
+        module_mm=2.0,
+        sun_teeth=12,
+        planet_teeth=20,
+        planet_count=4,
+        gear_length_mm=10.0,
+        num_elbows=4,
+      ),
+    ],
+    output_hub=true,
+    output_hub_thickness_mm=10.0,
+    output_free_length_mm=0.0,
+    tire_mount_flush=true,
+    heat_set_inserts=true,
+    motor_enclosure=true,
+  )
+  assert_true(has_design_node(comp, "_stage1_sun_hub"))
+  assert_true(has_design_node(comp, "_stage1_sun_set_screw"))
+  assert_true(has_design_node(comp, "_motor_cap_insert_0"))
+  assert_true(has_design_node(comp, "_motor_cap_screw_0"))
+}
+
+///|
+test "non-planetary stages have input hubs and connected output rings" {
+  let comp = @components.motorized_gearbox(
+    name="flat_harmonic_coupling_test",
+    preset="5010_360kv",
+    stages=[@components.MotorizedStageSpec::flat_harmonic()],
+    output_hub=true,
+    output_hub_thickness_mm=10.0,
+    output_free_length_mm=0.0,
+    tire_mount_flush=true,
+    heat_set_inserts=true,
+    motor_enclosure=true,
+  )
+  assert_true(has_design_node(comp, "_stage1_input_hub"))
+  assert_true(has_design_node(comp, "_stage1_input_set_screw"))
+  assert_true(has_design_node(comp, "_stage1_carrier_output_ring_bridge"))
+  assert_true(has_design_node(comp, "_stage1_carrier_plate"))
 }
