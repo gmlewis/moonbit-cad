@@ -6,6 +6,8 @@ Entries start with the most recent releases.
 
 ## [Unreleased]
 
+## [v0.2.94] - 2026-12-22
+
 ### Fixed
 
 - Motorized gearboxes now physically couple every Stage 1 input to its motor: non-A12 stages use an integral clamp hub and set screw; A12 stages cut matching drive-pin pockets and bolt seats into every topology; cycloidal cams are joined by a bored bridge; and motor caps use a shaft-clearance bore with an A12/NEMA pilot counterbore.
