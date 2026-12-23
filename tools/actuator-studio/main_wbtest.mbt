@@ -468,10 +468,11 @@ test "exported MBTX template declares script imports in frontmatter" {
   let state = ActuatorState::new()
   let src = state.to_mbt_program()
   assert_true(src.has_prefix("---\nimport {"))
+  assert_true(src.contains("\"gmlewis/cad/cli\","))
   assert_true(src.contains("\"gmlewis/cad/components\","))
-  assert_true(src.contains("\"moonbitlang/core/env\","))
-  assert_true(src.contains("\"moonbitlang/x/fs\","))
-  assert_true(src.contains("fn main {"))
+  assert_true(src.contains("async fn main {"))
+  assert_true(src.contains("@cli.run("))
+  assert_true(src.contains("default_name=\"actuator-"))
 }
 
 ///|

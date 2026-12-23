@@ -28,9 +28,14 @@ while files are generated; the status line updates when the job finishes.
   3MF file by evaluating the assembled actuator STEP and converting it through
   `scripts/step-to-3mf` (OCCT tessellation + native MoonBit 3MF packaging).
 - **Export MBTX…** (`actuator-<motor>-<kind>.mbtx`) writes a standalone MoonBit
-  script with its package imports in frontmatter that regenerates the native
-  CSG STEP source (`moon run <file>.mbtx [out.step]`); evaluate it with
-  `python3 scripts/csg_eval.py` for the flat STEP.
+  CLI program using `gmlewis/cad/cli`. It accepts the same common flags as the
+  showcase examples: `-o/--out`, `--step`, `--stl`, `--3mf`, `--png`, `--view`
+  (live SolidCraft build), `--headless`, `--bake`, `--gltf`, `--blend`,
+  `--bpy`, `--urdf`, `--bundle`, `--package`, `--bom`, `--plan`, `--report`,
+  `--control`, `--pins`, `--print-parts`, `--posed-parts`, `--assembly`,
+  inspection/check flags, and `--help`. Run it with
+  `moon run <file>.mbtx -- [options]`; with no output flags it writes STEP to
+  stdout.
 - **Exploded STEP…** (`actuator-<motor>-<kind>-exploded.step`) writes an
   axially exploded view of the actuator. Print-in-place herringbone gear
   cartridges (`num_elbows > 0` for Planetary, Stepped, and Wolfrom) remain

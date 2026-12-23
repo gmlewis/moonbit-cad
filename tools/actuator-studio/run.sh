@@ -37,9 +37,21 @@ EOF
   esac
 done
 
-moon build tools/actuator-studio --target native
-
-BIN="$SCRIPT_DIR/_build/native/debug/build/gmlewis/actuator_studio/actuator_studio.exe"
+BIN=""
+# Prefer the repository workspace when it contains this tool module, so local
+# sibling dependencies (for example an unpublished gmlewis/step) resolve.
+if moon build tools/actuator-studio --target native; then
+  CANDIDATE="$REPO_ROOT/_build/native/debug/build/gmlewis/actuator_studio/actuator_studio.exe"
+  if [[ -f "$CANDIDATE" ]]; then
+    BIN="$CANDIDATE"
+  fi
+fi
+if [[ -z "$BIN" ]]; then
+  # Fallback for a standalone checkout: build from the tool's own workspace.
+  cd "$SCRIPT_DIR"
+  moon build . --target native
+  BIN="$SCRIPT_DIR/_build/native/debug/build/gmlewis/actuator_studio/actuator_studio.exe"
+fi
 # Place the .app bundle outside _build/ so `moon clean`/`moon build` never
 # deletes the bundle out from under a running process (which breaks macOS
 # NSSavePanel XPC / com.apple.view-bridge).

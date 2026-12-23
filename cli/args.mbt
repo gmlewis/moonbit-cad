@@ -319,7 +319,7 @@ fn take_optional_value(
 /// Example path shown when a path-taking flag is given without a value.
 fn flag_path_hint(opt : String) -> String {
   match opt {
-    "--bake" => "baked.step"
+    "--bake" | "--eval" => "baked.step"
     "--package" | "-b" | "--bundle" | "--print-parts" | "--posed-parts" =>
       "out_dir"
     "--gltf" => "out.gltf"
@@ -390,6 +390,8 @@ fn parse_cli_args(
       headless = true
     } else if opt == "--verbose" {
       verbose = true
+    } else if opt == "--release" {
+      ()
     } else if opt == "--inspect-json" {
       inspect_json = true
     } else if opt == "--check" {
@@ -550,6 +552,7 @@ fn parse_cli_args(
         None => ()
       }
     } else if opt == "--bake" ||
+      opt == "--eval" ||
       opt == "--package" ||
       opt == "-b" ||
       opt == "--bundle" ||
@@ -578,7 +581,7 @@ fn parse_cli_args(
         Some(v) => {
           let path = expand_tilde(v)
           let kind = match opt {
-            "--bake" => "bake"
+            "--bake" | "--eval" => "bake"
             "--gltf" => "gltf"
             "--urdf" | "-u" => "urdf"
             "--blend" =>
@@ -603,6 +606,7 @@ fn parse_cli_args(
           }
           let label = match opt {
             "--bake" => "baked STEP"
+            "--eval" => "evaluated STEP"
             "--gltf" => ".gltf"
             "--urdf" | "-u" => ".urdf"
             "--blend" =>
@@ -859,7 +863,9 @@ pub fn help_text(
     "  --view [<path>]         open the design in SolidCraft (default: _build/solidcraft-view/<name>.step)",
     "  --headless, --no-open   generate only; never open SolidCraft (mutually exclusive with --view)",
     "  --verbose               print per-command progress during --view live streaming",
+    "  --release               accepted for run-example.sh compatibility (no effect at runtime)",
     "  --bake <path>           write flat, trimmed B-Rep STEP to <path>",
+    "  --eval <path>           alias of --bake (write evaluated STEP to <path>)",
     "  --package <dir>         write the complete build package to <dir>",
     "  -b, --bundle <dir>      write the ROS 2 URDF bundle to <dir>",
     "  --gltf <path>           write posed Z-up glTF 2.0 to <path>",
